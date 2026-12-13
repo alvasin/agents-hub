@@ -30,7 +30,10 @@ describe('paths', () => {
 
   it('fails with a clear message for an unknown variable', () => {
     expect(() => expandPath('$MISSING/skills', environment)).toThrow(
-      'Environment variable "MISSING" used in path "$MISSING/skills" is not set',
+      expect.objectContaining({
+        code: 'PATH_VARIABLE_NOT_SET',
+        message: 'Environment variable "MISSING" used in path "$MISSING/skills" is not set',
+      }),
     )
   })
 

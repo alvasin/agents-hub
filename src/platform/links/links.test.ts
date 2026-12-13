@@ -1,38 +1,36 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createLogger, createMemorySink } from '../log/logger'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { useTempDir } from '../../testing/temp-dir'
+import { createTestLogger, type TestLogger } from '../../testing/test-context'
+import { getOsAdapter } from '../os/os-adapter'
 import { inspectPath } from './inspect'
-import { linkDirectory, removeCopy, removeLink } from './link-directory'
+import { type LinkOptions, linkDirectory, removeCopy, removeLink } from './link-directory'
 
-let tempDir: string
+const tempDir = useTempDir('links')
 let skillDir: string
-const memory = createMemorySink()
-const logger = createLogger({ scope: 'test', sinks: [memory.sink] })
+let linkPath: string
+let testLogger: TestLogger
+let options: LinkOptions
 
 beforeEach(() => {
-  tempDir = mkdtempSync(join(tmpdir(), 'agents-hub-links-'))
-  skillDir = join(tempDir, 'hub', 'skills', 'seo')
+  skillDir = join(tempDir(), 'hub', 'skills', 'seo')
+  linkPath = join(tempDir(), 'agent', 'skills', 'seo')
   mkdirSync(skillDir, { recursive: true })
   writeFileSync(join(skillDir, 'SKILL.md'), '# seo')
-  memory.records.length = 0
-})
-
-afterEach(() => {
-  rmSync(tempDir, { recursive: true, force: true })
+  testLogger = createTestLogger()
+  options = { linkType: getOsAdapter().linkType, logger: testLogger.logger }
 })
 
 describe('inspectPath', () => {
   it('tells missing paths, files and folders apart', async () => {
-    expect(await inspectPath(join(tempDir, 'nothing'))).toEqual({ kind: 'missing' })
+    expect(await inspectPath(join(tempDir(), 'nothing'))).toEqual({ kind: 'missing' })
     expect(await inspectPath(join(skillDir, 'SKILL.md'))).toEqual({ kind: 'file' })
     expect(await inspectPath(skillDir)).toEqual({ kind: 'directory' })
   })
 
   it('reports a link whose target was deleted as broken', async () => {
-    const linkPath = join(tempDir, 'agent', 'skills', 'seo')
-    await linkDirectory(skillDir, linkPath, logger)
+    await linkDirectory(skillDir, linkPath, options)
 
     rmSync(skillDir, { recursive: true })
 
@@ -42,9 +40,7 @@ describe('inspectPath', () => {
 
 describe('linkDirectory', () => {
   it('creates a working link in a folder that does not exist yet', async () => {
-    const linkPath = join(tempDir, 'agent', 'skills', 'seo')
-
-    const method = await linkDirectory(skillDir, linkPath, logger)
+    const method = await linkDirectory(skillDir, linkPath, options)
 
     expect(method).toBe('link')
     expect(await inspectPath(linkPath)).toEqual({ kind: 'link', target: skillDir, isBroken: false })
@@ -52,24 +48,22 @@ describe('linkDirectory', () => {
   })
 
   it('falls back to a copy when the link cannot be created', async () => {
-    const linkPath = join(tempDir, 'agent', 'skills', 'seo')
     const failingLink = async () => {
       throw Object.assign(new Error('operation not permitted'), { code: 'EPERM' })
     }
 
-    const method = await linkDirectory(skillDir, linkPath, logger, failingLink)
+    const method = await linkDirectory(skillDir, linkPath, { ...options, createLink: failingLink })
 
     expect(method).toBe('copy')
     expect(await inspectPath(linkPath)).toEqual({ kind: 'directory' })
     expect(readFileSync(join(linkPath, 'SKILL.md'), 'utf8')).toBe('# seo')
-    expect(memory.records.some((record) => record.level === 'warn')).toBe(true)
+    expect(testLogger.messages('warn')).toHaveLength(1)
   })
 
   it('does not overwrite something that is already there', async () => {
-    const linkPath = join(tempDir, 'agent', 'skills', 'seo')
     mkdirSync(linkPath, { recursive: true })
 
-    await expect(linkDirectory(skillDir, linkPath, logger)).rejects.toMatchObject({
+    await expect(linkDirectory(skillDir, linkPath, options)).rejects.toMatchObject({
       code: 'EEXIST',
     })
   })
@@ -77,25 +71,27 @@ describe('linkDirectory', () => {
 
 describe('removing', () => {
   it('removes a link and keeps the skill folder it pointed to', async () => {
-    const linkPath = join(tempDir, 'agent', 'skills', 'seo')
-    await linkDirectory(skillDir, linkPath, logger)
+    await linkDirectory(skillDir, linkPath, options)
 
-    await removeLink(linkPath, logger)
+    await removeLink(linkPath, testLogger.logger)
 
     expect(await inspectPath(linkPath)).toEqual({ kind: 'missing' })
     expect(readFileSync(join(skillDir, 'SKILL.md'), 'utf8')).toBe('# seo')
   })
 
   it('refuses to remove a real folder as a link', async () => {
-    await expect(removeLink(skillDir, logger)).rejects.toThrow('it is a directory, not a link')
+    await expect(removeLink(skillDir, testLogger.logger)).rejects.toThrow(
+      'it is a directory, not a link',
+    )
     expect(existsSync(skillDir)).toBe(true)
   })
 
   it('refuses to remove a link as a copy, so the skill folder is never wiped', async () => {
-    const linkPath = join(tempDir, 'agent', 'skills', 'seo')
-    await linkDirectory(skillDir, linkPath, logger)
+    await linkDirectory(skillDir, linkPath, options)
 
-    await expect(removeCopy(linkPath, logger)).rejects.toThrow('it is a link, not a folder')
+    await expect(removeCopy(linkPath, testLogger.logger)).rejects.toThrow(
+      'it is a link, not a folder',
+    )
     expect(readFileSync(join(skillDir, 'SKILL.md'), 'utf8')).toBe('# seo')
   })
 })

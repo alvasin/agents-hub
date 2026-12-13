@@ -4,23 +4,10 @@ import { parse } from 'yaml'
 import { z } from 'zod'
 import { inspectPath } from '../../platform/links/inspect'
 import type { Logger } from '../../platform/log/logger'
+import type { Skill, SkillOrigin, SkillRoot } from './skill'
 
 export const SKILL_FILE = 'SKILL.md'
 const MAX_SEARCH_DEPTH = 4
-
-export type SkillOrigin = { kind: 'local' } | { kind: 'remote'; source: string }
-
-export interface Skill {
-  name: string
-  dir: string
-  origin: SkillOrigin
-  description?: string
-}
-
-export interface SkillRoot {
-  dir: string
-  origin: SkillOrigin
-}
 
 // A skill is a folder with SKILL.md. Its subfolders are not searched further.
 export async function findSkills(root: SkillRoot, logger: Logger): Promise<Skill[]> {

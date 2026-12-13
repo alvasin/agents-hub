@@ -1,4 +1,5 @@
 import { isAbsolute, join, resolve } from 'node:path'
+import { HubError } from './errors'
 
 export interface PathEnvironment {
   homeDir: string
@@ -16,7 +17,11 @@ export function expandPath(input: string, environment: PathEnvironment): string 
     const name: string = braced ?? plain ?? percent
     const value = environment.env[name]
     if (value === undefined) {
-      throw new Error(`Environment variable "${name}" used in path "${input}" is not set`)
+      throw new HubError(
+        'PATH_VARIABLE_NOT_SET',
+        `Environment variable "${name}" used in path "${input}" is not set`,
+        { variable: name, path: input },
+      )
     }
 
     return value
