@@ -4,6 +4,8 @@ export type HubErrorCode =
   | 'CONFIG_INVALID'
   | 'CONFIG_DUPLICATE_TARGET'
   | 'CONFIG_UNKNOWN_WORKSPACE'
+  | 'SKILL_NOT_FOUND'
+  | 'INSTRUCTION_NOT_FOUND'
 
 export type HubErrorDetails = Record<string, unknown>
 
