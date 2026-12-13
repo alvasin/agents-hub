@@ -15,6 +15,17 @@ pnpm build
 
 Git hooks are installed by `pnpm install` (lefthook): before a commit Biome checks and fixes the staged files and `pnpm typecheck` runs, the commit message is checked by commitlint, and `pnpm test` runs before a push. CI runs the full set of checks, including `pnpm build`.
 
+## Branches and pull requests
+
+`main` is protected: every change lands through a pull request, and only after CI passes on all operating systems and Node.js versions.
+
+1. Create a branch from `main` named after the change type: `feat/core-skills`, `fix/broken-links`, `docs/pr-workflow`.
+2. Commit in the format below; keep each commit one logical change.
+3. Open a pull request to `main` describing what changed and how it was checked.
+4. Merge with **Rebase and merge** (the only enabled method), so the commits land as they are and history stays linear. The branch is deleted after merge.
+
+If the branch falls behind `main`, rebase it onto `main` before merging.
+
 ## Commit messages
 
 ```
