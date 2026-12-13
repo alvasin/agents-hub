@@ -1,14 +1,15 @@
 import { cp, mkdir, rm, symlink, unlink } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import type { Logger } from '../log/logger'
+import { getOsAdapter } from '../os/os-adapter'
 import { inspectPath } from './inspect'
 
 export type LinkMethod = 'link' | 'copy'
 
 export type CreateLink = (target: string, linkPath: string) => Promise<void>
 
-// 'junction' needs no admin rights on Windows; the type is ignored on other OSes.
-const createSystemLink: CreateLink = (target, linkPath) => symlink(target, linkPath, 'junction')
+const createSystemLink: CreateLink = (target, linkPath) =>
+  symlink(target, linkPath, getOsAdapter().linkType)
 
 export async function linkDirectory(
   target: string,
