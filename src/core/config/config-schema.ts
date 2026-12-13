@@ -1,0 +1,56 @@
+import { z } from 'zod'
+
+const nameSchema = z.string().min(1)
+
+const remoteSourceSchema = z.strictObject({
+  github: z.string().regex(/^[\w.-]+\/[\w.-]+$/, 'expected "owner/repo"'),
+  ref: z.string().min(1).optional(),
+  path: z.string().min(1).optional(),
+  skills: z.array(nameSchema).optional(),
+})
+
+const skillSelectorSchema = z.union([
+  z.literal('*'),
+  z.array(nameSchema),
+  z.strictObject({ exclude: z.array(nameSchema) }),
+])
+
+const workspaceSchema = z.strictObject({
+  instructions: z.array(z.string().min(1)).default([]),
+  skills: skillSelectorSchema.default('*'),
+})
+
+// Machine-specific settings such as a custom home belong to the local file only.
+const sharedTargetSchema = z.strictObject({
+  id: nameSchema.optional(),
+  agent: nameSchema,
+  workspace: nameSchema,
+  options: z.record(z.string(), z.unknown()).optional(),
+})
+
+const localTargetSchema = sharedTargetSchema.extend({
+  home: z.string().min(1).optional(),
+})
+
+export const sharedConfigSchema = z.strictObject({
+  version: z.literal(1),
+  sources: z
+    .strictObject({
+      local: z.array(z.string().min(1)).default(['skills']),
+      remote: z.array(remoteSourceSchema).default([]),
+    })
+    .default({ local: ['skills'], remote: [] }),
+  workspaces: z.record(nameSchema, workspaceSchema),
+  targets: z.array(sharedTargetSchema).default([]),
+})
+
+export const localConfigSchema = z.strictObject({
+  targets: z.array(localTargetSchema).default([]),
+})
+
+export type SharedConfig = z.infer<typeof sharedConfigSchema>
+export type LocalConfig = z.infer<typeof localConfigSchema>
+export type RemoteSource = z.infer<typeof remoteSourceSchema>
+export type SkillSelector = z.infer<typeof skillSelectorSchema>
+export type Workspace = z.infer<typeof workspaceSchema>
+export type LocalTarget = z.infer<typeof localTargetSchema>
