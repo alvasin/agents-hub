@@ -19,6 +19,7 @@ export function createFileSink(logDir: string): LogSink {
       mkdirSync(logDir, { recursive: true })
       isDirReady = true
     }
+
     const filePath = join(logDir, getLogFileName(record.time))
     appendFileSync(filePath, `${formatLogRecord(record)}\n`)
   }

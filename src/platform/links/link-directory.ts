@@ -27,11 +27,13 @@ export async function linkDirectory(
     if (isAlreadyThere) {
       throw error
     }
+
     logger.warn(`cannot create link ${linkPath} (${String(error)}), copying instead`)
   }
 
   await cp(target, linkPath, { recursive: true })
   logger.debug(`copy created ${linkPath} <- ${target}`)
+
   return 'copy'
 }
 
@@ -41,6 +43,7 @@ export async function removeLink(linkPath: string, logger: Logger): Promise<void
   if (state.kind !== 'link') {
     throw new Error(`Refusing to remove "${linkPath}": it is a ${state.kind}, not a link`)
   }
+
   await unlink(linkPath)
   logger.debug(`link removed ${linkPath}`)
 }
@@ -50,6 +53,7 @@ export async function removeCopy(copyPath: string, logger: Logger): Promise<void
   if (state.kind !== 'directory') {
     throw new Error(`Refusing to remove "${copyPath}": it is a ${state.kind}, not a folder`)
   }
+
   await rm(copyPath, { recursive: true })
   logger.debug(`copy removed ${copyPath}`)
 }

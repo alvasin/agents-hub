@@ -45,6 +45,7 @@ export function createLogger(options: LoggerOptions): Logger {
 export function formatLogRecord(record: LogRecord): string {
   const timeWithoutMilliseconds = record.time.toISOString().slice(0, 19)
   const level = record.level.toUpperCase()
+
   return `${timeWithoutMilliseconds}Z ${level} ${record.scope}: ${record.message}`
 }
 
@@ -53,5 +54,6 @@ export function createMemorySink(): { sink: LogSink; records: LogRecord[] } {
   const sink: LogSink = (record) => {
     records.push(record)
   }
+
   return { sink, records }
 }

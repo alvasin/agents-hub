@@ -13,15 +13,18 @@ export async function inspectPath(path: string): Promise<PathState> {
   if (entry === undefined) {
     return { kind: 'missing' }
   }
+
   if (entry.isSymbolicLink()) {
     const rawTarget = await readlink(path)
     const target = resolve(dirname(path), rawTarget)
     const targetEntry = await stat(path).catch(ignoreMissing)
     return { kind: 'link', target, isBroken: targetEntry === undefined }
   }
+
   if (entry.isDirectory()) {
     return { kind: 'directory' }
   }
+
   return { kind: 'file' }
 }
 
@@ -29,5 +32,6 @@ function ignoreMissing(error: NodeJS.ErrnoException): undefined {
   if (error.code === 'ENOENT') {
     return undefined
   }
+
   throw error
 }
