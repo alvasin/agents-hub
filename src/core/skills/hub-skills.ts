@@ -1,0 +1,38 @@
+import type { Logger } from '../../platform/log/logger'
+import { type PathEnvironment, resolvePath } from '../../platform/paths'
+import { findSkills, type Skill } from './find-skills'
+
+// Local folders come first, in config order, so a local skill wins over a remote one later on.
+export async function findLocalSkills(
+  hubDir: string,
+  localDirs: string[],
+  environment: PathEnvironment,
+  logger: Logger,
+): Promise<Skill[]> {
+  const log = logger.child('skills')
+  const skillLists: Skill[][] = []
+
+  for (const localDir of localDirs) {
+    const dir = resolvePath(localDir, hubDir, environment)
+    skillLists.push(await findSkills({ dir, origin: { kind: 'local' } }, log))
+  }
+
+  return mergeSkills(skillLists, log)
+}
+
+// The first skill with a given name wins; later ones are reported and ignored.
+export function mergeSkills(skillLists: Skill[][], logger: Logger): Skill[] {
+  const skillsByName = new Map<string, Skill>()
+
+  for (const skill of skillLists.flat()) {
+    const usedSkill = skillsByName.get(skill.name)
+    if (usedSkill !== undefined) {
+      logger.warn(`skill "${skill.name}" in ${skill.dir} ignored: ${usedSkill.dir} is used`)
+      continue
+    }
+
+    skillsByName.set(skill.name, skill)
+  }
+
+  return [...skillsByName.values()]
+}
