@@ -1,14 +1,15 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createLogger, createMemorySink } from '../../platform/log/logger'
-import { HubError } from '../errors'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { HubError } from '../../platform/errors'
+import { useTempDir } from '../../testing/temp-dir'
+import { createTestContext, createTestLogger, type TestLogger } from '../../testing/test-context'
+import type { HubContext } from '../context'
 import { LOCAL_CONFIG_FILE, loadHubConfig, SHARED_CONFIG_FILE } from './load-config'
 
-let hubDir: string
-const memory = createMemorySink()
-const logger = createLogger({ scope: 'test', sinks: [memory.sink] })
+const hubDir = useTempDir('config')
+let testLogger: TestLogger
+let context: HubContext
 
 const sharedConfig = `
 version: 1
@@ -26,11 +27,11 @@ targets:
 `
 
 function writeHubFile(name: string, content: string): void {
-  writeFileSync(join(hubDir, name), content)
+  writeFileSync(join(hubDir(), name), content)
 }
 
 async function expectHubError(code: string): Promise<HubError> {
-  const error = await loadHubConfig(hubDir, logger).catch((caught: unknown) => caught)
+  const error = await loadHubConfig(context).catch((caught: unknown) => caught)
   expect(error).toBeInstanceOf(HubError)
   expect((error as HubError).code).toBe(code)
 
@@ -38,19 +39,15 @@ async function expectHubError(code: string): Promise<HubError> {
 }
 
 beforeEach(() => {
-  hubDir = mkdtempSync(join(tmpdir(), 'agents-hub-config-'))
-  memory.records.length = 0
-})
-
-afterEach(() => {
-  rmSync(hubDir, { recursive: true, force: true })
+  testLogger = createTestLogger()
+  context = createTestContext(hubDir(), testLogger)
 })
 
 describe('loadHubConfig', () => {
   it('reads the shared config and fills in defaults', async () => {
     writeHubFile(SHARED_CONFIG_FILE, sharedConfig)
 
-    const config = await loadHubConfig(hubDir, logger)
+    const config = await loadHubConfig(context)
 
     expect(config.sources).toEqual({ local: ['skills'], remote: [] })
     expect(config.workspaces.personal?.skills).toBe('*')
@@ -73,7 +70,7 @@ targets:
 `,
     )
 
-    const config = await loadHubConfig(hubDir, logger)
+    const config = await loadHubConfig(context)
 
     expect(config.targets).toEqual([
       {
@@ -93,16 +90,16 @@ targets:
         layer: 'local',
       },
     ])
-    expect(
-      memory.records.some((record) => record.message.includes('replaces the shared one')),
-    ).toBe(true)
+    expect(testLogger.messages('info')).toEqual([
+      'target "codex" from agents-hub.local.yaml replaces the shared one',
+    ])
   })
 
   it('treats an empty local file as no local settings', async () => {
     writeHubFile(SHARED_CONFIG_FILE, sharedConfig)
     writeHubFile(LOCAL_CONFIG_FILE, '')
 
-    const config = await loadHubConfig(hubDir, logger)
+    const config = await loadHubConfig(context)
 
     expect(config.targets).toHaveLength(2)
   })
@@ -110,7 +107,7 @@ targets:
   it('reports a missing config file', async () => {
     const error = await expectHubError('CONFIG_NOT_FOUND')
 
-    expect(error.details.path).toBe(join(hubDir, SHARED_CONFIG_FILE))
+    expect(error.details.path).toBe(join(hubDir(), SHARED_CONFIG_FILE))
   })
 
   it('reports broken YAML', async () => {

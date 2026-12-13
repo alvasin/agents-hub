@@ -1,19 +1,16 @@
 import type { Logger } from '../../platform/log/logger'
-import { type PathEnvironment, resolvePath } from '../../platform/paths'
-import { findSkills, type Skill } from './find-skills'
+import { resolvePath } from '../../platform/paths'
+import type { HubContext } from '../context'
+import { findSkills } from './find-skills'
+import type { Skill } from './skill'
 
 // Local folders come first, in config order, so a local skill wins over a remote one later on.
-export async function findLocalSkills(
-  hubDir: string,
-  localDirs: string[],
-  environment: PathEnvironment,
-  logger: Logger,
-): Promise<Skill[]> {
-  const log = logger.child('skills')
+export async function findLocalSkills(localDirs: string[], context: HubContext): Promise<Skill[]> {
+  const log = context.logger.child('skills')
   const skillLists: Skill[][] = []
 
   for (const localDir of localDirs) {
-    const dir = resolvePath(localDir, hubDir, environment)
+    const dir = resolvePath(localDir, context.hubDir, context.environment)
     skillLists.push(await findSkills({ dir, origin: { kind: 'local' } }, log))
   }
 

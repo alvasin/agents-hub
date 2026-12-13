@@ -1,15 +1,16 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createLogger, createMemorySink } from '../../platform/log/logger'
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { Logger } from '../../platform/log/logger'
+import { useTempDir } from '../../testing/temp-dir'
+import { createTestContext, createTestLogger, type TestLogger } from '../../testing/test-context'
 import { findSkills } from './find-skills'
 import { findLocalSkills } from './hub-skills'
 
+const tempDir = useTempDir('skills')
 let hubDir: string
-const memory = createMemorySink()
-const logger = createLogger({ scope: 'test', sinks: [memory.sink] })
-const environment = { homeDir: tmpdir(), env: {} }
+let testLogger: TestLogger
+let logger: Logger
 
 function addSkill(relativeDir: string, content = '# skill'): string {
   const dir = join(hubDir, relativeDir)
@@ -20,16 +21,13 @@ function addSkill(relativeDir: string, content = '# skill'): string {
 }
 
 function warnings(): string[] {
-  return memory.records.filter((record) => record.level === 'warn').map((record) => record.message)
+  return testLogger.messages('warn')
 }
 
 beforeEach(() => {
-  hubDir = mkdtempSync(join(tmpdir(), 'agents-hub-skills-'))
-  memory.records.length = 0
-})
-
-afterEach(() => {
-  rmSync(hubDir, { recursive: true, force: true })
+  hubDir = tempDir()
+  testLogger = createTestLogger()
+  logger = testLogger.logger
 })
 
 describe('findSkills', () => {
@@ -115,7 +113,7 @@ describe('findLocalSkills', () => {
     addSkill('extra/seo')
     addSkill('extra/humanizer')
 
-    const skills = await findLocalSkills(hubDir, ['skills', 'extra'], environment, logger)
+    const skills = await findLocalSkills(['skills', 'extra'], createTestContext(hubDir, testLogger))
 
     expect(skills.map((skill) => skill.name)).toEqual(['seo', 'humanizer'])
     expect(skills[0]?.dir).toBe(mainSeo)

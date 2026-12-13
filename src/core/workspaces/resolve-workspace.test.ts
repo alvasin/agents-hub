@@ -1,36 +1,31 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createLogger, createMemorySink } from '../platform/log/logger'
-import { HubError } from './errors'
-import type { Skill } from './skills/find-skills'
-import { resolveWorkspace, type WorkspaceContext } from './workspaces'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { HubError } from '../../platform/errors'
+import { useTempDir } from '../../testing/temp-dir'
+import { createTestContext, createTestLogger, type TestLogger } from '../../testing/test-context'
+import type { HubContext } from '../context'
+import type { Skill } from '../skills/skill'
+import { resolveWorkspace } from './resolve-workspace'
 
+const tempDir = useTempDir('workspaces')
 let hubDir: string
-let context: WorkspaceContext
-const memory = createMemorySink()
+let testLogger: TestLogger
+let context: HubContext
+let hubSkills: Skill[]
 
 function skill(name: string): Skill {
   return { name, dir: join(hubDir, 'skills', name), origin: { kind: 'local' } }
 }
 
 beforeEach(() => {
-  hubDir = mkdtempSync(join(tmpdir(), 'agents-hub-workspaces-'))
+  hubDir = tempDir()
   mkdirSync(join(hubDir, 'instructions'))
   writeFileSync(join(hubDir, 'instructions', 'AGENTS.md'), '# base')
   writeFileSync(join(hubDir, 'instructions', 'work.md'), '# work')
-  memory.records.length = 0
-  context = {
-    hubDir,
-    skills: [skill('seo'), skill('git-commit'), skill('humanizer')],
-    environment: { homeDir: tmpdir(), env: {} },
-    logger: createLogger({ scope: 'test', sinks: [memory.sink] }),
-  }
-})
-
-afterEach(() => {
-  rmSync(hubDir, { recursive: true, force: true })
+  testLogger = createTestLogger()
+  context = createTestContext(hubDir, testLogger)
+  hubSkills = [skill('seo'), skill('git-commit'), skill('humanizer')]
 })
 
 describe('resolveWorkspace', () => {
@@ -38,6 +33,7 @@ describe('resolveWorkspace', () => {
     const workspace = await resolveWorkspace(
       'work',
       { instructions: ['instructions/AGENTS.md', 'instructions/work.md'], skills: '*' },
+      hubSkills,
       context,
     )
 
@@ -52,6 +48,7 @@ describe('resolveWorkspace', () => {
     const workspace = await resolveWorkspace(
       'client',
       { instructions: [], skills: ['humanizer', 'seo'] },
+      hubSkills,
       context,
     )
 
@@ -62,19 +59,19 @@ describe('resolveWorkspace', () => {
     const workspace = await resolveWorkspace(
       'work',
       { instructions: [], skills: { exclude: ['humanizer', 'typo'] } },
+      hubSkills,
       context,
     )
 
     expect(workspace.skills.map((item) => item.name)).toEqual(['seo', 'git-commit'])
-    expect(memory.records.map((record) => record.message)).toContain(
-      'workspace "work" excludes unknown skill "typo"',
-    )
+    expect(testLogger.messages('warn')).toContain('workspace "work" excludes unknown skill "typo"')
   })
 
   it('fails when a listed skill does not exist', async () => {
     const error = await resolveWorkspace(
       'client',
       { instructions: [], skills: ['missing'] },
+      hubSkills,
       context,
     ).catch((caught: unknown) => caught)
 
@@ -86,6 +83,7 @@ describe('resolveWorkspace', () => {
     const error = await resolveWorkspace(
       'work',
       { instructions: ['instructions/missing.md'], skills: '*' },
+      hubSkills,
       context,
     ).catch((caught: unknown) => caught)
 

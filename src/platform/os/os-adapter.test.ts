@@ -9,7 +9,12 @@ describe('os adapter', () => {
   })
 
   it('fails with a clear message for an unsupported system', () => {
-    expect(() => getOsAdapter('aix')).toThrow('Unsupported operating system: aix')
+    expect(() => getOsAdapter('aix')).toThrow(
+      expect.objectContaining({
+        code: 'OS_UNSUPPORTED',
+        message: 'Unsupported operating system: aix',
+      }),
+    )
   })
 
   it('uses junctions on Windows and directory symlinks elsewhere', () => {

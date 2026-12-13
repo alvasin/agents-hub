@@ -1,3 +1,4 @@
+import { HubError } from '../errors'
 import type { PathEnvironment } from '../paths'
 import { linuxAdapter } from './linux'
 import { macosAdapter } from './macos'
@@ -20,6 +21,8 @@ export function getOsAdapter(platform: NodeJS.Platform = process.platform): OsAd
     case 'linux':
       return linuxAdapter
     default:
-      throw new Error(`Unsupported operating system: ${platform}`)
+      throw new HubError('OS_UNSUPPORTED', `Unsupported operating system: ${platform}`, {
+        platform,
+      })
   }
 }

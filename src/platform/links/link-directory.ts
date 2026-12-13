@@ -1,22 +1,32 @@
 import { cp, mkdir, rm, symlink, unlink } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import type { Logger } from '../log/logger'
-import { getOsAdapter } from '../os/os-adapter'
+import type { OsAdapter } from '../os/os-adapter'
 import { inspectPath } from './inspect'
 
 export type LinkMethod = 'link' | 'copy'
 
 export type CreateLink = (target: string, linkPath: string) => Promise<void>
 
-const createSystemLink: CreateLink = (target, linkPath) =>
-  symlink(target, linkPath, getOsAdapter().linkType)
+export interface LinkOptions {
+  linkType: OsAdapter['linkType']
+  logger: Logger
+  // Replaces the system call in tests that need a link to fail.
+  createLink?: CreateLink
+}
+
+function createSystemLink(linkType: OsAdapter['linkType']): CreateLink {
+  return (target, linkPath) => symlink(target, linkPath, linkType)
+}
 
 export async function linkDirectory(
   target: string,
   linkPath: string,
-  logger: Logger,
-  createLink: CreateLink = createSystemLink,
+  options: LinkOptions,
 ): Promise<LinkMethod> {
+  const { linkType, logger } = options
+  const createLink = options.createLink ?? createSystemLink(linkType)
+
   await mkdir(dirname(linkPath), { recursive: true })
 
   try {
