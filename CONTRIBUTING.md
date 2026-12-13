@@ -1,0 +1,73 @@
+# Contributing
+
+## Development
+
+Requires Node.js `^22.18.0 || >=24.11.0` and pnpm 12.
+
+```
+pnpm install
+pnpm dev -- <args>     # run the CLI from source
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+Before committing, run `pnpm format`, `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build`.
+
+## Commit messages
+
+```
+<type>: <short lower-case title>;
+
+- <optional detail>;
+```
+
+Types: `feat`, `fix`, `refactor`, `chore`, `build`, `ci`, `docs`, `perf`, `revert`, `style`, `test`.
+Mark breaking changes with `!`: `feat!: renamed sync targets option;`.
+
+## Versioning
+
+The project follows [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
+
+| Change                                                    | Bump    |
+| --------------------------------------------------------- | ------- |
+| Bug fix without behavior change                           | `PATCH` |
+| New command, flag, adapter or option, backward compatible | `MINOR` |
+| Breaking change of the public contract                    | `MAJOR` |
+
+Commit types map to bumps: `fix` → patch, `feat` → minor, `!` → major.
+
+### Public contract
+
+A change is breaking when it changes any of these incompatibly:
+
+- the `agents-hub.yaml` / `agents-hub.local.yaml` format;
+- the manifest and lock file formats;
+- command names, flags and `--json` output;
+- where and what the hub writes into agent folders.
+
+The config format has its own `version` field. Changing it requires a migration or a clear error message.
+
+### 0.x phase
+
+Until `1.0.0` the project is in active development and any `MINOR` release may contain breaking changes.
+
+- `0.1.0` — first usable release (MVP).
+- `0.2.0`, `0.3.0`, … — new capabilities: workspaces, sessions, adapters.
+- `1.0.0` — first public release; the config format becomes stable.
+
+### Releasing
+
+Versions are bumped manually for now:
+
+1. Move entries from `Unreleased` in `CHANGELOG.md` to a new version section.
+2. `pnpm version <patch|minor|major> --no-git-tag-version`.
+3. Commit: `chore: released vX.Y.Z;`.
+4. Tag the commit: `git tag vX.Y.Z` and push the tag.
+
+Changesets and npm publishing will replace the manual steps before the first public release.
+
+## Changelog
+
+`CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com): sections `Added`, `Changed`, `Fixed`, `Removed`, with an `Unreleased` section on top. Add an entry with every user-visible change.

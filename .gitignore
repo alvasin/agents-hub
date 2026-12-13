@@ -1,0 +1,9 @@
+# Local planning notes
+planning/
+
+# Local agent instructions (not published yet)
+AGENTS.md
+CLAUDE.md
+
+node_modules/
+dist/
