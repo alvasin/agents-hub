@@ -3,6 +3,8 @@ import type { OsAdapter } from './os-adapter'
 
 export const windowsAdapter: OsAdapter = {
   name: 'windows',
+  // Junction instead of a directory symlink: symlinks need admin rights or Developer Mode,
+  // junctions do not. Its limits (folders only, absolute local paths) fit hub links.
   linkType: 'junction',
   getConfigDir: (environment) => {
     const appData = environment.env.APPDATA ?? join(environment.homeDir, 'AppData', 'Roaming')
