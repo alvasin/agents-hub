@@ -65,9 +65,9 @@ function diagnoseOutcome(outcome: TargetOutcome): Diagnostic[] {
     }
   }
 
-  const pendingCount = operations.filter(
-    (operation) => operation.op !== 'keep' && operation.op !== 'skip',
-  ).length
+  // Only changes on disk count: a forgotten manifest entry needs no attention.
+  const pendingOps = new Set(['create', 'update', 'remove'])
+  const pendingCount = operations.filter((operation) => pendingOps.has(operation.op)).length
   if (pendingCount > 0) {
     diagnostics.push({
       level: 'warn',

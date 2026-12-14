@@ -1,7 +1,6 @@
 import { join } from 'node:path'
 import type { DesiredEntry } from '../../adapters/agent-adapter'
 import { getAdapter } from '../../adapters/registry'
-import { inspectPath } from '../../platform/links/inspect'
 import type { CreateLink } from '../../platform/links/link-directory'
 import { type HubConfig, loadHubConfig, type Target } from '../config/load-config'
 import type { HubContext } from '../context'
@@ -14,7 +13,7 @@ import { readManifest } from './manifest'
 import { planTarget, type TargetPlan } from './plan-target'
 import { unknownTarget } from './sync-errors'
 import { withSyncLock } from './sync-lock'
-import { resolveTargetHome } from './target-home'
+import { hasHome, resolveTargetHome } from './target-home'
 
 export interface SyncOptions {
   dryRun: boolean
@@ -86,10 +85,8 @@ async function prepareTargets(
     const adapter = getAdapter(target.agent)
     const home = resolveTargetHome(target.home, adapter, context)
 
-    // A missing home means the agent is not installed; creating it would fake an install.
-    const homeState = await inspectPath(home)
-    const hasHome = homeState.kind === 'directory' || homeState.kind === 'link'
-    if (!hasHome) {
+    // Creating a missing home would fake an install, so the target is skipped.
+    if (!(await hasHome(home))) {
       log.warn(`target "${target.id}" skipped: ${home} does not exist`)
       prepared.push({ kind: 'home-missing', targetId: target.id, home })
       continue

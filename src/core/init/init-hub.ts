@@ -7,7 +7,7 @@ import { writeFileAtomic } from '../../platform/write-file-atomic'
 import { LOCAL_CONFIG_FILE, loadHubConfig, SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
 import { saveHubLocation } from '../hub-location'
-import { resolveTargetHome } from '../sync/target-home'
+import { hasHome, resolveTargetHome } from '../sync/target-home'
 import { type HookResult, hasGitRepository, installSyncHooks, removeSyncHooks } from './git-hooks'
 
 const INSTRUCTIONS_FILE = join('instructions', 'AGENTS.md')
@@ -59,8 +59,7 @@ async function renderDefaultConfig(context: HubContext): Promise<string> {
   const installedAgents: string[] = []
   for (const adapter of listAdapters()) {
     const home = resolveTargetHome(undefined, adapter, context)
-    const homeState = await inspectPath(home)
-    if (homeState.kind === 'directory' || homeState.kind === 'link') {
+    if (await hasHome(home)) {
       installedAgents.push(adapter.id)
     }
   }
