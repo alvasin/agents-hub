@@ -5,7 +5,7 @@ import { codexAdapter } from '../../adapters/codex'
 import { inspectPath } from '../../platform/links/inspect'
 import { useTempDir } from '../../testing/temp-dir'
 import { createTestContext, createTestLogger, type TestLogger } from '../../testing/test-context'
-import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE, type Target } from '../config/load-config'
+import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
 import { BACKUPS_DIR, getBackupRunName, KEPT_BACKUP_RUNS } from './backup'
 import { readManifest } from './manifest'
@@ -82,6 +82,17 @@ describe('syncHub', () => {
     expect(existsSync(join(claudeHome, 'CLAUDE.md'))).toBe(false)
   })
 
+  it('does nothing on an automatic run when auto sync is off', async () => {
+    const sharedPath = join(hubDir, SHARED_CONFIG_FILE)
+    writeFileSync(sharedPath, `${readFileSync(sharedPath, 'utf8')}sync: { auto: false }\n`)
+
+    const automatic = await syncHub(context, { ...options, isAutomatic: true })
+    const manual = await syncHub(context, options)
+
+    expect(automatic).toEqual([])
+    expect(manual).toHaveLength(2)
+  })
+
   it('rejects an unknown target id', async () => {
     await expect(syncHub(context, { ...options, targetIds: ['cursor'] })).rejects.toMatchObject({
       code: 'SYNC_UNKNOWN_TARGET',
@@ -120,18 +131,10 @@ describe('syncHub', () => {
 })
 
 describe('resolveTargetHome', () => {
-  const target: Target = {
-    id: 'codex',
-    agent: 'codex',
-    workspace: 'personal',
-    options: {},
-    layer: 'shared',
-  }
-
   function homeFor(targetHome: string | undefined, env: Record<string, string>): string {
     const withEnv = { ...context, environment: { homeDir: tempDir(), env } }
 
-    return resolveTargetHome({ ...target, home: targetHome }, codexAdapter, withEnv)
+    return resolveTargetHome(targetHome, codexAdapter, withEnv)
   }
 
   it('prefers the home from the config over the environment', () => {

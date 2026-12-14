@@ -4,6 +4,7 @@ import { HubError } from '../platform/errors'
 import { ignoreMissing } from '../platform/ignore-missing'
 import type { OsAdapter } from '../platform/os/os-adapter'
 import { type PathEnvironment, resolvePath } from '../platform/paths'
+import { writeFileAtomic } from '../platform/write-file-atomic'
 
 export const HUB_DIR_ENV = 'AGENTS_HUB_DIR'
 export const HUB_PATH_FILE = 'hub-path'
@@ -49,4 +50,14 @@ function hubNotFound(pathFile: string): HubError {
     `Hub folder not found. Run "agents-hub init" to create one, or pass --hub <dir> or set ${HUB_DIR_ENV}.`,
     { pathFile },
   )
+}
+
+export async function saveHubLocation(
+  hubDir: string,
+  lookup: Pick<HubLookup, 'environment' | 'os'>,
+): Promise<string> {
+  const pathFile = getHubPathFile(lookup)
+  await writeFileAtomic(pathFile, `${hubDir}\n`)
+
+  return pathFile
 }

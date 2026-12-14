@@ -7,7 +7,11 @@ export const EXIT_OK = 0
 export const EXIT_ERROR = 1
 
 // Returns the exit code. Expected errors become a message; bugs keep their stack.
-type CommandAction<Options> = (options: Options & GlobalOptions) => Promise<number>
+type CommandAction<Options> = (
+  options: Options & GlobalOptions,
+  // Positional arguments with their defaults applied.
+  args: unknown[],
+) => Promise<number>
 
 export function runCommand<Options>(
   io: CliIo,
@@ -19,7 +23,7 @@ export function runCommand<Options>(
     const options = command.optsWithGlobals<Options & GlobalOptions>()
 
     try {
-      setExitCode(await action(options))
+      setExitCode(await action(options, command.processedArgs))
     } catch (error) {
       if (!(error instanceof HubError)) {
         throw error

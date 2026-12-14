@@ -20,6 +20,8 @@ export interface SyncOptions {
   dryRun: boolean
   // Empty means every target in the config.
   targetIds: string[]
+  // Set by hooks: the run does nothing when the config turns auto sync off.
+  isAutomatic?: boolean
   now: Date
   createLink?: CreateLink
 }
@@ -37,6 +39,12 @@ type PreparedTarget =
 // so a parallel sync waits only for the part that really needs it.
 export async function syncHub(context: HubContext, options: SyncOptions): Promise<TargetOutcome[]> {
   const config = await loadHubConfig(context)
+  const isTurnedOff = options.isAutomatic === true && !config.sync.auto
+  if (isTurnedOff) {
+    context.logger.child('sync').debug('automatic sync is turned off in the config')
+    return []
+  }
+
   const targets = selectTargets(config.targets, options.targetIds)
   const prepared = await prepareTargets(config, targets, context)
 
@@ -76,7 +84,7 @@ async function prepareTargets(
 
   for (const target of targets) {
     const adapter = getAdapter(target.agent)
-    const home = resolveTargetHome(target, adapter, context)
+    const home = resolveTargetHome(target.home, adapter, context)
 
     // A missing home means the agent is not installed; creating it would fake an install.
     const homeState = await inspectPath(home)

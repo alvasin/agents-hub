@@ -1,0 +1,84 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { useTempDir } from '../../testing/temp-dir'
+import { createTestContext } from '../../testing/test-context'
+import { SHARED_CONFIG_FILE } from '../config/load-config'
+import type { HubContext } from '../context'
+import { findHubDir } from '../hub-location'
+import { installSyncHooks } from './git-hooks'
+import { initHub } from './init-hub'
+
+const tempDir = useTempDir('init')
+let hubDir: string
+let userHome: string
+let context: HubContext
+
+beforeEach(() => {
+  hubDir = join(tempDir(), 'hub')
+  userHome = join(tempDir(), 'user')
+  mkdirSync(join(userHome, '.codex'), { recursive: true })
+
+  const configDir = join(tempDir(), 'config')
+  context = {
+    ...createTestContext(hubDir),
+    environment: { homeDir: userHome, env: { APPDATA: configDir, XDG_CONFIG_HOME: configDir } },
+  }
+})
+
+function readHubFile(name: string): string {
+  return readFileSync(join(hubDir, name), 'utf8')
+}
+
+describe('initHub', () => {
+  it('creates a hub with targets for installed agents and remembers its folder', async () => {
+    const result = await initHub(context)
+
+    expect(readHubFile(SHARED_CONFIG_FILE)).toContain('- { agent: codex, workspace: personal }')
+    expect(readHubFile(SHARED_CONFIG_FILE)).not.toContain('claude-code')
+    expect(readHubFile('.gitignore')).toBe('.hub/\nagents-hub.local.yaml\n')
+    expect(result.hooks).toBeUndefined()
+    expect(await findHubDir({ cwd: tempDir(), ...context })).toBe(hubDir)
+  })
+
+  it('keeps existing files and adds only missing ignore entries', async () => {
+    mkdirSync(hubDir)
+    writeFileSync(join(hubDir, SHARED_CONFIG_FILE), 'version: 1\nworkspaces: {}\n')
+    writeFileSync(join(hubDir, '.gitignore'), 'node_modules/')
+
+    const result = await initHub(context)
+
+    expect(readHubFile(SHARED_CONFIG_FILE)).toBe('version: 1\nworkspaces: {}\n')
+    expect(readHubFile('.gitignore')).toBe('node_modules/\n.hub/\nagents-hub.local.yaml\n')
+    expect(result.created).not.toContain(join(hubDir, SHARED_CONFIG_FILE))
+  })
+
+  it('installs auto sync hooks in a git repository but leaves a foreign hook', async () => {
+    mkdirSync(join(hubDir, '.git', 'hooks'), { recursive: true })
+    writeFileSync(join(hubDir, '.git', 'hooks', 'post-checkout'), '#!/bin/sh\necho mine\n')
+
+    const result = await initHub(context)
+
+    expect(result.hooks?.map((hook) => `${hook.name} ${hook.change}`)).toEqual([
+      'post-merge installed',
+      'post-checkout foreign',
+    ])
+    expect(readFileSync(join(hubDir, '.git', 'hooks', 'post-merge'), 'utf8')).toContain(
+      'sync --auto --quiet',
+    )
+    expect((await installSyncHooks(hubDir))[0]?.change).toBe('unchanged')
+  })
+
+  it('removes its hooks when auto sync is off', async () => {
+    mkdirSync(join(hubDir, '.git', 'hooks'), { recursive: true })
+    await initHub(context)
+    writeFileSync(
+      join(hubDir, SHARED_CONFIG_FILE),
+      `${readHubFile(SHARED_CONFIG_FILE).replace('auto: true', 'auto: false')}`,
+    )
+
+    const result = await initHub(context)
+
+    expect(result.hooks?.map((hook) => hook.change)).toEqual(['removed', 'removed'])
+  })
+})

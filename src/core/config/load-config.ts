@@ -37,6 +37,7 @@ export interface HubConfig {
   sources: SharedConfig['sources']
   workspaces: Record<string, Workspace>
   targets: Target[]
+  sync: SharedConfig['sync']
 }
 
 export async function loadHubConfig(context: HubContext): Promise<HubConfig> {
@@ -71,7 +72,7 @@ export async function loadHubConfig(context: HubContext): Promise<HubConfig> {
   checkTargetWorkspaces(targets, shared.workspaces)
   log.debug(`targets: ${describeTargets(targets)}`)
 
-  return { sources: shared.sources, workspaces: shared.workspaces, targets }
+  return { sources: shared.sources, workspaces: shared.workspaces, targets, sync: shared.sync }
 }
 
 async function readConfigFile(path: string): Promise<string | undefined> {

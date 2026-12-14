@@ -2,6 +2,7 @@ import { Command } from 'commander'
 import packageJson from '../../package.json' with { type: 'json' }
 import { type CliIo, createProcessIo } from './cli-io'
 import { registerDoctorCommand } from './commands/doctor'
+import { registerInitCommand } from './commands/init'
 import { registerStatusCommand } from './commands/status'
 import { registerSyncCommand } from './commands/sync'
 
@@ -21,6 +22,7 @@ export function createProgram(
     .option('--json', 'print machine-readable output')
     .option('--verbose', 'print the detailed log to the terminal')
 
+  registerInitCommand(program, io, setExitCode)
   registerSyncCommand(program, io, setExitCode)
   registerStatusCommand(program, io, setExitCode)
   registerDoctorCommand(program, io, setExitCode)

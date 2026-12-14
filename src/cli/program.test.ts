@@ -65,6 +65,18 @@ describe('createProgram', () => {
   })
 })
 
+describe('init command', () => {
+  it('creates a hub that later commands find without --hub', async () => {
+    const newHub = join(tempDir(), 'new-hub')
+
+    const init = await run(['init', newHub])
+    const status = await run(['status'])
+
+    expect(init.stdout[0]).toBe(`hub: ${newHub}`)
+    expect(status.exitCode).toBe(0)
+  })
+})
+
 describe('sync command', () => {
   it('shows the plan on a dry run', async () => {
     const result = await run(['--hub', hubDir, 'sync', '--dry-run'])
