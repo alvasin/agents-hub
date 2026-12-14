@@ -9,3 +9,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 - Project scaffold: TypeScript, tsup, vitest, Biome, CI on Windows, macOS and Linux.
 - `agents-hub --version` and `--help`.
+- Adapters for Claude Code (`CLAUDE.md` with `@` imports) and Codex (composed `AGENTS.md`), skills linked into each agent home.
+- `sync` (`--dry-run`, `--target`, `--quiet`), `status` and `doctor` commands; global `--hub`, `--json`, `--verbose`.
+- The hub is found through `--hub`, `AGENTS_HUB_DIR` or the path saved by `init`.
