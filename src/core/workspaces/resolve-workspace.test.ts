@@ -29,7 +29,7 @@ beforeEach(() => {
 })
 
 describe('resolveWorkspace', () => {
-  it('keeps instruction order and resolves paths against the hub', async () => {
+  it('keeps instruction order, resolves paths against the hub and reads the text', async () => {
     const workspace = await resolveWorkspace(
       'work',
       { instructions: ['instructions/AGENTS.md', 'instructions/work.md'], skills: '*' },
@@ -38,8 +38,8 @@ describe('resolveWorkspace', () => {
     )
 
     expect(workspace.instructions).toEqual([
-      join(hubDir, 'instructions', 'AGENTS.md'),
-      join(hubDir, 'instructions', 'work.md'),
+      { path: join(hubDir, 'instructions', 'AGENTS.md'), content: '# base' },
+      { path: join(hubDir, 'instructions', 'work.md'), content: '# work' },
     ])
     expect(workspace.skills.map((item) => item.name)).toEqual(['seo', 'git-commit', 'humanizer'])
   })

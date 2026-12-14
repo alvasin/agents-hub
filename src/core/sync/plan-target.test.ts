@@ -43,7 +43,7 @@ function desiredFor(skillDirs: string[]): DesiredEntry[] {
   return testAdapter.desiredState({
     targetId: 'agent',
     home,
-    instructions: [instructionsFile],
+    instructions: [{ path: instructionsFile, content: '# base' }],
     skills,
     options: {},
   })

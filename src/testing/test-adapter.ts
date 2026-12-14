@@ -9,7 +9,7 @@ export const testAdapter: AgentAdapter = {
     const instructionsFile = {
       kind: 'file' as const,
       path: join(context.home, 'AGENTS.md'),
-      content: context.instructions.map((path) => `@${path}`).join('\n'),
+      content: context.instructions.map((file) => `@${file.path}`).join('\n'),
     }
 
     const skillLinks = context.skills.map((skill) => ({

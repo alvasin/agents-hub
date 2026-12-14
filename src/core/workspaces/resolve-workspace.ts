@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises'
+import type { InstructionFile } from '../../adapters/agent-adapter'
 import { inspectPath } from '../../platform/links/inspect'
 import type { Logger } from '../../platform/log/logger'
 import { resolvePath } from '../../platform/paths'
@@ -8,7 +10,7 @@ import { instructionNotFound, skillNotFound } from './workspace-errors'
 
 export interface ResolvedWorkspace {
   name: string
-  instructions: string[]
+  instructions: InstructionFile[]
   skills: Skill[]
 }
 
@@ -31,8 +33,8 @@ async function resolveInstructions(
   workspaceName: string,
   files: string[],
   context: HubContext,
-): Promise<string[]> {
-  const paths: string[] = []
+): Promise<InstructionFile[]> {
+  const instructions: InstructionFile[] = []
 
   for (const file of files) {
     const path = resolvePath(file, context.hubDir, context.environment)
@@ -41,10 +43,10 @@ async function resolveInstructions(
       throw instructionNotFound(workspaceName, file, path)
     }
 
-    paths.push(path)
+    instructions.push({ path, content: await readFile(path, 'utf8') })
   }
 
-  return paths
+  return instructions
 }
 
 function selectSkills(
