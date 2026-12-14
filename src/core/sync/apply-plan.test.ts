@@ -44,6 +44,7 @@ function desiredFor(skillDirs: string[]): DesiredEntry[] {
     instructions: [{ path: '/hub/instructions/AGENTS.md', content: '# base' }],
     skills,
     options: {},
+    configuredAgents: [],
   })
 }
 

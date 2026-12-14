@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import type { DesiredEntry } from '../../adapters/agent-adapter'
+import type { AdapterNotice, DesiredEntry } from '../../adapters/agent-adapter'
 import { getAdapter } from '../../adapters/registry'
 import type { CreateLink } from '../../platform/links/link-directory'
 import { type HubConfig, loadHubConfig, type Target } from '../config/load-config'
@@ -26,12 +26,18 @@ export interface SyncOptions {
 }
 
 export type TargetOutcome =
-  | { kind: 'planned'; plan: TargetPlan }
-  | { kind: 'applied'; plan: TargetPlan; result: ApplyResult }
+  | { kind: 'planned'; plan: TargetPlan; notices: AdapterNotice[] }
+  | { kind: 'applied'; plan: TargetPlan; result: ApplyResult; notices: AdapterNotice[] }
   | { kind: 'home-missing'; targetId: string; home: string }
 
 type PreparedTarget =
-  | { kind: 'ready'; targetId: string; home: string; desired: DesiredEntry[] }
+  | {
+      kind: 'ready'
+      targetId: string
+      home: string
+      desired: DesiredEntry[]
+      notices: AdapterNotice[]
+    }
   | { kind: 'home-missing'; targetId: string; home: string }
 
 // Everything that does not depend on the manifest is prepared before taking the lock,
@@ -79,6 +85,7 @@ async function prepareTargets(
   const log = context.logger.child('sync')
   const skills = await findLocalSkills(config.sources.local, context)
   const workspaces = new Map<string, ResolvedWorkspace>()
+  const configuredAgents = config.targets.map((target) => target.agent)
   const prepared: PreparedTarget[] = []
 
   for (const target of targets) {
@@ -93,14 +100,17 @@ async function prepareTargets(
     }
 
     const workspace = await getWorkspace(target.workspace, config, skills, workspaces, context)
-    const desired = adapter.desiredState({
+    const targetContext = {
       targetId: target.id,
       home,
       instructions: workspace.instructions,
       skills: workspace.skills.map((skill) => ({ name: skill.name, dir: skill.dir })),
       options: target.options,
-    })
-    prepared.push({ kind: 'ready', targetId: target.id, home, desired })
+      configuredAgents,
+    }
+    const desired = adapter.desiredState(targetContext)
+    const notices = adapter.notices?.(targetContext) ?? []
+    prepared.push({ kind: 'ready', targetId: target.id, home, desired, notices })
   }
 
   return prepared
@@ -145,7 +155,7 @@ async function planTargets(
     }
 
     const plan = await planTarget(target.targetId, target.home, target.desired, manifest, context)
-    outcomes.push({ kind: 'planned', plan })
+    outcomes.push({ kind: 'planned', plan, notices: target.notices })
   }
 
   return outcomes
@@ -168,7 +178,7 @@ async function applyTargets(
     const plan = await planTarget(target.targetId, target.home, target.desired, manifest, context)
     const applied = await applyPlan(plan, manifest, context, options)
     manifest = applied.manifest
-    outcomes.push({ kind: 'applied', plan, result: applied.result })
+    outcomes.push({ kind: 'applied', plan, result: applied.result, notices: target.notices })
   }
 
   await removeOldBackups(join(context.hubDir, BACKUPS_DIR), KEPT_BACKUP_RUNS)

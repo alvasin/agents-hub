@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import packageJson from '../../package.json' with { type: 'json' }
@@ -78,6 +78,24 @@ describe('init command', () => {
 })
 
 describe('sync command', () => {
+  it('links skills into ~/.agents for codex in shared mode', async () => {
+    const agentsHome = join(tempDir(), 'agents')
+    mkdirSync(agentsHome)
+    writeFileSync(
+      join(hubDir, LOCAL_CONFIG_FILE),
+      `targets:
+  - { agent: codex, workspace: personal, home: ${JSON.stringify(codexHome)}, options: { skillsLocation: shared } }
+  - { agent: agents-shared, workspace: personal, home: ${JSON.stringify(agentsHome)} }
+`,
+    )
+
+    await run(['--hub', hubDir, 'sync'])
+
+    expect(existsSync(join(codexHome, 'AGENTS.md'))).toBe(true)
+    expect(existsSync(join(codexHome, 'skills'))).toBe(false)
+    expect(existsSync(join(agentsHome, 'skills', 'seo', 'SKILL.md'))).toBe(true)
+  })
+
   it('shows the plan on a dry run', async () => {
     const result = await run(['--hub', hubDir, 'sync', '--dry-run'])
 
@@ -146,7 +164,12 @@ describe('doctor command', () => {
     const codes = JSON.parse(result.stdout.join('\n')).diagnostics.map(
       (diagnostic: { code: string }) => diagnostic.code,
     )
-    expect(codes).toEqual(['CONFIG_OK', 'TARGET_OUT_OF_SYNC', 'TARGET_HOME_MISSING'])
+    expect(codes).toEqual([
+      'CONFIG_OK',
+      'CODEX_HOME_SKILLS_DEPRECATED',
+      'TARGET_OUT_OF_SYNC',
+      'TARGET_HOME_MISSING',
+    ])
     expect(result.exitCode).toBe(0)
   })
 

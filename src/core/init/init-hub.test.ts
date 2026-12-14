@@ -18,6 +18,7 @@ beforeEach(() => {
   hubDir = join(tempDir(), 'hub')
   userHome = join(tempDir(), 'user')
   mkdirSync(join(userHome, '.codex'), { recursive: true })
+  mkdirSync(join(userHome, '.agents'), { recursive: true })
 
   const configDir = join(tempDir(), 'config')
   context = {
@@ -36,6 +37,7 @@ describe('initHub', () => {
 
     expect(readHubFile(SHARED_CONFIG_FILE)).toContain('- { agent: codex, workspace: personal }')
     expect(readHubFile(SHARED_CONFIG_FILE)).not.toContain('claude-code')
+    expect(readHubFile(SHARED_CONFIG_FILE)).not.toContain('agents-shared')
     expect(readHubFile('.gitignore')).toBe('.hub/\nagents-hub.local.yaml\n')
     expect(result.hooks).toBeUndefined()
     expect(await findHubDir({ cwd: tempDir(), ...context })).toBe(hubDir)
