@@ -12,13 +12,7 @@ import {
 import type { Logger } from '../../platform/log/logger'
 import { writeFileAtomic } from '../../platform/write-file-atomic'
 import type { HubContext } from '../context'
-import {
-  BACKUPS_DIR,
-  backupFile,
-  getBackupRunName,
-  KEPT_BACKUP_RUNS,
-  removeOldBackups,
-} from './backup'
+import { BACKUPS_DIR, backupFile, getBackupRunName } from './backup'
 import type { ConflictKind } from './entry-state'
 import { type Manifest, type ManifestEntry, writeManifest } from './manifest'
 import { dropEntry, putEntry, setTargetHome } from './manifest-updates'
@@ -72,7 +66,6 @@ export async function applyPlan(
   }
 
   await writeManifest(context.hubDir, session.manifest)
-  await removeOldBackups(join(context.hubDir, BACKUPS_DIR), KEPT_BACKUP_RUNS)
 
   return { manifest: session.manifest, result: session.result }
 }

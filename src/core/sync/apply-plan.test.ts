@@ -1,11 +1,4 @@
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { DesiredEntry } from '../../adapters/agent-adapter'
@@ -15,7 +8,7 @@ import { testAdapter } from '../../testing/test-adapter'
 import { createTestContext } from '../../testing/test-context'
 import type { HubContext } from '../context'
 import { type ApplyOptions, applyPlan } from './apply-plan'
-import { BACKUPS_DIR, getBackupRunName, KEPT_BACKUP_RUNS } from './backup'
+import { BACKUPS_DIR, getBackupRunName } from './backup'
 import { createEmptyManifest, type Manifest, readManifest } from './manifest'
 import { planTarget } from './plan-target'
 
@@ -172,20 +165,6 @@ describe('applyPlan', () => {
     expect(manifest.targets.agent?.home).toBe(home)
     expect(manifest.targets.agent?.previous?.[0]?.home).toBe(oldHome)
     expect(existsSync(join(oldHome, 'skills', 'seo'))).toBe(true)
-  })
-
-  it(`keeps only the last ${KEPT_BACKUP_RUNS} backup runs`, async () => {
-    const backupsDir = join(hubDir, BACKUPS_DIR)
-    for (let day = 1; day <= KEPT_BACKUP_RUNS + 2; day++) {
-      const runName = getBackupRunName(new Date(Date.UTC(2026, 10, day)))
-      mkdirSync(join(backupsDir, runName), { recursive: true })
-    }
-
-    await sync(desiredFor([]))
-
-    const runNames = readdirSync(backupsDir).sort()
-    expect(runNames).toHaveLength(KEPT_BACKUP_RUNS)
-    expect(runNames[0]).toBe(getBackupRunName(new Date(Date.UTC(2026, 10, 3))))
   })
 })
 

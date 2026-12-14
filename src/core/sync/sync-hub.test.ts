@@ -1,0 +1,147 @@
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { codexAdapter } from '../../adapters/codex'
+import { inspectPath } from '../../platform/links/inspect'
+import { useTempDir } from '../../testing/temp-dir'
+import { createTestContext, createTestLogger, type TestLogger } from '../../testing/test-context'
+import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE, type Target } from '../config/load-config'
+import type { HubContext } from '../context'
+import { BACKUPS_DIR, getBackupRunName, KEPT_BACKUP_RUNS } from './backup'
+import { readManifest } from './manifest'
+import { type SyncOptions, syncHub } from './sync-hub'
+import { resolveTargetHome } from './target-home'
+
+const tempDir = useTempDir('sync-hub')
+let hubDir: string
+let claudeHome: string
+let codexHome: string
+let testLogger: TestLogger
+let context: HubContext
+const options: SyncOptions = { dryRun: false, targetIds: [], now: new Date('2026-12-14T10:00:00Z') }
+
+beforeEach(() => {
+  hubDir = join(tempDir(), 'hub')
+  claudeHome = join(tempDir(), 'claude')
+  codexHome = join(tempDir(), 'codex')
+
+  mkdirSync(join(hubDir, 'instructions'), { recursive: true })
+  writeFileSync(join(hubDir, 'instructions', 'AGENTS.md'), '# base')
+  mkdirSync(join(hubDir, 'skills', 'seo'), { recursive: true })
+  writeFileSync(join(hubDir, 'skills', 'seo', 'SKILL.md'), '# seo')
+  writeFileSync(
+    join(hubDir, SHARED_CONFIG_FILE),
+    `version: 1
+workspaces:
+  personal:
+    instructions: [instructions/AGENTS.md]
+targets:
+  - { agent: claude-code, workspace: personal }
+  - { agent: codex, workspace: personal }
+`,
+  )
+  writeFileSync(
+    join(hubDir, LOCAL_CONFIG_FILE),
+    `targets:
+  - { agent: claude-code, workspace: personal, home: ${JSON.stringify(claudeHome)} }
+  - { agent: codex, workspace: personal, home: ${JSON.stringify(codexHome)} }
+`,
+  )
+  mkdirSync(claudeHome)
+  mkdirSync(codexHome)
+
+  testLogger = createTestLogger()
+  context = createTestContext(hubDir, testLogger)
+})
+
+describe('syncHub', () => {
+  it('connects every target to the hub and records it in the manifest', async () => {
+    const outcomes = await syncHub(context, options)
+
+    expect(outcomes.map((outcome) => outcome.kind)).toEqual(['applied', 'applied'])
+    expect(readFileSync(join(claudeHome, 'CLAUDE.md'), 'utf8')).toContain('instructions/AGENTS.md')
+    expect(readFileSync(join(codexHome, 'AGENTS.md'), 'utf8')).toContain('# base')
+    expect((await inspectPath(join(codexHome, 'skills', 'seo'))).kind).toBe('link')
+
+    const manifest = await readManifest(hubDir)
+    expect(Object.keys(manifest.targets)).toEqual(['claude-code', 'codex'])
+  })
+
+  it('only plans on a dry run', async () => {
+    const outcomes = await syncHub(context, { ...options, dryRun: true })
+
+    expect(outcomes.map((outcome) => outcome.kind)).toEqual(['planned', 'planned'])
+    expect(existsSync(join(claudeHome, 'CLAUDE.md'))).toBe(false)
+    expect(existsSync(join(hubDir, '.hub'))).toBe(false)
+  })
+
+  it('syncs only the requested targets', async () => {
+    const outcomes = await syncHub(context, { ...options, targetIds: ['codex'] })
+
+    expect(outcomes).toHaveLength(1)
+    expect(existsSync(join(claudeHome, 'CLAUDE.md'))).toBe(false)
+  })
+
+  it('rejects an unknown target id', async () => {
+    await expect(syncHub(context, { ...options, targetIds: ['cursor'] })).rejects.toMatchObject({
+      code: 'SYNC_UNKNOWN_TARGET',
+    })
+  })
+
+  it('skips an agent that is not installed without creating its home', async () => {
+    const missingHome = join(tempDir(), 'not-installed')
+    writeFileSync(
+      join(hubDir, LOCAL_CONFIG_FILE),
+      `targets:\n  - { agent: codex, workspace: personal, home: ${JSON.stringify(missingHome)} }\n`,
+    )
+
+    const outcomes = await syncHub(context, { ...options, targetIds: ['codex'] })
+
+    expect(outcomes).toEqual([{ kind: 'home-missing', targetId: 'codex', home: missingHome }])
+    expect(existsSync(missingHome)).toBe(false)
+    expect(testLogger.messages('warn')).toEqual([
+      `target "codex" skipped: ${missingHome} does not exist`,
+    ])
+  })
+
+  it(`keeps only the last ${KEPT_BACKUP_RUNS} backup runs`, async () => {
+    const backupsDir = join(hubDir, BACKUPS_DIR)
+    for (let day = 1; day <= KEPT_BACKUP_RUNS + 2; day++) {
+      const runName = getBackupRunName(new Date(Date.UTC(2026, 10, day)))
+      mkdirSync(join(backupsDir, runName), { recursive: true })
+    }
+
+    await syncHub(context, options)
+
+    const runNames = readdirSync(backupsDir).sort()
+    expect(runNames).toHaveLength(KEPT_BACKUP_RUNS)
+    expect(runNames[0]).toBe(getBackupRunName(new Date(Date.UTC(2026, 10, 3))))
+  })
+})
+
+describe('resolveTargetHome', () => {
+  const target: Target = {
+    id: 'codex',
+    agent: 'codex',
+    workspace: 'personal',
+    options: {},
+    layer: 'shared',
+  }
+
+  function homeFor(targetHome: string | undefined, env: Record<string, string>): string {
+    const withEnv = { ...context, environment: { homeDir: tempDir(), env } }
+
+    return resolveTargetHome({ ...target, home: targetHome }, codexAdapter, withEnv)
+  }
+
+  it('prefers the home from the config over the environment', () => {
+    expect(homeFor('~/.codex-work', { CODEX_HOME: '/env/codex' })).toBe(
+      join(tempDir(), '.codex-work'),
+    )
+  })
+
+  it('uses the agent variable, then the default home', () => {
+    expect(homeFor(undefined, { CODEX_HOME: join(tempDir(), 'env') })).toBe(join(tempDir(), 'env'))
+    expect(homeFor(undefined, {})).toBe(join(tempDir(), '.codex'))
+  })
+})
