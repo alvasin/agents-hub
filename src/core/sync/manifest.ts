@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { ignoreMissing } from '../../platform/ignore-missing'
+import { writeFileAtomic } from '../../platform/write-file-atomic'
 import { manifestInvalid } from './sync-errors'
 
 export const MANIFEST_FILE = join('.hub', 'manifest.json')
@@ -17,9 +19,14 @@ const manifestEntrySchema = z.discriminatedUnion('kind', [
   }),
 ])
 
-const manifestTargetSchema = z.strictObject({
+const manifestHomeSchema = z.strictObject({
   home: z.string(),
   entries: z.array(manifestEntrySchema),
+})
+
+// Entries of homes the target used before. Kept so doctor and eject can clean them up.
+const manifestTargetSchema = manifestHomeSchema.extend({
+  previous: z.array(manifestHomeSchema).optional(),
 })
 
 const manifestSchema = z.strictObject({
@@ -28,6 +35,7 @@ const manifestSchema = z.strictObject({
 })
 
 export type ManifestEntry = z.infer<typeof manifestEntrySchema>
+export type ManifestHome = z.infer<typeof manifestHomeSchema>
 export type ManifestTarget = z.infer<typeof manifestTargetSchema>
 export type Manifest = z.infer<typeof manifestSchema>
 
@@ -58,10 +66,8 @@ export async function readManifest(hubDir: string): Promise<Manifest> {
   return result.data
 }
 
-function ignoreMissing(error: NodeJS.ErrnoException): undefined {
-  if (error.code === 'ENOENT') {
-    return undefined
-  }
+export async function writeManifest(hubDir: string, manifest: Manifest): Promise<void> {
+  const text = `${JSON.stringify(manifest, null, 2)}\n`
 
-  throw error
+  await writeFileAtomic(join(hubDir, MANIFEST_FILE), text)
 }

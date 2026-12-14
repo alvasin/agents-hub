@@ -1,0 +1,234 @@
+import { unlink } from 'node:fs/promises'
+import { join } from 'node:path'
+import type { DesiredEntry } from '../../adapters/agent-adapter'
+import { hashDirectory, hashText } from '../../platform/hash'
+import { inspectPath } from '../../platform/links/inspect'
+import {
+  type CreateLink,
+  linkDirectory,
+  removeCopy,
+  removeLink,
+} from '../../platform/links/link-directory'
+import type { Logger } from '../../platform/log/logger'
+import { writeFileAtomic } from '../../platform/write-file-atomic'
+import type { HubContext } from '../context'
+import {
+  BACKUPS_DIR,
+  backupFile,
+  getBackupRunName,
+  KEPT_BACKUP_RUNS,
+  removeOldBackups,
+} from './backup'
+import type { ConflictKind } from './entry-state'
+import { type Manifest, type ManifestEntry, writeManifest } from './manifest'
+import { dropEntry, putEntry, setTargetHome } from './manifest-updates'
+import type { CleanupOperation, Operation, PlacementOperation } from './operation'
+import type { TargetPlan } from './plan-target'
+
+export interface ApplyResult {
+  done: Array<PlacementOperation | CleanupOperation>
+  copies: Array<{ path: string; reason: string }>
+  skipped: Array<{ path: string; reason: ConflictKind }>
+  failures: Array<{ path: string; error: string }>
+}
+
+export interface ApplyOptions {
+  now: Date
+  // Replaces the system call in tests that need a link to fail.
+  createLink?: CreateLink
+}
+
+// Everything one target's apply step works with, so helpers do not take long parameter lists.
+interface ApplySession {
+  plan: TargetPlan
+  context: HubContext
+  options: ApplyOptions
+  log: Logger
+  manifest: Manifest
+  result: ApplyResult
+}
+
+// Runs operations one by one and saves the manifest after each, so an interrupted sync
+// resumes where it stopped. A failed operation does not stop the others.
+export async function applyPlan(
+  plan: TargetPlan,
+  manifest: Manifest,
+  context: HubContext,
+  options: ApplyOptions,
+): Promise<{ manifest: Manifest; result: ApplyResult }> {
+  const session: ApplySession = {
+    plan,
+    context,
+    options,
+    log: context.logger.child('sync'),
+    manifest: setTargetHome(manifest, plan.targetId, plan.home, context.os.isSamePath),
+    result: { done: [], copies: [], skipped: [], failures: [] },
+  }
+
+  await writeManifest(context.hubDir, session.manifest)
+
+  for (const operation of plan.operations) {
+    await applyOperation(session, operation)
+  }
+
+  await writeManifest(context.hubDir, session.manifest)
+  await removeOldBackups(join(context.hubDir, BACKUPS_DIR), KEPT_BACKUP_RUNS)
+
+  return { manifest: session.manifest, result: session.result }
+}
+
+async function applyOperation(session: ApplySession, operation: Operation): Promise<void> {
+  if (operation.op === 'skip') {
+    session.result.skipped.push({ path: operation.path, reason: operation.reason })
+    return
+  }
+
+  // Keeping changes nothing on disk: the entry is only recorded (this also adopts a foreign
+  // link that was already correct) and saved with the final manifest write.
+  if (operation.op === 'keep') {
+    recordEntry(session, describeKeptEntry(operation.entry))
+    return
+  }
+
+  const { path } = operation.entry
+
+  try {
+    switch (operation.op) {
+      case 'create':
+      case 'update':
+        await applyPlacement(session, operation)
+        break
+      case 'remove':
+      case 'forget':
+        await applyCleanup(session, operation)
+        break
+    }
+  } catch (error) {
+    const message = describeError(error)
+    session.log.error(`${operation.op} ${path} failed: ${message}`)
+    session.result.failures.push({ path, error: message })
+    return
+  }
+
+  session.result.done.push(operation)
+  await writeManifest(session.context.hubDir, session.manifest)
+}
+
+async function applyPlacement(session: ApplySession, operation: PlacementOperation): Promise<void> {
+  const { entry } = operation
+
+  if (operation.op === 'update') {
+    await clearPath(session, entry.path, operation.backup)
+  }
+
+  const placed = await placeEntry(session, entry)
+  recordEntry(session, placed)
+  session.log.info(`${operation.op} ${entry.path}`)
+}
+
+async function applyCleanup(session: ApplySession, operation: CleanupOperation): Promise<void> {
+  const { entry } = operation
+
+  if (operation.op === 'remove') {
+    await removeEntry(session, entry)
+    session.log.info(`remove ${entry.path}`)
+  }
+
+  const { targetId } = session.plan
+  session.manifest = dropEntry(
+    session.manifest,
+    targetId,
+    entry.path,
+    session.context.os.isSamePath,
+  )
+}
+
+// Removes what stands at the path before an update. Only a foreign file gets a backup.
+async function clearPath(
+  session: ApplySession,
+  path: string,
+  shouldBackup: boolean,
+): Promise<void> {
+  const state = await inspectPath(path)
+
+  switch (state.kind) {
+    case 'missing':
+      return
+    case 'file':
+      if (shouldBackup) {
+        const backupPath = await backupFile(path, session.plan.home, getTargetBackupDir(session))
+        session.log.info(`backup ${path} -> ${backupPath}`)
+      }
+      await unlink(path)
+      return
+    case 'link':
+      await removeLink(path, session.log)
+      return
+    case 'directory':
+      await removeCopy(path, session.log)
+      return
+  }
+}
+
+async function placeEntry(session: ApplySession, entry: DesiredEntry): Promise<ManifestEntry> {
+  if (entry.kind === 'file') {
+    await writeFileAtomic(entry.path, entry.content)
+    return { kind: 'file', path: entry.path, hash: hashText(entry.content) }
+  }
+
+  const linked = await linkDirectory(entry.target, entry.path, {
+    linkType: session.context.os.linkType,
+    logger: session.log,
+    createLink: session.options.createLink,
+  })
+
+  if (linked.method === 'link') {
+    return { kind: 'link', path: entry.path, target: entry.target }
+  }
+
+  session.result.copies.push({ path: entry.path, reason: linked.reason })
+  const hash = await hashDirectory(entry.path)
+
+  return { kind: 'copy', path: entry.path, target: entry.target, hash }
+}
+
+async function removeEntry(session: ApplySession, entry: ManifestEntry): Promise<void> {
+  switch (entry.kind) {
+    case 'file':
+      await unlink(entry.path)
+      return
+    case 'link':
+      await removeLink(entry.path, session.log)
+      return
+    case 'copy':
+      await removeCopy(entry.path, session.log)
+      return
+  }
+}
+
+function describeKeptEntry(entry: DesiredEntry): ManifestEntry {
+  if (entry.kind === 'file') {
+    return { kind: 'file', path: entry.path, hash: hashText(entry.content) }
+  }
+
+  return { kind: 'link', path: entry.path, target: entry.target }
+}
+
+function recordEntry(session: ApplySession, entry: ManifestEntry): void {
+  const { targetId } = session.plan
+  session.manifest = putEntry(session.manifest, targetId, entry, session.context.os.isSamePath)
+}
+
+function getTargetBackupDir(session: ApplySession): string {
+  const runName = getBackupRunName(session.options.now)
+
+  return join(session.context.hubDir, BACKUPS_DIR, runName, session.plan.targetId)
+}
+
+function describeError(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message
+  }
+
+  return String(error)
+}
