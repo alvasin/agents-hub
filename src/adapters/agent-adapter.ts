@@ -15,10 +15,16 @@ export interface TargetSkill {
   dir: string
 }
 
+// The core reads the files, so an adapter can either point to them or embed their text.
+export interface InstructionFile {
+  path: string
+  content: string
+}
+
 export interface TargetContext {
   targetId: string
   home: string
-  instructions: string[]
+  instructions: InstructionFile[]
   skills: TargetSkill[]
   options: Record<string, unknown>
 }
