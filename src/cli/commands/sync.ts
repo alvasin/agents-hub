@@ -8,6 +8,7 @@ import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
 interface SyncCommandOptions {
   dryRun?: boolean
   target?: string[]
+  auto?: boolean
 }
 
 export function registerSyncCommand(
@@ -21,12 +22,14 @@ export function registerSyncCommand(
     .option('--dry-run', 'show the plan without changing anything')
     .option('--target <ids...>', 'sync only these targets')
     .option('--quiet', 'print only errors')
+    .option('--auto', 'run from a hook: do nothing when sync.auto is off')
     .action(
       runCommand<SyncCommandOptions>(io, setExitCode, async (options) => {
         const context = await createCliContext(options, io)
         const outcomes = await syncHub(context, {
           dryRun: options.dryRun === true,
           targetIds: options.target ?? [],
+          isAutomatic: options.auto === true,
           now: io.now(),
         })
 
