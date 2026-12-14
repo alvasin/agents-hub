@@ -4,7 +4,8 @@ import type { Logger } from '../log/logger'
 import type { OsAdapter } from '../os/os-adapter'
 import { inspectPath } from './inspect'
 
-export type LinkMethod = 'link' | 'copy'
+// How a folder ended up in place. A new way to place a folder is a new variant here.
+export type LinkResult = { method: 'link' } | { method: 'copy'; reason: string }
 
 export type CreateLink = (target: string, linkPath: string) => Promise<void>
 
@@ -23,7 +24,7 @@ export async function linkDirectory(
   target: string,
   linkPath: string,
   options: LinkOptions,
-): Promise<LinkMethod> {
+): Promise<LinkResult> {
   const { linkType, logger } = options
   const createLink = options.createLink ?? createSystemLink(linkType)
 
@@ -32,20 +33,31 @@ export async function linkDirectory(
   try {
     await createLink(target, linkPath)
     logger.debug(`link created ${linkPath} -> ${target}`)
-    return 'link'
+
+    return { method: 'link' }
   } catch (error) {
     const isAlreadyThere = (error as NodeJS.ErrnoException).code === 'EEXIST'
     if (isAlreadyThere) {
       throw error
     }
 
-    logger.warn(`cannot create link ${linkPath} (${String(error)}), copying instead`)
+    const reason = describeLinkError(error)
+    logger.warn(`cannot create link ${linkPath} (${reason}), copying instead`)
+
+    await cp(target, linkPath, { recursive: true })
+    logger.debug(`copy created ${linkPath} <- ${target}`)
+
+    return { method: 'copy', reason }
+  }
+}
+
+function describeLinkError(error: unknown): string {
+  const code = (error as NodeJS.ErrnoException).code
+  if (code !== undefined) {
+    return code
   }
 
-  await cp(target, linkPath, { recursive: true })
-  logger.debug(`copy created ${linkPath} <- ${target}`)
-
-  return 'copy'
+  return String(error)
 }
 
 // Removes only the link itself, never the folder it points to.
