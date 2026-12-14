@@ -13,4 +13,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 - `sync` (`--dry-run`, `--target`, `--quiet`), `status` and `doctor` commands; global `--hub`, `--json`, `--verbose`.
 - `init [dir]` creates a hub or registers an existing one, and installs git hooks that run `sync` after a pull or checkout; `sync.auto: false` turns them off.
 - `agents-shared` target links skills into the cross-agent `~/.agents/skills`; Codex option `skillsLocation: home | shared` picks where its skills go, and `doctor` warns about the deprecated Codex home folder, duplicates and a missing shared target.
+- `import` (also run by `init`, skip with `--no-import`) copies instructions and skills the agents already have into the hub; links into another folder and `@` imports become real copies, and the next `sync` backs up the originals and replaces them with links.
 - The hub is found through `--hub`, `AGENTS_HUB_DIR` or the path saved by `init`.

@@ -9,7 +9,7 @@ import { createTestContext } from '../../testing/test-context'
 import type { HubContext } from '../context'
 import { type ApplyOptions, applyPlan } from './apply-plan'
 import { BACKUPS_DIR, getBackupRunName } from './backup'
-import { createEmptyManifest, type Manifest, readManifest } from './manifest'
+import { createEmptyManifest, type Manifest, readManifest, writeManifest } from './manifest'
 import { planTarget } from './plan-target'
 
 const tempDir = useTempDir('sync-apply')
@@ -85,6 +85,36 @@ describe('applyPlan', () => {
     )
     expect(readFileSync(backupPath, 'utf8')).toBe('# my original')
     expect(readFileSync(join(home, 'AGENTS.md'), 'utf8')).toBe('@/hub/instructions/AGENTS.md')
+  })
+
+  it('replaces an adopted folder after a backup', async () => {
+    const original = join(home, 'skills', 'seo')
+    mkdirSync(original, { recursive: true })
+    writeFileSync(join(original, 'SKILL.md'), '# my seo')
+    await writeManifest(hubDir, {
+      version: 1,
+      targets: { agent: { home, entries: [{ kind: 'adopted', path: original }] } },
+    })
+
+    await sync(desiredFor([seoDir]))
+
+    const backup = join(hubDir, BACKUPS_DIR, getBackupRunName(options.now), 'agent', 'skills')
+    expect(readFileSync(join(backup, 'seo', 'SKILL.md'), 'utf8')).toBe('# my seo')
+    expect(await inspectPath(original)).toMatchObject({ kind: 'link' })
+  })
+
+  it('forgets an adopted original that is no longer desired without removing it', async () => {
+    const original = join(home, 'skills', 'mine')
+    mkdirSync(original, { recursive: true })
+    await writeManifest(hubDir, {
+      version: 1,
+      targets: { agent: { home, entries: [{ kind: 'adopted', path: original }] } },
+    })
+
+    const { manifest } = await sync(desiredFor([]))
+
+    expect(existsSync(original)).toBe(true)
+    expect(manifest.targets.agent?.entries.map((entry) => entry.kind)).toEqual(['file'])
   })
 
   it('removes links that are no longer desired and drops them from the manifest', async () => {

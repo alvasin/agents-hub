@@ -1,4 +1,4 @@
-import { isAbsolute, join, resolve } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { HubError } from './errors'
 
 export interface PathEnvironment {
@@ -26,6 +26,17 @@ export function expandPath(input: string, environment: PathEnvironment): string 
 
     return value
   })
+}
+
+// Strictly inside: the folder itself does not count.
+export function isInsideDir(dir: string, path: string): boolean {
+  const relativePath = relative(dir, path)
+
+  const isDirItself = relativePath === ''
+  const goesUp = relativePath === '..' || relativePath.startsWith(`..${sep}`)
+  const isOnAnotherDrive = isAbsolute(relativePath)
+
+  return !isDirItself && !goesUp && !isOnAnotherDrive
 }
 
 export function resolvePath(input: string, baseDir: string, environment: PathEnvironment): string {

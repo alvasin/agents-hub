@@ -5,6 +5,7 @@ import type { AgentAdapter } from '../adapters/agent-adapter'
 export const testAdapter: AgentAdapter = {
   id: 'test-agent',
   defaultHome: '~/.test-agent',
+  importLayout: { instructionsFile: 'AGENTS.md', skillsDir: 'skills' },
   desiredState: (context) => {
     const instructionsFile = {
       kind: 'file' as const,

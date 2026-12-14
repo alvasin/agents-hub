@@ -1,5 +1,6 @@
 import { relative } from 'node:path'
 import type { Diagnostic } from '../core/diagnose-hub'
+import type { ImportPlan, ImportSkipReason } from '../core/import/plan-import'
 import type { ApplyResult } from '../core/sync/apply-plan'
 import type { ConflictKind } from '../core/sync/entry-state'
 import type { Manifest } from '../core/sync/manifest'
@@ -176,4 +177,32 @@ function describeCount(count: number | undefined, label: string): string | undef
   }
 
   return `${count} ${label}`
+}
+
+const IMPORT_SKIP_TEXT = {
+  'name-conflict': 'the hub already has a different skill with this name, kept the hub one',
+  'file-exists': 'the hub already has a different file with this name, not imported',
+  'broken-link': 'the link points nowhere, not imported',
+} satisfies Record<ImportSkipReason, string>
+
+export function renderImport(plan: ImportPlan): string[] {
+  if (plan.items.length === 0 && plan.skipped.length === 0) {
+    return ['nothing to import']
+  }
+
+  const lines: string[] = []
+  for (const item of plan.items) {
+    const what = item.kind === 'instructions' ? item.destination : `skill ${item.name}`
+    const mark = item.isNew ? '+' : '='
+    lines.push(`${item.targetId}: ${mark} ${what} (from ${item.original})`)
+  }
+  for (const skip of plan.skipped) {
+    lines.push(`${skip.targetId}: ! ${skip.path}: ${IMPORT_SKIP_TEXT[skip.reason]}`)
+  }
+
+  if (plan.items.length > 0) {
+    lines.push('Next: "agents-hub sync" backs up the originals and replaces them with links.')
+  }
+
+  return lines
 }

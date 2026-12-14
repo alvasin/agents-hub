@@ -100,7 +100,7 @@ function parseYaml(text: string, path: string): unknown {
   }
 }
 
-function validateConfig<Schema extends z.ZodType>(
+export function validateConfig<Schema extends z.ZodType>(
   schema: Schema,
   data: unknown,
   path: string,

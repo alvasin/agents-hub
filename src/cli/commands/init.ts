@@ -1,10 +1,17 @@
 import { resolve } from 'node:path'
 import type { Command } from 'commander'
+import { importAgents } from '../../core/import/import-agents'
+import type { ImportPlan } from '../../core/import/plan-import'
 import type { HookResult } from '../../core/init/git-hooks'
 import { initHub } from '../../core/init/init-hub'
 import type { CliIo } from '../cli-io'
 import { createCliContext } from '../create-context'
+import { renderImport } from '../output'
 import { EXIT_OK, runCommand } from '../run-command'
+
+interface InitCommandOptions {
+  import?: boolean
+}
 
 const HOOK_TEXT = {
   installed: 'auto sync hook installed',
@@ -22,14 +29,19 @@ export function registerInitCommand(
     .command('init')
     .argument('[dir]', 'hub folder', '.')
     .description('create a hub (or register an existing one) and remember its folder')
+    .option('--no-import', 'do not copy what the agents already have into the hub')
     .action(
-      runCommand(io, setExitCode, async (options, args) => {
+      runCommand<InitCommandOptions>(io, setExitCode, async (options, args) => {
         const dir = String(args[0])
         const context = await createCliContext({ ...options, hub: resolve(io.cwd, dir) }, io)
         const result = await initHub(context)
+        let imported: ImportPlan | undefined
+        if (options.import !== false) {
+          imported = await importAgents(context, { dryRun: false, targetIds: [] })
+        }
 
         if (options.json === true) {
-          io.stdout(JSON.stringify({ hubDir: context.hubDir, ...result }, null, 2))
+          io.stdout(JSON.stringify({ hubDir: context.hubDir, ...result, imported }, null, 2))
           return EXIT_OK
         }
 
@@ -43,7 +55,12 @@ export function registerInitCommand(
             io.stdout(`  ${hook.name}: ${text}`)
           }
         }
-        io.stdout('Next: list your agents in agents-hub.yaml and run "agents-hub sync".')
+        if (imported !== undefined) {
+          for (const line of renderImport(imported)) {
+            io.stdout(`  ${line}`)
+          }
+        }
+        io.stdout('Next: check agents-hub.yaml and run "agents-hub sync".')
 
         return EXIT_OK
       }),

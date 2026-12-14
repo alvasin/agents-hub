@@ -6,13 +6,20 @@ import type { ManifestEntry } from './manifest'
 
 // The desired entry can be put in place, or already is. "ours" means the manifest lists it.
 export type PlacementKind =
-  'missing' | 'ours-actual' | 'ours-outdated' | 'ours-broken' | 'ours-copy' | 'foreign-file'
+  | 'missing'
+  | 'ours-actual'
+  | 'ours-outdated'
+  | 'ours-broken'
+  | 'ours-copy'
+  | 'foreign-file'
+  | 'adopted'
 
 // Something the hub must not touch is in the way. The kind doubles as the skip reason.
 export type ConflictKind = 'user-modified' | 'foreign-dir' | 'foreign-link' | 'foreign-broken-link'
 
 // The hub created it, but it is no longer desired.
-export type LeftoverKind = 'obsolete' | 'gone'
+// An adopted original that is no longer desired is released: it stays on disk, only the record goes.
+export type LeftoverKind = 'obsolete' | 'gone' | 'released'
 
 export interface Placement {
   group: 'placement'
@@ -45,6 +52,10 @@ export function classifyEntry(input: EntryInput, isSamePath: IsSamePath): EntryS
 
   if (disk.kind === 'missing') {
     return placement('missing', desired)
+  }
+
+  if (recorded?.kind === 'adopted') {
+    return placement('adopted', desired)
   }
 
   if (recorded === undefined) {
@@ -111,6 +122,10 @@ function classifyLeftover(
   disk: DiskEntry,
   isSamePath: IsSamePath,
 ): EntryState {
+  if (recorded.kind === 'adopted') {
+    return leftover('released', recorded)
+  }
+
   if (disk.kind === 'missing') {
     return leftover('gone', recorded)
   }
@@ -131,6 +146,9 @@ function isUntouched(recorded: ManifestEntry, disk: DiskEntry, isSamePath: IsSam
       return disk.kind === 'link' && isSamePath(disk.target, recorded.target)
     case 'copy':
       return disk.kind === 'directory' && disk.hash === recorded.hash
+    // The hub did not write an adopted original, so there is nothing to compare it with.
+    case 'adopted':
+      return false
   }
 }
 

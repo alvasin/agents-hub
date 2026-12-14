@@ -8,9 +8,16 @@ export interface AgentAdapter {
   homeEnv?: string
   // Opt-in adapters are never added by init: their target changes what other agents see.
   isOptIn?: boolean
+  // Where import looks for what the user already has, relative to the home.
+  importLayout: ImportLayout
   desiredState(context: TargetContext): DesiredEntry[]
   // Setup advice for doctor; the core stays unaware of agent-specific rules.
   notices?(context: TargetContext): AdapterNotice[]
+}
+
+export interface ImportLayout {
+  instructionsFile?: string
+  skillsDir: string
 }
 
 export interface AdapterNotice {
