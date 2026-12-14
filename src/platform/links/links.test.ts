@@ -40,9 +40,9 @@ describe('inspectPath', () => {
 
 describe('linkDirectory', () => {
   it('creates a working link in a folder that does not exist yet', async () => {
-    const method = await linkDirectory(skillDir, linkPath, options)
+    const result = await linkDirectory(skillDir, linkPath, options)
 
-    expect(method).toBe('link')
+    expect(result).toEqual({ method: 'link' })
     expect(await inspectPath(linkPath)).toEqual({ kind: 'link', target: skillDir, isBroken: false })
     expect(readFileSync(join(linkPath, 'SKILL.md'), 'utf8')).toBe('# seo')
   })
@@ -52,9 +52,9 @@ describe('linkDirectory', () => {
       throw Object.assign(new Error('operation not permitted'), { code: 'EPERM' })
     }
 
-    const method = await linkDirectory(skillDir, linkPath, { ...options, createLink: failingLink })
+    const result = await linkDirectory(skillDir, linkPath, { ...options, createLink: failingLink })
 
-    expect(method).toBe('copy')
+    expect(result).toEqual({ method: 'copy', reason: 'EPERM' })
     expect(await inspectPath(linkPath)).toEqual({ kind: 'directory' })
     expect(readFileSync(join(linkPath, 'SKILL.md'), 'utf8')).toBe('# seo')
     expect(testLogger.messages('warn')).toHaveLength(1)
