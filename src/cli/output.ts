@@ -1,0 +1,179 @@
+import { relative } from 'node:path'
+import type { Diagnostic } from '../core/diagnose-hub'
+import type { ApplyResult } from '../core/sync/apply-plan'
+import type { ConflictKind } from '../core/sync/entry-state'
+import type { Manifest } from '../core/sync/manifest'
+import type { Operation } from '../core/sync/operation'
+import type { TargetPlan } from '../core/sync/plan-target'
+import type { TargetOutcome } from '../core/sync/sync-hub'
+
+export interface CopyWarning {
+  code: 'LINK_FELL_BACK_TO_COPY'
+  path: string
+  reason: string
+}
+
+const CONFLICT_TEXT = {
+  'user-modified': 'you changed it after the hub wrote it',
+  'foreign-dir': 'a folder that the hub did not create',
+  'foreign-link': 'a link to another place that the hub did not create',
+  'foreign-broken-link': 'a broken link that the hub did not create',
+} satisfies Record<ConflictKind, string>
+
+export function renderSync(outcomes: TargetOutcome[]): string[] {
+  const lines: string[] = []
+
+  for (const outcome of outcomes) {
+    switch (outcome.kind) {
+      case 'home-missing':
+        lines.push(`${outcome.targetId}: skipped, ${outcome.home} does not exist`)
+        break
+      case 'planned':
+        lines.push(
+          `${outcome.plan.targetId} (${outcome.plan.home})`,
+          ...renderPending(outcome.plan),
+        )
+        break
+      case 'applied':
+        lines.push(...renderApplied(outcome.plan, outcome.result))
+        break
+    }
+  }
+
+  const copies = collectCopyWarnings(outcomes)
+  if (copies.length > 0) {
+    lines.push(
+      `warning: ${copies.length} skill folders are copies, not links (LINK_FELL_BACK_TO_COPY). Run "agents-hub doctor" for details.`,
+      ...copies.map((copy) => `  ${copy.path}: ${copy.reason}`),
+    )
+  }
+
+  return lines
+}
+
+export function renderStatus(outcomes: TargetOutcome[], manifest: Manifest): string[] {
+  const lines: string[] = []
+
+  for (const outcome of outcomes) {
+    if (outcome.kind === 'home-missing') {
+      lines.push(`${outcome.targetId}: not installed, ${outcome.home} does not exist`)
+      continue
+    }
+
+    const { plan } = outcome
+    const upToDateCount = plan.operations.filter((operation) => operation.op === 'keep').length
+    lines.push(`${plan.targetId} (${plan.home})`, `  ${upToDateCount} up to date`)
+    lines.push(...renderPending(plan))
+
+    const copies = manifest.targets[plan.targetId]?.entries.filter((entry) => entry.kind === 'copy')
+    for (const copy of copies ?? []) {
+      lines.push(`  copy instead of a link: ${relative(plan.home, copy.path)}`)
+    }
+  }
+
+  return lines
+}
+
+export function renderDiagnostics(diagnostics: Diagnostic[]): string[] {
+  return diagnostics.map((diagnostic) => {
+    const level = diagnostic.level.padEnd(5)
+    if (diagnostic.targetId === undefined) {
+      return `${level} ${diagnostic.message}`
+    }
+
+    return `${level} ${diagnostic.targetId}: ${diagnostic.message}`
+  })
+}
+
+export function collectCopyWarnings(outcomes: TargetOutcome[]): CopyWarning[] {
+  return outcomes.flatMap((outcome) => {
+    if (outcome.kind !== 'applied') {
+      return []
+    }
+
+    return outcome.result.copies.map((copy) => ({
+      code: 'LINK_FELL_BACK_TO_COPY' as const,
+      path: copy.path,
+      reason: copy.reason,
+    }))
+  })
+}
+
+export function hasFailures(outcomes: TargetOutcome[]): boolean {
+  return outcomes.some(
+    (outcome) => outcome.kind === 'applied' && outcome.result.failures.length > 0,
+  )
+}
+
+function renderApplied(plan: TargetPlan, result: ApplyResult): string[] {
+  const counts = new Map<string, number>()
+  for (const operation of result.done) {
+    counts.set(operation.op, (counts.get(operation.op) ?? 0) + 1)
+  }
+  const keptCount = plan.operations.filter((operation) => operation.op === 'keep').length
+
+  const parts = [
+    describeCount(counts.get('create'), 'created'),
+    describeCount(counts.get('update'), 'updated'),
+    describeCount(counts.get('remove'), 'removed'),
+    describeCount(keptCount, 'up to date'),
+  ].filter((part) => part !== undefined)
+
+  let summary = 'nothing to change'
+  if (parts.length > 0) {
+    summary = parts.join(', ')
+  }
+
+  const lines = [`${plan.targetId}: ${summary}`]
+  for (const skipped of result.skipped) {
+    lines.push(
+      `  left as is: ${relative(plan.home, skipped.path)}, ${CONFLICT_TEXT[skipped.reason]}`,
+    )
+  }
+  for (const failure of result.failures) {
+    lines.push(`  failed: ${relative(plan.home, failure.path)}: ${failure.error}`)
+  }
+
+  return lines
+}
+
+function renderPending(plan: TargetPlan): string[] {
+  const lines = plan.operations
+    .map((operation) => describePending(operation, plan.home))
+    .filter((line) => line !== undefined)
+
+  if (lines.length === 0) {
+    return ['  nothing to change']
+  }
+
+  return lines
+}
+
+function describePending(operation: Operation, home: string): string | undefined {
+  switch (operation.op) {
+    case 'keep':
+    case 'forget':
+      return undefined
+    case 'skip':
+      return `  left as is: ${relative(home, operation.path)}, ${CONFLICT_TEXT[operation.reason]}`
+    case 'remove':
+      return `  remove ${relative(home, operation.entry.path)}`
+    case 'create':
+    case 'update': {
+      const path = relative(home, operation.entry.path)
+      if (operation.backup) {
+        return `  ${operation.op} ${path} (the current file goes to backups)`
+      }
+
+      return `  ${operation.op} ${path}`
+    }
+  }
+}
+
+function describeCount(count: number | undefined, label: string): string | undefined {
+  if (count === undefined || count === 0) {
+    return undefined
+  }
+
+  return `${count} ${label}`
+}

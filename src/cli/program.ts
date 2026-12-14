@@ -1,13 +1,29 @@
 import { Command } from 'commander'
 import packageJson from '../../package.json' with { type: 'json' }
+import { type CliIo, createProcessIo } from './cli-io'
+import { registerDoctorCommand } from './commands/doctor'
+import { registerStatusCommand } from './commands/status'
+import { registerSyncCommand } from './commands/sync'
 
-export function createProgram(): Command {
+export function createProgram(
+  io: CliIo = createProcessIo(),
+  setExitCode: (code: number) => void = (code) => {
+    process.exitCode = code
+  },
+): Command {
   const program = new Command()
 
   program
     .name('agents-hub')
     .description(packageJson.description)
     .version(packageJson.version, '-v, --version')
+    .option('--hub <dir>', 'hub folder (default: AGENTS_HUB_DIR or the folder saved by init)')
+    .option('--json', 'print machine-readable output')
+    .option('--verbose', 'print the detailed log to the terminal')
+
+  registerSyncCommand(program, io, setExitCode)
+  registerStatusCommand(program, io, setExitCode)
+  registerDoctorCommand(program, io, setExitCode)
 
   return program
 }

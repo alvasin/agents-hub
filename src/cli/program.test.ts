@@ -1,17 +1,149 @@
-import { describe, expect, it } from 'vitest'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { beforeEach, describe, expect, it } from 'vitest'
 import packageJson from '../../package.json' with { type: 'json' }
+import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE } from '../core/config/load-config'
+import { useTempDir } from '../testing/temp-dir'
+import type { CliIo } from './cli-io'
 import { createProgram } from './program'
 
+const tempDir = useTempDir('cli')
+let hubDir: string
+let codexHome: string
+
+interface RunResult {
+  exitCode: number
+  stdout: string[]
+  stderr: string[]
+}
+
+async function run(args: string[], env: Record<string, string> = {}): Promise<RunResult> {
+  const result: RunResult = { exitCode: 0, stdout: [], stderr: [] }
+  const configHome = join(tempDir(), 'config')
+  const io: CliIo = {
+    cwd: tempDir(),
+    homeDir: join(tempDir(), 'user'),
+    env: { APPDATA: configHome, XDG_CONFIG_HOME: configHome, ...env },
+    stdout: (text) => result.stdout.push(text),
+    stderr: (text) => result.stderr.push(text),
+    now: () => new Date('2026-12-14T10:00:00Z'),
+  }
+  const program = createProgram(io, (code) => {
+    result.exitCode = code
+  })
+
+  await program.parseAsync(['node', 'agents-hub', ...args])
+
+  return result
+}
+
+beforeEach(() => {
+  hubDir = join(tempDir(), 'hub')
+  codexHome = join(tempDir(), 'codex')
+
+  mkdirSync(join(hubDir, 'instructions'), { recursive: true })
+  writeFileSync(join(hubDir, 'instructions', 'AGENTS.md'), '# base')
+  mkdirSync(join(hubDir, 'skills', 'seo'), { recursive: true })
+  writeFileSync(join(hubDir, 'skills', 'seo', 'SKILL.md'), '# seo')
+  writeFileSync(
+    join(hubDir, SHARED_CONFIG_FILE),
+    'version: 1\nworkspaces:\n  personal:\n    instructions: [instructions/AGENTS.md]\n',
+  )
+  writeFileSync(
+    join(hubDir, LOCAL_CONFIG_FILE),
+    `targets:\n  - { agent: codex, workspace: personal, home: ${JSON.stringify(codexHome)} }\n`,
+  )
+  mkdirSync(codexHome)
+})
+
 describe('createProgram', () => {
-  it('reports the package version', () => {
+  it('reports the package version and name', () => {
     const program = createProgram()
 
     expect(program.version()).toBe(packageJson.version)
+    expect(program.name()).toBe('agents-hub')
+  })
+})
+
+describe('sync command', () => {
+  it('shows the plan on a dry run', async () => {
+    const result = await run(['--hub', hubDir, 'sync', '--dry-run'])
+
+    expect(result.stdout).toEqual([
+      `codex (${codexHome})`,
+      '  create AGENTS.md',
+      `  create ${join('skills', 'seo')}`,
+    ])
+    expect(result.exitCode).toBe(0)
   })
 
-  it('is named agents-hub', () => {
-    const program = createProgram()
+  it('syncs and reports what changed, then finds nothing to do', async () => {
+    const first = await run(['--hub', hubDir, 'sync'])
+    const second = await run(['--hub', hubDir, 'sync'])
 
-    expect(program.name()).toBe('agents-hub')
+    expect(first.stdout).toEqual(['codex: 2 created'])
+    expect(second.stdout).toEqual(['codex: 2 up to date'])
+  })
+
+  it('finds the hub through AGENTS_HUB_DIR and prints JSON', async () => {
+    const result = await run(['--json', 'sync', '--dry-run'], { AGENTS_HUB_DIR: hubDir })
+
+    const output = JSON.parse(result.stdout.join('\n'))
+    expect(output.targets[0].kind).toBe('planned')
+    expect(output.warnings).toEqual([])
+  })
+
+  it('explains how to create a hub when none is found', async () => {
+    const result = await run(['sync'])
+
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr[0]).toContain('Run "agents-hub init"')
+  })
+
+  it('reports an expected error as JSON with its code', async () => {
+    const result = await run(['--hub', hubDir, '--json', 'sync', '--target', 'cursor'])
+
+    expect(JSON.parse(result.stdout.join('\n')).error.code).toBe('SYNC_UNKNOWN_TARGET')
+    expect(result.exitCode).toBe(1)
+  })
+})
+
+describe('status command', () => {
+  it('shows what is up to date and what waits for sync', async () => {
+    await run(['--hub', hubDir, 'sync'])
+    writeFileSync(join(hubDir, 'instructions', 'AGENTS.md'), '# changed')
+
+    const result = await run(['--hub', hubDir, 'status'])
+
+    expect(result.stdout).toEqual([`codex (${codexHome})`, '  1 up to date', '  update AGENTS.md'])
+  })
+})
+
+describe('doctor command', () => {
+  it('reports a missing agent home and changes waiting for sync', async () => {
+    writeFileSync(
+      join(hubDir, LOCAL_CONFIG_FILE),
+      `targets:
+  - { agent: codex, workspace: personal, home: ${JSON.stringify(codexHome)} }
+  - { id: codex-work, agent: codex, workspace: personal, home: ${JSON.stringify(join(tempDir(), 'missing'))} }
+`,
+    )
+
+    const result = await run(['--hub', hubDir, '--json', 'doctor'])
+
+    const codes = JSON.parse(result.stdout.join('\n')).diagnostics.map(
+      (diagnostic: { code: string }) => diagnostic.code,
+    )
+    expect(codes).toEqual(['CONFIG_OK', 'TARGET_OUT_OF_SYNC', 'TARGET_HOME_MISSING'])
+    expect(result.exitCode).toBe(0)
+  })
+
+  it('fails on a broken config', async () => {
+    writeFileSync(join(hubDir, SHARED_CONFIG_FILE), 'version: 2\n')
+
+    const result = await run(['--hub', hubDir, 'doctor'])
+
+    expect(result.stdout[0]).toMatch(/^error .*Invalid config/)
+    expect(result.exitCode).toBe(1)
   })
 })
