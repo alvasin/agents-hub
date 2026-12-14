@@ -95,3 +95,12 @@ describe('removing', () => {
     expect(readFileSync(join(skillDir, 'SKILL.md'), 'utf8')).toBe('# seo')
   })
 })
+
+describe('inspectPath under a file', () => {
+  it('reports a path inside a file as missing on every OS', async () => {
+    const filePath = join(tempDir(), 'not-a-folder')
+    writeFileSync(filePath, '')
+
+    expect(await inspectPath(join(filePath, 'child'))).toEqual({ kind: 'missing' })
+  })
+})
