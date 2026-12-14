@@ -14,5 +14,6 @@ export const agentsSharedAdapter: AgentAdapter = {
   id: 'agents-shared',
   defaultHome: '~/.agents',
   isOptIn: true,
+  importLayout: { skillsDir: 'skills' },
   desiredState: (context) => skillLinkEntries(context, join(context.home, 'skills')),
 }

@@ -149,6 +149,21 @@ describe('status command', () => {
   })
 })
 
+describe('import command', () => {
+  it('copies an agent skill into the hub and tells what to do next', async () => {
+    mkdirSync(join(codexHome, 'skills', 'notes'), { recursive: true })
+    writeFileSync(join(codexHome, 'skills', 'notes', 'SKILL.md'), '# notes')
+
+    const result = await run(['--hub', hubDir, 'import'])
+
+    expect(result.stdout).toEqual([
+      `codex: + skill notes (from ${join(codexHome, 'skills', 'notes')})`,
+      'Next: "agents-hub sync" backs up the originals and replaces them with links.',
+    ])
+    expect(existsSync(join(hubDir, 'skills', 'notes', 'SKILL.md'))).toBe(true)
+  })
+})
+
 describe('doctor command', () => {
   it('reports a missing agent home and changes waiting for sync', async () => {
     writeFileSync(

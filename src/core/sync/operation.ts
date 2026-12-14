@@ -37,12 +37,14 @@ const PLACEMENT_ACTIONS = {
   // Retried as a link on every sync, which also refreshes an outdated copy.
   'ours-copy': { op: 'update', backup: false },
   'foreign-file': { op: 'update', backup: true },
+  adopted: { op: 'update', backup: true },
 } satisfies Record<PlacementKind, Pick<PlacementOperation, 'op' | 'backup'>>
 
 const LEFTOVER_ACTIONS = {
   obsolete: 'remove',
   // Already gone from disk, only the manifest entry is dropped.
   gone: 'forget',
+  released: 'forget',
 } satisfies Record<LeftoverKind, CleanupOperation['op']>
 
 export function toOperation(state: EntryState): Operation {

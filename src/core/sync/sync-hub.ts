@@ -60,7 +60,7 @@ export async function syncHub(context: HubContext, options: SyncOptions): Promis
   return withSyncLock(context, () => applyTargets(prepared, context, options))
 }
 
-function selectTargets(targets: Target[], targetIds: string[]): Target[] {
+export function selectTargets(targets: Target[], targetIds: string[]): Target[] {
   if (targetIds.length === 0) {
     return targets
   }

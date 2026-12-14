@@ -1,0 +1,113 @@
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { inspectPath } from '../../platform/links/inspect'
+import { useTempDir } from '../../testing/temp-dir'
+import { createTestContext } from '../../testing/test-context'
+import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE } from '../config/load-config'
+import type { HubContext } from '../context'
+import { readManifest } from '../sync/manifest'
+import { syncHub } from '../sync/sync-hub'
+import { importAgents } from './import-agents'
+
+const tempDir = useTempDir('import')
+let hubDir: string
+let codexHome: string
+let claudeHome: string
+let oldHubDir: string
+let context: HubContext
+
+function writeSkill(dir: string, text: string): void {
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'SKILL.md'), text)
+}
+
+beforeEach(() => {
+  hubDir = join(tempDir(), 'hub')
+  codexHome = join(tempDir(), 'codex')
+  claudeHome = join(tempDir(), 'claude')
+  oldHubDir = join(tempDir(), 'old-hub')
+
+  mkdirSync(join(hubDir, 'skills'), { recursive: true })
+  writeFileSync(
+    join(hubDir, SHARED_CONFIG_FILE),
+    'version: 1\nworkspaces:\n  personal: {} # main\n',
+  )
+  writeFileSync(
+    join(hubDir, LOCAL_CONFIG_FILE),
+    `targets:
+  - { agent: codex, workspace: personal, home: ${JSON.stringify(codexHome)} }
+  - { agent: claude-code, workspace: personal, home: ${JSON.stringify(claudeHome)} }
+`,
+  )
+
+  // Codex: a plain instructions file, an own skill, a link into an old hub, a system folder.
+  mkdirSync(codexHome)
+  writeFileSync(join(codexHome, 'AGENTS.md'), '# my rules\n')
+  writeSkill(join(codexHome, 'skills', 'notes'), '# notes')
+  writeSkill(join(oldHubDir, 'skills', 'seo'), '# seo')
+  symlinkSync(join(oldHubDir, 'skills', 'seo'), join(codexHome, 'skills', 'seo'), 'junction')
+  writeSkill(join(codexHome, 'skills', '.system'), '# builtin')
+
+  // Claude Code: the same rules through an import, and a different skill with a taken name.
+  writeFileSync(join(oldHubDir, 'rules.md'), '# my rules\n')
+  mkdirSync(claudeHome)
+  writeFileSync(join(claudeHome, 'CLAUDE.md'), `@${join(oldHubDir, 'rules.md')}\n`)
+  writeSkill(join(claudeHome, 'skills', 'notes'), '# other notes')
+
+  context = createTestContext(hubDir)
+})
+
+describe('importAgents', () => {
+  it('copies instructions and skills into the hub and adopts the originals', async () => {
+    const plan = await importAgents(context, { dryRun: false, targetIds: [] })
+
+    expect(readFileSync(join(hubDir, 'instructions', 'codex.md'), 'utf8')).toBe('# my rules\n')
+    expect(readFileSync(join(hubDir, 'skills', 'seo', 'SKILL.md'), 'utf8')).toBe('# seo')
+    expect(await inspectPath(join(hubDir, 'skills', 'seo'))).toEqual({ kind: 'directory' })
+    expect(readFileSync(join(hubDir, 'skills', 'notes', 'SKILL.md'), 'utf8')).toBe('# notes')
+    expect(readFileSync(join(hubDir, SHARED_CONFIG_FILE), 'utf8')).toBe(
+      'version: 1\nworkspaces:\n  personal: { instructions: [ instructions/codex.md ] } # main\n',
+    )
+    expect(plan.skipped).toEqual([
+      {
+        targetId: 'claude-code',
+        path: join(claudeHome, 'skills', 'notes'),
+        reason: 'name-conflict',
+      },
+    ])
+
+    const manifest = await readManifest(hubDir)
+    expect(manifest.targets.codex?.entries.map((entry) => entry.kind)).toEqual([
+      'adopted',
+      'adopted',
+      'adopted',
+    ])
+  })
+
+  it('lets the next sync replace adopted originals with links after a backup', async () => {
+    await importAgents(context, { dryRun: false, targetIds: ['codex'] })
+
+    await syncHub(context, { dryRun: false, targetIds: ['codex'], now: new Date() })
+
+    expect(await inspectPath(join(codexHome, 'skills', 'notes'))).toMatchObject({ kind: 'link' })
+    expect(readFileSync(join(codexHome, 'AGENTS.md'), 'utf8')).toContain('# my rules')
+    expect(readFileSync(join(oldHubDir, 'skills', 'seo', 'SKILL.md'), 'utf8')).toBe('# seo')
+  })
+
+  it('changes nothing on a dry run', async () => {
+    const plan = await importAgents(context, { dryRun: true, targetIds: [] })
+
+    expect(plan.items.filter((item) => item.isNew).length).toBe(3)
+    expect(await inspectPath(join(hubDir, 'skills', 'notes'))).toEqual({ kind: 'missing' })
+    expect((await readManifest(hubDir)).targets).toEqual({})
+  })
+
+  it('imports nothing twice', async () => {
+    await importAgents(context, { dryRun: false, targetIds: ['codex'] })
+
+    const plan = await importAgents(context, { dryRun: false, targetIds: ['codex'] })
+
+    expect(plan.items).toEqual([])
+  })
+})

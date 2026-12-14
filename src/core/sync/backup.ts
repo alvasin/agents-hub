@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readdir, rm } from 'node:fs/promises'
+import { cp, mkdir, readdir, rm } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 import { ignoreMissing } from '../../platform/ignore-missing'
 
@@ -13,7 +13,8 @@ export function getBackupRunName(date: Date): string {
 }
 
 // Copies instead of moving: a copy works across drives, and a failed copy leaves the original untouched.
-export async function backupFile(
+// Works for files and for folders adopted by import.
+export async function backupEntry(
   path: string,
   home: string,
   targetBackupDir: string,
@@ -21,7 +22,7 @@ export async function backupFile(
   const backupPath = join(targetBackupDir, relative(home, path))
 
   await mkdir(dirname(backupPath), { recursive: true })
-  await copyFile(path, backupPath)
+  await cp(path, backupPath, { recursive: true })
 
   return backupPath
 }

@@ -17,6 +17,8 @@ const manifestEntrySchema = z.discriminatedUnion('kind', [
     target: z.string(),
     hash: z.string(),
   }),
+  // An original found by import. The next sync replaces it after a backup; it is never removed.
+  z.strictObject({ kind: z.literal('adopted'), path: z.string() }),
 ])
 
 const manifestHomeSchema = z.strictObject({

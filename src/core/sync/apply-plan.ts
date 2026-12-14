@@ -12,7 +12,7 @@ import {
 import type { Logger } from '../../platform/log/logger'
 import { writeFileAtomic } from '../../platform/write-file-atomic'
 import type { HubContext } from '../context'
-import { BACKUPS_DIR, backupFile, getBackupRunName } from './backup'
+import { BACKUPS_DIR, backupEntry, getBackupRunName } from './backup'
 import type { ConflictKind } from './entry-state'
 import { type Manifest, type ManifestEntry, writeManifest } from './manifest'
 import { dropEntry, putEntry, setTargetHome } from './manifest-updates'
@@ -136,7 +136,7 @@ async function applyCleanup(session: ApplySession, operation: CleanupOperation):
   )
 }
 
-// Removes what stands at the path before an update. Only a foreign file gets a backup.
+// Removes what stands at the path before an update. Foreign files and adopted originals get a backup.
 async function clearPath(
   session: ApplySession,
   path: string,
@@ -149,8 +149,7 @@ async function clearPath(
       return
     case 'file':
       if (shouldBackup) {
-        const backupPath = await backupFile(path, session.plan.home, getTargetBackupDir(session))
-        session.log.info(`backup ${path} -> ${backupPath}`)
+        await backupBeforeReplace(session, path)
       }
       await unlink(path)
       return
@@ -158,9 +157,17 @@ async function clearPath(
       await removeLink(path, session.log)
       return
     case 'directory':
+      if (shouldBackup) {
+        await backupBeforeReplace(session, path)
+      }
       await removeCopy(path, session.log)
       return
   }
+}
+
+async function backupBeforeReplace(session: ApplySession, path: string): Promise<void> {
+  const backupPath = await backupEntry(path, session.plan.home, getTargetBackupDir(session))
+  session.log.info(`backup ${path} -> ${backupPath}`)
 }
 
 async function placeEntry(session: ApplySession, entry: DesiredEntry): Promise<ManifestEntry> {
@@ -195,6 +202,9 @@ async function removeEntry(session: ApplySession, entry: ManifestEntry): Promise
       return
     case 'copy':
       await removeCopy(entry.path, session.log)
+      return
+    // The original belongs to the user: a released one stays on disk.
+    case 'adopted':
       return
   }
 }
