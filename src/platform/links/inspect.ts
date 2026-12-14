@@ -1,5 +1,6 @@
 import { lstat, readlink, stat } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
+import { ignoreMissing } from '../ignore-missing'
 
 export type PathState =
   | { kind: 'missing' }
@@ -26,12 +27,4 @@ export async function inspectPath(path: string): Promise<PathState> {
   }
 
   return { kind: 'file' }
-}
-
-function ignoreMissing(error: NodeJS.ErrnoException): undefined {
-  if (error.code === 'ENOENT') {
-    return undefined
-  }
-
-  throw error
 }
