@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { TargetContext } from './agent-adapter'
+import { agentsSharedAdapter } from './agents-shared'
 import { claudeCodeAdapter } from './claude-code'
 import { codexAdapter } from './codex'
 import { getAdapter } from './registry'
@@ -17,6 +18,7 @@ function contextWith(overrides: Partial<TargetContext> = {}): TargetContext {
     ],
     skills: [{ name: 'seo', dir: '/hub/skills/seo' }],
     options: {},
+    configuredAgents: [],
     ...overrides,
   }
 }
@@ -53,6 +55,52 @@ describe('codex adapter', () => {
   })
 })
 
+describe('codex skillsLocation', () => {
+  it('leaves skills to the agents-shared target in shared mode', () => {
+    const context = contextWith({ options: { skillsLocation: 'shared' } })
+
+    expect(codexAdapter.desiredState(context).map((entry) => entry.kind)).toEqual(['file'])
+  })
+
+  it('rejects an unknown location', () => {
+    const context = contextWith({ options: { skillsLocation: 'nowhere' } })
+
+    expect(() => codexAdapter.desiredState(context)).toThrow(
+      expect.objectContaining({ code: 'ADAPTER_OPTIONS_INVALID' }),
+    )
+  })
+
+  it('warns that home skills are deprecated and may duplicate shared ones', () => {
+    const context = contextWith({ configuredAgents: ['codex', 'agents-shared'] })
+
+    expect(codexAdapter.notices?.(context).map((notice) => notice.code)).toEqual([
+      'CODEX_HOME_SKILLS_DEPRECATED',
+      'CODEX_SKILLS_DUPLICATED',
+    ])
+  })
+
+  it('warns when shared mode has no agents-shared target', () => {
+    const missing = contextWith({ options: { skillsLocation: 'shared' } })
+    const present = contextWith({
+      options: { skillsLocation: 'shared' },
+      configuredAgents: ['agents-shared'],
+    })
+
+    expect(codexAdapter.notices?.(missing).map((notice) => notice.code)).toEqual([
+      'CODEX_SHARED_TARGET_MISSING',
+    ])
+    expect(codexAdapter.notices?.(present)).toEqual([])
+  })
+})
+
+describe('agents-shared adapter', () => {
+  it('links skills only', () => {
+    expect(agentsSharedAdapter.desiredState(contextWith())).toEqual([
+      { kind: 'link', path: join(home, 'skills', 'seo'), target: '/hub/skills/seo' },
+    ])
+  })
+})
+
 describe('getAdapter', () => {
   it('finds an adapter by agent id', () => {
     expect(getAdapter('codex')).toBe(codexAdapter)
@@ -62,7 +110,7 @@ describe('getAdapter', () => {
     expect(() => getAdapter('cursor')).toThrow(
       expect.objectContaining({
         code: 'ADAPTER_UNKNOWN',
-        message: expect.stringContaining('claude-code, codex'),
+        message: expect.stringContaining('claude-code, codex, agents-shared'),
       }),
     )
   })

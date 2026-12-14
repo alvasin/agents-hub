@@ -52,7 +52,12 @@ function diagnoseOutcome(outcome: TargetOutcome): Diagnostic[] {
   }
 
   const { targetId, home, operations } = outcome.plan
-  const diagnostics: Diagnostic[] = []
+  const diagnostics: Diagnostic[] = outcome.notices.map((notice) => ({
+    level: 'warn',
+    code: notice.code,
+    message: notice.message,
+    targetId,
+  }))
 
   for (const operation of operations) {
     if (operation.op === 'skip') {

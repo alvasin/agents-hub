@@ -58,6 +58,10 @@ export async function initHub(context: HubContext): Promise<InitResult> {
 async function renderDefaultConfig(context: HubContext): Promise<string> {
   const installedAgents: string[] = []
   for (const adapter of listAdapters()) {
+    if (adapter.isOptIn === true) {
+      continue
+    }
+
     const home = resolveTargetHome(undefined, adapter, context)
     if (await hasHome(home)) {
       installedAgents.push(adapter.id)

@@ -6,7 +6,17 @@ export interface AgentAdapter {
   defaultHome: string
   // Environment variable the agent itself reads to relocate its home, e.g. CODEX_HOME.
   homeEnv?: string
+  // Opt-in adapters are never added by init: their target changes what other agents see.
+  isOptIn?: boolean
   desiredState(context: TargetContext): DesiredEntry[]
+  // Setup advice for doctor; the core stays unaware of agent-specific rules.
+  notices?(context: TargetContext): AdapterNotice[]
+}
+
+export interface AdapterNotice {
+  // Stable for --json.
+  code: string
+  message: string
 }
 
 // Kept minimal so adapters do not depend on core types.
@@ -27,6 +37,8 @@ export interface TargetContext {
   instructions: InstructionFile[]
   skills: TargetSkill[]
   options: Record<string, unknown>
+  // Agents of every target in the config, for rules that span targets.
+  configuredAgents: string[]
 }
 
 export type DesiredEntry =
