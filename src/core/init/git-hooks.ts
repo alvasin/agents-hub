@@ -76,13 +76,14 @@ function getHookPath(hubDir: string, name: string): string {
 // Git runs hooks with sh on every OS, Git for Windows included. A missing CLI must not
 // break the git command itself.
 function renderHook(hubDir: string): string {
-  const hubPath = hubDir.replaceAll('\\', '/')
+  // Single quotes keep sh from expanding $ or backticks in the path.
+  const hubPath = hubDir.replaceAll('\\', '/').replaceAll("'", "'\\''")
 
   return [
     '#!/bin/sh',
     HOOK_MARKER,
     'if command -v agents-hub >/dev/null 2>&1; then',
-    `  agents-hub --hub "${hubPath}" sync --auto --quiet || true`,
+    `  agents-hub --hub '${hubPath}' sync --auto --quiet || true`,
     'fi',
     '',
   ].join('\n')

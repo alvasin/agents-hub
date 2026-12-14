@@ -69,6 +69,18 @@ describe('initHub', () => {
     expect((await installSyncHooks(hubDir))[0]?.change).toBe('unchanged')
   })
 
+  it('quotes the hub path so the shell does not expand it', async () => {
+    hubDir = join(tempDir(), "it's $hub")
+    context = { ...context, hubDir }
+    mkdirSync(join(hubDir, '.git', 'hooks'), { recursive: true })
+
+    await initHub(context)
+
+    const hook = readFileSync(join(hubDir, '.git', 'hooks', 'post-merge'), 'utf8')
+    expect(hook).toContain("--hub '")
+    expect(hook).toContain("it'\\''s $hub'")
+  })
+
   it('removes its hooks when auto sync is off', async () => {
     mkdirSync(join(hubDir, '.git', 'hooks'), { recursive: true })
     await initHub(context)
