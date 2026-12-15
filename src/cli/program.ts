@@ -3,6 +3,7 @@ import packageJson from '../../package.json' with { type: 'json' }
 import { type CliIo, createProcessIo } from './cli-io'
 import { registerAddCommand } from './commands/add'
 import { registerDoctorCommand } from './commands/doctor'
+import { registerEjectCommand } from './commands/eject'
 import { registerImportCommand } from './commands/import'
 import { registerInitCommand } from './commands/init'
 import { registerRemoveCommand } from './commands/remove'
@@ -28,6 +29,7 @@ export function createProgram(
 
   registerInitCommand(program, io, setExitCode)
   registerImportCommand(program, io, setExitCode)
+  registerEjectCommand(program, io, setExitCode)
   registerSyncCommand(program, io, setExitCode)
   registerAddCommand(program, io, setExitCode)
   registerUpdateCommand(program, io, setExitCode)

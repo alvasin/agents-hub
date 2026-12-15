@@ -1,11 +1,19 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { type Document, isCollection, parseDocument } from 'yaml'
+import type { z } from 'zod'
+import { inspectPath } from '../../platform/links/inspect'
 import { writeFileAtomic } from '../../platform/write-file-atomic'
 import type { HubContext } from '../context'
 import { configInvalidYaml } from './config-errors'
-import { type RemoteSource, type SharedConfig, sharedConfigSchema } from './config-schema'
-import { SHARED_CONFIG_FILE, validateConfig } from './load-config'
+import {
+  type LocalTarget,
+  localConfigSchema,
+  type RemoteSource,
+  type SharedConfig,
+  sharedConfigSchema,
+} from './config-schema'
+import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE, validateConfig } from './load-config'
 
 export interface WorkspaceAdditions {
   workspace: string
@@ -18,20 +26,28 @@ type ConfigEdit = (document: Document, config: SharedConfig) => boolean
 
 // Edits the YAML document instead of re-serializing data, so the user's comments,
 // blank lines and key order survive.
-async function editSharedConfig(context: HubContext, edit: ConfigEdit): Promise<boolean> {
-  const path = join(context.hubDir, SHARED_CONFIG_FILE)
+function editSharedConfig(context: HubContext, edit: ConfigEdit): Promise<boolean> {
+  return editConfig(join(context.hubDir, SHARED_CONFIG_FILE), sharedConfigSchema, edit)
+}
+
+async function editConfig<Schema extends z.ZodType>(
+  path: string,
+  schema: Schema,
+  edit: (document: Document, config: z.output<Schema>) => boolean,
+): Promise<boolean> {
   const document = parseDocument(await readFile(path, 'utf8'))
   if (document.errors.length > 0) {
     throw configInvalidYaml(path, document.errors[0]?.message ?? 'unknown error')
   }
 
-  const config = validateConfig(sharedConfigSchema, document.toJS(), path)
+  // An empty file parses to null; the loader reads it as an empty config too.
+  const config = validateConfig(schema, document.toJS() ?? {}, path)
   if (!edit(document, config)) {
     return false
   }
 
   // A broken config must never reach the disk.
-  validateConfig(sharedConfigSchema, document.toJS(), path)
+  validateConfig(schema, document.toJS(), path)
   await writeFileAtomic(path, document.toString())
 
   return true
@@ -87,6 +103,29 @@ export async function addRemoteSource(context: HubContext, source: RemoteSource)
 
 export async function removeRemoteSource(context: HubContext, index: number): Promise<void> {
   await editSharedConfig(context, (document) => document.deleteIn(['sources', 'remote', index]))
+}
+
+export async function removeTargets(context: HubContext, targetIds: string[]): Promise<void> {
+  const ids = new Set(targetIds)
+  const remove = (document: Document, config: { targets: LocalTarget[] }): boolean => {
+    let hasChanges = false
+    for (let index = config.targets.length - 1; index >= 0; index -= 1) {
+      const target = config.targets[index]
+      if (target !== undefined && ids.has(target.id ?? target.agent)) {
+        document.deleteIn(['targets', index])
+        hasChanges = true
+      }
+    }
+    return hasChanges
+  }
+
+  await editSharedConfig(context, remove)
+
+  const localPath = join(context.hubDir, LOCAL_CONFIG_FILE)
+  const hasLocalConfig = (await inspectPath(localPath)).kind !== 'missing'
+  if (hasLocalConfig) {
+    await editConfig(localPath, localConfigSchema, remove)
+  }
 }
 
 // addIn needs the list to exist; a key left to its schema default has none yet.
