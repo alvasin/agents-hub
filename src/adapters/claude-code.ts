@@ -1,6 +1,11 @@
 import { join } from 'node:path'
-import type { AgentAdapter } from './agent-adapter'
+import type { AgentAdapter, DesiredEntry, TargetContext } from './agent-adapter'
 import { importInstructions, instructionEntries, skillLinkEntries } from './agent-files'
+
+// No hub path in the command: Claude Code runs it through Git Bash, PowerShell or sh, and each
+// quotes differently. The CLI finds the hub saved by init. The exec form ("args") cannot
+// start the agents-hub.cmd shim that npm installs on Windows, so the shell form is used.
+const SYNC_COMMAND = 'agents-hub sync --auto --quiet'
 
 export const claudeCodeAdapter: AgentAdapter = {
   id: 'claude-code',
@@ -10,5 +15,23 @@ export const claudeCodeAdapter: AgentAdapter = {
   desiredState: (context) => [
     ...instructionEntries(context, 'CLAUDE.md', importInstructions),
     ...skillLinkEntries(context, join(context.home, 'skills')),
+    ...sessionStartHook(context),
   ],
+}
+
+// --quiet matters: whatever the hook prints is added to the session context.
+function sessionStartHook(context: TargetContext): DesiredEntry[] {
+  if (!context.isAutoSync) {
+    return []
+  }
+
+  return [
+    {
+      kind: 'json-item',
+      path: join(context.home, 'settings.json'),
+      listPath: ['hooks', 'SessionStart'],
+      marker: SYNC_COMMAND,
+      item: { matcher: 'startup', hooks: [{ type: 'command', command: SYNC_COMMAND }] },
+    },
+  ]
 }

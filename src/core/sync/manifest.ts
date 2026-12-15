@@ -19,6 +19,13 @@ const manifestEntrySchema = z.discriminatedUnion('kind', [
   }),
   // An original found by import. The next sync replaces it after a backup; it is never removed.
   z.strictObject({ kind: z.literal('adopted'), path: z.string() }),
+  // Our item inside a user's JSON file; the file itself stays when the item goes.
+  z.strictObject({
+    kind: z.literal('json-item'),
+    path: z.string(),
+    listPath: z.array(z.string()).min(1),
+    marker: z.string().min(1),
+  }),
 ])
 
 const manifestHomeSchema = z.strictObject({

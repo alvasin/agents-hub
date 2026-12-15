@@ -2,10 +2,12 @@ import type { DesiredEntry } from '../../adapters/agent-adapter'
 import { hashDirectory, hashFile } from '../../platform/hash'
 import { inspectPath, type PathState } from '../../platform/links/inspect'
 import type { OsAdapter } from '../../platform/os/os-adapter'
+import { type JsonItemState, readJsonItem } from './json-item'
 import type { ManifestEntry } from './manifest'
 
-// What is on disk now. Files and our copies also carry a hash of their content.
-export type DiskEntry = PathState & { hash?: string }
+// What is on disk now. Files and our copies also carry a hash of their content; a JSON file
+// with an item of ours carries the state of that item.
+export type DiskEntry = PathState & { hash?: string; json?: JsonItemState }
 
 // A path the hub wants to fill. It may already be ours (recorded) or not.
 export interface WantedInput {
@@ -37,12 +39,12 @@ export async function collectEntries(
   for (const entry of desired) {
     const match = takeMatchingEntry(unmatched, entry.path, isSamePath)
 
-    const disk = await readDiskEntry(entry.path, match)
+    const disk = await readDiskEntry(entry, match)
     inputs.push({ path: entry.path, desired: entry, recorded: match, disk })
   }
 
   for (const entry of unmatched) {
-    const disk = await readDiskEntry(entry.path, entry)
+    const disk = await readDiskEntry(entry, entry)
     inputs.push({ path: entry.path, recorded: entry, disk })
   }
 
@@ -66,10 +68,16 @@ function takeMatchingEntry(
 }
 
 async function readDiskEntry(
-  path: string,
+  wanted: DesiredEntry | ManifestEntry,
   recorded: ManifestEntry | undefined,
 ): Promise<DiskEntry> {
+  const { path } = wanted
   const state = await inspectPath(path)
+
+  // The file is the user's, so only our item inside it matters, not the file hash.
+  if (wanted.kind === 'json-item') {
+    return { ...state, json: await readJsonItem(wanted) }
+  }
 
   if (state.kind === 'file') {
     return { ...state, hash: await hashFile(path) }

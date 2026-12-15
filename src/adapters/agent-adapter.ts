@@ -46,7 +46,22 @@ export interface TargetContext {
   options: Record<string, unknown>
   // Agents of every target in the config, for rules that span targets.
   configuredAgents: string[]
+  // sync.auto from the config: agent hooks that run sync exist only while it is on.
+  isAutoSync: boolean
 }
 
 export type DesiredEntry =
-  { kind: 'file'; path: string; content: string } | { kind: 'link'; path: string; target: string }
+  | { kind: 'file'; path: string; content: string }
+  | { kind: 'link'; path: string; target: string }
+  | JsonItemEntry
+
+// One item inside a JSON file that the user owns, e.g. a hook in settings.json. The item is
+// ours when one of its string values equals the marker; the rest of the file is not touched.
+export interface JsonItemEntry {
+  kind: 'json-item'
+  path: string
+  // Keys from the root to the array that holds the item.
+  listPath: string[]
+  marker: string
+  item: unknown
+}

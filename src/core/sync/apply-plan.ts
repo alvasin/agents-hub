@@ -14,6 +14,7 @@ import { writeFileAtomic } from '../../platform/write-file-atomic'
 import type { HubContext } from '../context'
 import { BACKUPS_DIR, backupEntry, getBackupRunName } from './backup'
 import type { ConflictKind } from './entry-state'
+import { removeJsonItem, writeJsonItem } from './json-item'
 import { type Manifest, type ManifestEntry, writeManifest } from './manifest'
 import { dropEntry, putEntry, setTargetHome } from './manifest-updates'
 import type { CleanupOperation, Operation, PlacementOperation } from './operation'
@@ -110,7 +111,13 @@ async function applyOperation(session: ApplySession, operation: Operation): Prom
 async function applyPlacement(session: ApplySession, operation: PlacementOperation): Promise<void> {
   const { entry } = operation
 
-  if (operation.op === 'update') {
+  // The JSON file is the user's: it is edited in place, never cleared.
+  const isJsonItem = entry.kind === 'json-item'
+  if (isJsonItem && operation.backup) {
+    await backupBeforeReplace(session, entry.path)
+  }
+
+  if (operation.op === 'update' && !isJsonItem) {
     await clearPath(session, entry.path, operation.backup)
   }
 
@@ -176,6 +183,11 @@ async function placeEntry(session: ApplySession, entry: DesiredEntry): Promise<M
     return { kind: 'file', path: entry.path, hash: hashText(entry.content) }
   }
 
+  if (entry.kind === 'json-item') {
+    await writeJsonItem(entry, entry.item)
+    return describeKeptEntry(entry)
+  }
+
   const linked = await linkDirectory(entry.target, entry.path, {
     linkType: session.context.os.linkType,
     logger: session.log,
@@ -206,15 +218,26 @@ async function removeEntry(session: ApplySession, entry: ManifestEntry): Promise
     // The original belongs to the user: a released one stays on disk.
     case 'adopted':
       return
+    case 'json-item':
+      await removeJsonItem(entry)
+      return
   }
 }
 
 function describeKeptEntry(entry: DesiredEntry): ManifestEntry {
-  if (entry.kind === 'file') {
-    return { kind: 'file', path: entry.path, hash: hashText(entry.content) }
+  switch (entry.kind) {
+    case 'file':
+      return { kind: 'file', path: entry.path, hash: hashText(entry.content) }
+    case 'link':
+      return { kind: 'link', path: entry.path, target: entry.target }
+    case 'json-item':
+      return {
+        kind: 'json-item',
+        path: entry.path,
+        listPath: entry.listPath,
+        marker: entry.marker,
+      }
   }
-
-  return { kind: 'link', path: entry.path, target: entry.target }
 }
 
 function recordEntry(session: ApplySession, entry: ManifestEntry): void {

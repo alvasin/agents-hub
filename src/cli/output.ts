@@ -20,6 +20,7 @@ const CONFLICT_TEXT = {
   'foreign-dir': 'a folder that the hub did not create',
   'foreign-link': 'a link to another place that the hub did not create',
   'foreign-broken-link': 'a broken link that the hub did not create',
+  'unreadable-json': 'not valid JSON, fix the file and run sync again',
 } satisfies Record<ConflictKind, string>
 
 export function renderSync(outcomes: TargetOutcome[]): string[] {
