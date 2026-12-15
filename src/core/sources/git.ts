@@ -7,7 +7,7 @@ import { gitNotFound } from './source-errors'
 // Errors other than a missing git stay ProcessError, so the caller can name the source.
 async function git(args: string[], cwd?: string): Promise<string> {
   try {
-    return await runProcess('git', args, cwd)
+    return await runProcess('git', args, cwd, getIsolatedGitEnvironment())
   } catch (error) {
     if (error instanceof ProcessError && error.failure.isNotFound) {
       throw gitNotFound()
@@ -15,6 +15,20 @@ async function git(args: string[], cwd?: string): Promise<string> {
 
     throw error
   }
+}
+
+// Git hooks export GIT_DIR, GIT_INDEX_FILE and the like. Sync runs from the hub's own hooks,
+// so without this every command would act on the hub repository instead of the cache.
+export function getIsolatedGitEnvironment(): NodeJS.ProcessEnv {
+  const environment: NodeJS.ProcessEnv = {}
+
+  for (const [name, value] of Object.entries(process.env)) {
+    if (!name.toUpperCase().startsWith('GIT_')) {
+      environment[name] = value
+    }
+  }
+
+  return environment
 }
 
 // The commit a branch or tag points to now. Without a ref, the default branch.
