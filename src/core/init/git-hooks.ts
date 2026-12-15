@@ -50,7 +50,7 @@ export async function installSyncHooks(hubDir: string): Promise<HookResult[]> {
   return results
 }
 
-export async function removeSyncHooks(hubDir: string): Promise<HookResult[]> {
+export async function removeSyncHooks(hubDir: string, isDryRun = false): Promise<HookResult[]> {
   const results: HookResult[] = []
 
   for (const name of SYNC_HOOK_NAMES) {
@@ -59,7 +59,9 @@ export async function removeSyncHooks(hubDir: string): Promise<HookResult[]> {
     const isOurs = current?.includes(HOOK_MARKER) === true
 
     if (isOurs) {
-      await unlink(path)
+      if (!isDryRun) {
+        await unlink(path)
+      }
       results.push({ name, path, change: 'removed' })
     } else {
       results.push({ name, path, change: 'unchanged' })

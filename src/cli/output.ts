@@ -1,5 +1,7 @@
 import { relative } from 'node:path'
 import type { Diagnostic } from '../core/diagnose-hub'
+import type { EjectPlan } from '../core/eject/eject-agents'
+import type { EjectChange } from '../core/eject/plan-eject'
 import type { ImportPlan, ImportSkipReason } from '../core/import/plan-import'
 import type { SourceUpdate } from '../core/sources/manage-sources'
 import type { ApplyResult } from '../core/sync/apply-plan'
@@ -204,6 +206,44 @@ export function renderImport(plan: ImportPlan): string[] {
 
   if (plan.items.length > 0) {
     lines.push('Next: "agents-hub sync" backs up the originals and replaces them with links.')
+  }
+
+  return lines
+}
+
+const EJECT_CHANGE_TEXT = {
+  'copy-link': 'replace link with a copy',
+  'rewrite-file': 'make instructions standalone',
+  'remove-json-item': 'remove hub hook',
+  'keep-copy': 'keep existing copy',
+  'forget-adopted': 'keep adopted original',
+  'forget-missing': 'forget missing entry',
+  'user-modified': 'keep user-modified entry',
+  'unreadable-json': 'keep unreadable settings',
+} satisfies Record<EjectChange, string>
+
+export function renderEject(plan: EjectPlan, isDryRun: boolean): string[] {
+  const lines: string[] = []
+  if (isDryRun) {
+    lines.push('Dry run: planned changes')
+  }
+
+  for (const id of plan.targetIds) {
+    lines.push(`eject ${id}`)
+  }
+  for (const item of plan.items) {
+    lines.push(`  ${item.targetId}: ${EJECT_CHANGE_TEXT[item.change]}: ${item.path}`)
+  }
+  for (const hook of plan.hooks) {
+    if (hook.change === 'removed') {
+      lines.push(`remove git hook: ${hook.path}`)
+    }
+  }
+
+  const hasChanges =
+    plan.targetIds.length > 0 || plan.hooks.some((hook) => hook.change === 'removed')
+  if (!hasChanges) {
+    lines.push('nothing to eject')
   }
 
   return lines
