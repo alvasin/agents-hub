@@ -91,18 +91,18 @@ agents-hub/
 
 ## Commands
 
-| Command | What it does |
-|---|---|
-| `init [dir]` | Create a hub, or register an existing one, and remember its folder |
-| `import` | Copy instructions and skills the agents already have into the hub |
-| `sync` | Connect instructions and skills from the hub to every agent |
-| `status` | Show what is connected and what is waiting for sync |
-| `doctor` | Check the hub, its config and every agent |
-| `search <query>` | Find skills on skills.sh, or on GitHub when it is unavailable |
-| `add <source>` | Add a skill repository and connect its skills |
+| Command           | What it does                                                         |
+| ----------------- | -------------------------------------------------------------------- |
+| `init [dir]`      | Create a hub, or register an existing one, and remember its folder   |
+| `import`          | Copy instructions and skills the agents already have into the hub    |
+| `sync`            | Connect instructions and skills from the hub to every agent          |
+| `status`          | Show what is connected and what is waiting for sync                  |
+| `doctor`          | Check the hub, its config and every agent                            |
+| `search <query>`  | Find skills on skills.sh, or on GitHub when it is unavailable        |
+| `add <source>`    | Add a skill repository and connect its skills                        |
 | `update [source]` | Move skill repositories to their newest commit and show what changed |
-| `remove <source>` | Remove a skill repository and disconnect its skills |
-| `eject` | Make agents independent of the hub |
+| `remove <source>` | Remove a skill repository and disconnect its skills                  |
+| `eject`           | Make agents independent of the hub                                   |
 
 `sync`, `import`, `update` and `eject` take `--dry-run`, and every command takes `--json` for scripts. Run `agents-hub <command> --help` for all options.
 
@@ -140,19 +140,19 @@ A **workspace** is a set of instructions and skills. A **target** connects one a
 version: 1
 
 sources:
-  local: [skills]                  # folders with your own skills
+  local: [skills] # folders with your own skills
   remote:
     - github: addyosmani/agent-skills
     - github: owner/repo
-      ref: v2                      # branch or tag, default branch if omitted
-      path: skills                 # folder inside the repository
-      skills: [one, two]           # take only these skills
+      ref: v2 # branch or tag, default branch if omitted
+      path: skills # folder inside the repository
+      skills: [one, two] # take only these skills
     - git: https://gitlab.com/team/skills.git
 
 workspaces:
   personal:
     instructions: [instructions/AGENTS.md]
-    skills: "*"                    # all skills (default)
+    skills: "*" # all skills (default)
   work:
     instructions: [instructions/AGENTS.md, instructions/work.md]
     skills: { exclude: [personal-notes] }
@@ -162,7 +162,7 @@ targets:
   - { id: codex-work, agent: codex, workspace: work }
 
 sync:
-  auto: true                       # let git hooks and session hooks run sync
+  auto: true # let git hooks and session hooks run sync
 ```
 
 Settings that differ between machines go to `agents-hub.local.yaml`, which is not committed. For example, a second Codex account with its own home folder:
