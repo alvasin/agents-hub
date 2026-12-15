@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 - Colored terminal output: target names, changes, warnings and errors stand out. Color is used only in a color terminal; `NO_COLOR` turns it off and `FORCE_COLOR` turns it on.
 - `eject [--target <ids...>] [--dry-run]` makes agents independent of the hub by keeping standalone instructions and skill copies, removing hub hooks, and forgetting the ejected targets.
 
-- Project scaffold: TypeScript, tsup, vitest, Biome, CI on Windows, macOS and Linux.
+- Project scaffold: TypeScript, tsup, vitest, Biome, CI on Windows and Linux.
 - `agents-hub --version` and `--help`.
 - Adapters for Claude Code (`CLAUDE.md` with `@` imports) and Codex (composed `AGENTS.md`), skills linked into each agent home.
 - `sync` (`--dry-run`, `--target`, `--quiet`), `status` and `doctor` commands; global `--hub`, `--json`, `--verbose`.
