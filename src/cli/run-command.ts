@@ -36,6 +36,11 @@ export function runCommand<Options>(
 }
 
 function reportError(io: CliIo, error: HubError, options: GlobalOptions): void {
+  if (error.code === 'CLI_MISSING_ARGUMENT') {
+    io.stderr(`error: ${error.message}`)
+    return
+  }
+
   if (options.json === true) {
     const { code, message, details } = error
     io.stdout(JSON.stringify({ error: { code, message, details } }, null, 2))

@@ -3,6 +3,7 @@ import { removeSource } from '../../core/sources/manage-sources'
 import type { CliIo } from '../cli-io'
 import { createCliContext } from '../create-context'
 import { hasFailures, renderSync } from '../output'
+import { askForMissing, globalCommandOptions, printCommand } from '../prompts'
 import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
 
 export function registerRemoveCommand(
@@ -12,12 +13,21 @@ export function registerRemoveCommand(
 ): void {
   program
     .command('remove')
-    .argument('<source>', 'source as shown by update, e.g. "owner/repo"')
+    .argument('[source]', 'source as shown by update, e.g. "owner/repo"')
     .description('remove a remote skill source and disconnect its skills from the agents')
     .action(
       runCommand(io, setExitCode, async (options, args) => {
+        const input = await askForMissing(io, options, args[0] as string | undefined, 'source')
+        if (input === undefined) {
+          return EXIT_OK
+        }
+
+        if (args[0] === undefined) {
+          printCommand(io, [...globalCommandOptions(options), 'remove', input])
+        }
+
         const context = await createCliContext(options, io)
-        const { id, outcomes } = await removeSource(context, String(args[0]), io.now())
+        const { id, outcomes } = await removeSource(context, input, io.now())
 
         if (options.json === true) {
           io.stdout(JSON.stringify({ removed: id, targets: outcomes }, null, 2))

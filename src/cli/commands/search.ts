@@ -5,8 +5,10 @@ import { createSearchProviders } from '../../core/search/search-providers'
 import { type SearchOutcome, searchSkills } from '../../core/search/search-skills'
 import type { CliIo } from '../cli-io'
 import { createCliContext } from '../create-context'
-import { renderSearch } from '../output'
+import { renderSearch, renderSearchWarnings } from '../output'
+import { askForMissing, globalCommandOptions, isInteractive, printCommand } from '../prompts'
 import { EXIT_OK, runCommand } from '../run-command'
+import { addSkillSource } from './add'
 
 const PAGE_SIZE = 10
 
@@ -22,7 +24,7 @@ export function registerSearchCommand(
 ): void {
   program
     .command('search')
-    .argument('<query...>', 'words to look for')
+    .argument('[query...]', 'words to look for')
     .description('find skills in the skills.sh catalog, or on GitHub when it is unavailable')
     .addOption(
       new Option('--provider <name>', 'ask only this provider').choices(['skills.sh', 'github']),
@@ -30,8 +32,26 @@ export function registerSearchCommand(
     .option('--page <number>', `page of results, ${PAGE_SIZE} per page`, parsePage, 1)
     .action(
       runCommand<SearchCommandOptions>(io, setExitCode, async (options, args) => {
+        let words = args[0] as string[]
+        if (words.length === 0) {
+          const answer = await askForMissing(io, options, undefined, 'query')
+          if (answer === undefined) {
+            return EXIT_OK
+          }
+
+          words = answer.trim().split(/\s+/)
+          const command = [...globalCommandOptions(options), 'search', ...words]
+          if (options.provider !== undefined) {
+            command.push('--provider', options.provider)
+          }
+          if (options.page !== 1) {
+            command.push('--page', String(options.page))
+          }
+          printCommand(io, command)
+        }
+
+        const text = words.join(' ')
         const context = await createCliContext(options, io)
-        const text = (args[0] as string[]).join(' ')
         const config = await loadHubConfig(context)
         const providers = createSearchProviders(options.provider, io.env)
 
@@ -40,6 +60,39 @@ export function registerSearchCommand(
           providers,
           installedSources: config.sources.remote,
         })
+
+        if (isInteractive(io, options) && outcome.results.length > 0) {
+          for (const warning of renderSearchWarnings(outcome, io.theme)) {
+            io.stdout(warning)
+          }
+
+          const selected = await io.prompts.select(
+            'Choose a skill to install',
+            outcome.results.map((result, index) => ({
+              value: String(index),
+              label: `${result.skillId}  ${result.repo}${result.isInstalled ? '  installed' : ''}`,
+            })),
+          )
+          if (selected === undefined) {
+            io.stdout('Cancelled.')
+            return EXIT_OK
+          }
+
+          const skill = outcome.results[Number(selected)]
+          if (skill === undefined) {
+            throw new Error('Invalid skill selection')
+          }
+
+          const source = skill.repo
+          printCommand(io, [
+            ...globalCommandOptions(options),
+            'add',
+            source,
+            '--skills',
+            skill.skillId,
+          ])
+          return addSkillSource(io, options, source, [skill.skillId])
+        }
 
         if (options.json === true) {
           io.stdout(JSON.stringify(toJson(outcome, options.page), null, 2))

@@ -10,6 +10,7 @@ import { commitSkills, createSkillRepo, GIT_TEST_TIMEOUT } from '../testing/git-
 import { useTempDir } from '../testing/temp-dir'
 import type { CliIo } from './cli-io'
 import { createProgram } from './program'
+import { type Prompts, prompts, quoteArgument } from './prompts'
 import { createTheme } from './theme'
 
 const tempDir = useTempDir('cli')
@@ -22,7 +23,11 @@ interface RunResult {
   stderr: string[]
 }
 
-async function run(args: string[], env: Record<string, string> = {}): Promise<RunResult> {
+async function run(
+  args: string[],
+  env: Record<string, string> = {},
+  answers?: Prompts,
+): Promise<RunResult> {
   const result: RunResult = { exitCode: 0, stdout: [], stderr: [] }
   const configHome = join(tempDir(), 'config')
   const io: CliIo = {
@@ -32,6 +37,8 @@ async function run(args: string[], env: Record<string, string> = {}): Promise<Ru
     stdout: (text) => result.stdout.push(text),
     stderr: (text) => result.stderr.push(text),
     now: () => new Date('2026-12-14T10:00:00Z'),
+    prompts: answers ?? prompts,
+    isInteractive: answers !== undefined,
     theme: createTheme(false),
   }
   const program = createProgram(io, (code) => {
@@ -212,6 +219,34 @@ describe('eject command', () => {
 })
 
 describe('source commands', { timeout: GIT_TEST_TIMEOUT }, () => {
+  it('prompts for a source and prints the equivalent command', async () => {
+    const repoDir = join(tempDir(), 'prompt-repo')
+    await createSkillRepo(repoDir)
+    await commitSkills(repoDir, { review: '# review' })
+    const answers: Prompts = { text: async () => repoDir, select: async () => undefined }
+    const result = await run(['--hub', hubDir, 'add'], {}, answers)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout[0]).toContain('→ agents-hub --hub')
+    expect(result.stdout[0]).toContain(repoDir)
+    expect(existsSync(join(codexHome, 'skills', 'review', 'SKILL.md'))).toBe(true)
+  })
+
+  it('cancels a prompt without performing the command', async () => {
+    const answers: Prompts = { text: async () => undefined, select: async () => undefined }
+    const result = await run(['add'], {}, answers)
+    expect(result).toEqual({ exitCode: 0, stdout: ['Cancelled.'], stderr: [] })
+  })
+
+  it('keeps the commander error for missing arguments without interaction', async () => {
+    const result = await run(['add'])
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).toEqual(["error: missing required argument 'source'"])
+
+    const search = await run(['--json', 'search'])
+    expect(search.exitCode).toBe(1)
+    expect(search.stderr).toEqual(["error: missing required argument 'query'"])
+  })
+
   it('adds, previews, updates and removes a remote source', async () => {
     const repoDir = join(tempDir(), 'repo')
     await createSkillRepo(repoDir)
@@ -330,6 +365,35 @@ describe('search command', () => {
       'next: agents-hub search seo audit --page 2',
     ])
     expect(result.exitCode).toBe(0)
+  })
+
+  it('splits a prompted search query into words', async () => {
+    const env = { AGENTS_HUB_SKILLS_SH_URL: await startCatalog() }
+    const answers: Prompts = { text: async () => '  seo   audit  ', select: async () => undefined }
+
+    const result = await run(['--hub', hubDir, 'search'], env, answers)
+
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout[0]).toBe(`→ agents-hub --hub ${quoteArgument(hubDir)} search seo audit`)
+    expect(result.stdout[1]).toBe('Cancelled.')
+  })
+
+  it('passes the selected search result to add', async () => {
+    const sharedPath = join(hubDir, SHARED_CONFIG_FILE)
+    writeFileSync(
+      sharedPath,
+      `${readFileSync(sharedPath, 'utf8')}sources:\n  remote:\n    - { github: owner/marketing }\n`,
+    )
+    const env = { AGENTS_HUB_SKILLS_SH_URL: await startCatalog() }
+    const answers: Prompts = { text: async () => undefined, select: async () => '0' }
+
+    const result = await run(['--hub', hubDir, 'search', 'seo'], env, answers)
+
+    expect(result.exitCode).toBe(1)
+    expect(result.stdout).toContain(
+      `→ agents-hub --hub ${quoteArgument(hubDir)} add owner/marketing --skills skill-1`,
+    )
+    expect(result.stderr).toEqual(['error: Source "owner/marketing" is already in the config'])
   })
 
   it('prints the last page as JSON', async () => {
