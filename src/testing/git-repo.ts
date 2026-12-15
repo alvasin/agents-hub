@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { getIsolatedGitEnvironment } from '../core/sources/git'
 import { runProcess } from '../platform/run-process'
 
 const AUTHOR = ['-c', 'user.name=test', '-c', 'user.email=test@example.com']
@@ -7,7 +8,7 @@ const AUTHOR = ['-c', 'user.name=test', '-c', 'user.email=test@example.com']
 // A local repository that stands in for GitHub: git fetches from a path the same way.
 export async function createSkillRepo(dir: string): Promise<void> {
   mkdirSync(dir, { recursive: true })
-  await runProcess('git', ['init', '--quiet', '--initial-branch', 'main'], dir)
+  await git(['init', '--quiet', '--initial-branch', 'main'], dir)
 }
 
 // Writes the skills and commits them; returns the new commit.
@@ -17,9 +18,13 @@ export async function commitSkills(dir: string, skills: Record<string, string>):
     writeFileSync(join(dir, 'skills', name, 'SKILL.md'), text)
   }
 
-  await runProcess('git', ['add', '--all'], dir)
-  await runProcess('git', [...AUTHOR, 'commit', '--quiet', '--message', 'skills'], dir)
-  const commit = await runProcess('git', ['rev-parse', 'HEAD'], dir)
+  await git(['add', '--all'], dir)
+  await git([...AUTHOR, 'commit', '--quiet', '--message', 'skills'], dir)
+  const commit = await git(['rev-parse', 'HEAD'], dir)
 
   return commit.trim()
+}
+
+function git(args: string[], dir: string): Promise<string> {
+  return runProcess('git', args, dir, getIsolatedGitEnvironment())
 }

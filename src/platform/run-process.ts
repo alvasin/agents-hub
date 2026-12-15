@@ -17,9 +17,14 @@ export class ProcessError extends Error {
 }
 
 // Runs a program without a shell, so arguments are never parsed as shell syntax.
-export function runProcess(command: string, args: string[], cwd?: string): Promise<string> {
+export function runProcess(
+  command: string,
+  args: string[],
+  cwd?: string,
+  env?: NodeJS.ProcessEnv,
+): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(command, args, { cwd, windowsHide: true }, (error, stdout, stderr) => {
+    execFile(command, args, { cwd, env, windowsHide: true }, (error, stdout, stderr) => {
       if (error === null) {
         resolve(stdout)
         return

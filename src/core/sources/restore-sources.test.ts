@@ -40,6 +40,21 @@ describe('restoreSources', () => {
     expect(lock.sources[describeSource(source).id]).toEqual({ url: repoDir, commit })
   })
 
+  it('ignores the git variables a hook exports, like GIT_DIR of the hub repository', async () => {
+    await commitSkills(repoDir, { seo: '# seo' })
+    const hubRepoDir = join(tempDir(), 'hub-repo')
+    await createSkillRepo(hubRepoDir)
+
+    process.env.GIT_DIR = join(hubRepoDir, '.git')
+    try {
+      await restoreSources(context, [source], { canDownload: true })
+    } finally {
+      delete process.env.GIT_DIR
+    }
+
+    expect(cachedSkill('seo')).toBe('# seo')
+  })
+
   it('keeps the locked commit when the repository moves on', async () => {
     await commitSkills(repoDir, { seo: '# seo v1' })
     await restoreSources(context, [source], { canDownload: true })
