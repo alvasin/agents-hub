@@ -5,7 +5,8 @@ import { createSearchProviders } from '../../core/search/search-providers'
 import { type SearchOutcome, searchSkills } from '../../core/search/search-skills'
 import type { CliIo } from '../cli-io'
 import { createCliContext } from '../create-context'
-import { renderSearch, renderSearchWarnings } from '../output'
+import { showSummary, withSpinner } from '../feedback'
+import { renderSearch } from '../output'
 import { askForMissing, globalCommandOptions, isInteractive, printCommand } from '../prompts'
 import { EXIT_OK, runCommand } from '../run-command'
 import { addSkillSource } from './add'
@@ -55,16 +56,21 @@ export function registerSearchCommand(
         const config = await loadHubConfig(context)
         const providers = createSearchProviders(options.provider, io.env)
 
-        const outcome = await searchSkills({
-          query: { text, page: options.page, pageSize: PAGE_SIZE },
-          providers,
-          installedSources: config.sources.remote,
-        })
+        const provider = providers[0]?.id ?? 'skills'
+        const outcome = await withSpinner(
+          io,
+          options,
+          { start: `Searching ${provider}`, success: 'Search complete', failure: 'Search failed' },
+          () =>
+            searchSkills({
+              query: { text, page: options.page, pageSize: PAGE_SIZE },
+              providers,
+              installedSources: config.sources.remote,
+            }),
+        )
 
         if (isInteractive(io, options) && outcome.results.length > 0) {
-          for (const warning of renderSearchWarnings(outcome, io.theme)) {
-            io.stdout(warning)
-          }
+          showSummary(io, options, renderSearch(outcome, text, options.page, io.theme), 'Search')
 
           const selected = await io.prompts.select(
             'Choose a skill to install',
@@ -97,9 +103,7 @@ export function registerSearchCommand(
         if (options.json === true) {
           io.stdout(JSON.stringify(toJson(outcome, options.page), null, 2))
         } else {
-          for (const line of renderSearch(outcome, text, options.page, io.theme)) {
-            io.stdout(line)
-          }
+          showSummary(io, options, renderSearch(outcome, text, options.page, io.theme), 'Search')
         }
 
         return EXIT_OK

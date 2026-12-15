@@ -3,12 +3,35 @@ import { HubError } from '../platform/errors'
 import type { CliIo } from './cli-io'
 import type { GlobalOptions } from './create-context'
 
+export interface Spinner {
+  stop(message: string, isFailure?: boolean): void
+}
+
 export interface Prompts {
+  spinner(message: string): Spinner
+  note(lines: string[], title: string): void
   text(message: string): Promise<string | undefined>
   select(message: string, options: { value: string; label: string }[]): Promise<string | undefined>
 }
 
 export const prompts: Prompts = {
+  spinner(message) {
+    const spinner = clack.spinner()
+    spinner.start(message)
+    return {
+      stop(text, isFailure) {
+        if (isFailure === true) {
+          spinner.error(text)
+          return
+        }
+
+        spinner.stop(text)
+      },
+    }
+  },
+  note(lines, title) {
+    clack.note(lines.join('\n'), title)
+  },
   async text(message) {
     const answer = await clack.text({
       message,
