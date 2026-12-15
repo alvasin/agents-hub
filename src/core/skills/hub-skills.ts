@@ -27,7 +27,7 @@ export async function findHubSkills(
   return mergeSkills(skillLists, log)
 }
 
-async function findSourceSkills(restored: RestoredSource, logger: Logger): Promise<Skill[]> {
+export async function findSourceSkills(restored: RestoredSource, logger: Logger): Promise<Skill[]> {
   const { id, source, dir } = restored
   const root = {
     dir: join(dir, source.path ?? ''),

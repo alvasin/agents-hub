@@ -1,8 +1,10 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import packageJson from '../../package.json' with { type: 'json' }
 import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE } from '../core/config/load-config'
+import { LOCK_FILE } from '../core/sources/lock-file'
+import { commitSkills, createSkillRepo } from '../testing/git-repo'
 import { useTempDir } from '../testing/temp-dir'
 import type { CliIo } from './cli-io'
 import { createProgram } from './program'
@@ -161,6 +163,48 @@ describe('import command', () => {
       'Next: "agents-hub sync" backs up the originals and replaces them with links.',
     ])
     expect(existsSync(join(hubDir, 'skills', 'notes', 'SKILL.md'))).toBe(true)
+  })
+})
+
+describe('source commands', () => {
+  it('adds, previews, updates and removes a remote source', async () => {
+    const repoDir = join(tempDir(), 'repo')
+    await createSkillRepo(repoDir)
+    await commitSkills(repoDir, { review: '# review v1', lint: '# lint' })
+    const linkedReview = join(codexHome, 'skills', 'review', 'SKILL.md')
+
+    const added = await run(['--hub', hubDir, 'add', repoDir, '--skills', 'review'])
+    expect(added.exitCode).toBe(0)
+    expect(readFileSync(linkedReview, 'utf8')).toBe('# review v1')
+    expect(existsSync(join(codexHome, 'skills', 'lint'))).toBe(false)
+
+    await commitSkills(repoDir, { review: '# review v2' })
+    const preview = await run(['--hub', hubDir, 'update', '--dry-run'])
+    expect(preview.stdout.slice(1)).toEqual([
+      '  ~ review',
+      'Dry run: nothing changed. Run "agents-hub update" to apply.',
+    ])
+    expect(readFileSync(linkedReview, 'utf8')).toBe('# review v1')
+
+    await run(['--hub', hubDir, 'update'])
+    expect(readFileSync(linkedReview, 'utf8')).toBe('# review v2')
+    expect((await run(['--hub', hubDir, 'update'])).stdout[0]).toBe('all sources are up to date')
+
+    const sourceId = added.stdout[0]?.replace('added ', '') ?? ''
+    await run(['--hub', hubDir, 'remove', sourceId])
+    expect(existsSync(join(codexHome, 'skills', 'review'))).toBe(false)
+    expect(readFileSync(join(hubDir, SHARED_CONFIG_FILE), 'utf8')).not.toContain('repo')
+    expect(readFileSync(join(hubDir, LOCK_FILE), 'utf8')).not.toContain('commit')
+  })
+
+  it('leaves the config as it was when the source cannot be downloaded', async () => {
+    const configBefore = readFileSync(join(hubDir, SHARED_CONFIG_FILE), 'utf8')
+
+    const result = await run(['--hub', hubDir, 'add', join(tempDir(), 'nowhere')])
+
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr.join('\n')).toContain('Cannot download source')
+    expect(readFileSync(join(hubDir, SHARED_CONFIG_FILE), 'utf8')).toBe(configBefore)
   })
 })
 

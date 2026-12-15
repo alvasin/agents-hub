@@ -26,3 +26,21 @@ export function sourceNotRestored(sourceId: string): HubError {
 export function lockInvalid(path: string, reason: string): HubError {
   return new HubError('LOCK_INVALID', `Invalid lock file ${path}: ${reason}`, { path, reason })
 }
+
+export function sourceExists(sourceId: string): HubError {
+  return new HubError('SOURCE_EXISTS', `Source "${sourceId}" is already in the config`, {
+    sourceId,
+  })
+}
+
+export function sourceUnknown(query: string, known: string[]): HubError {
+  let knownList = 'none'
+  if (known.length > 0) {
+    knownList = known.join(', ')
+  }
+
+  return new HubError('SOURCE_UNKNOWN', `Unknown source "${query}". Sources: ${knownList}`, {
+    query,
+    known,
+  })
+}
