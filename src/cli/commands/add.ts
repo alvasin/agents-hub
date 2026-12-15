@@ -34,8 +34,8 @@ export function registerAddCommand(
         if (options.json === true) {
           io.stdout(JSON.stringify({ added: id, targets: outcomes }, null, 2))
         } else {
-          io.stdout(`added ${id}`)
-          for (const line of renderSync(outcomes)) {
+          io.stdout(io.theme.success(`added ${id}`))
+          for (const line of renderSync(outcomes, io.theme)) {
             io.stdout(line)
           }
         }

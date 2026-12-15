@@ -44,7 +44,7 @@ export function registerSearchCommand(
         if (options.json === true) {
           io.stdout(JSON.stringify(toJson(outcome, options.page), null, 2))
         } else {
-          for (const line of renderSearch(outcome, text, options.page)) {
+          for (const line of renderSearch(outcome, text, options.page, io.theme)) {
             io.stdout(line)
           }
         }

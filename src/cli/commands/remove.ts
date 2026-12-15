@@ -22,8 +22,8 @@ export function registerRemoveCommand(
         if (options.json === true) {
           io.stdout(JSON.stringify({ removed: id, targets: outcomes }, null, 2))
         } else {
-          io.stdout(`removed ${id}`)
-          for (const line of renderSync(outcomes)) {
+          io.stdout(io.theme.success(`removed ${id}`))
+          for (const line of renderSync(outcomes, io.theme)) {
             io.stdout(line)
           }
         }

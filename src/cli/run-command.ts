@@ -42,5 +42,5 @@ function reportError(io: CliIo, error: HubError, options: GlobalOptions): void {
     return
   }
 
-  io.stderr(`error: ${error.message}`)
+  io.stderr(`${io.theme.error('error:')} ${error.message}`)
 }

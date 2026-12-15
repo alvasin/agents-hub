@@ -10,6 +10,7 @@ import { commitSkills, createSkillRepo, GIT_TEST_TIMEOUT } from '../testing/git-
 import { useTempDir } from '../testing/temp-dir'
 import type { CliIo } from './cli-io'
 import { createProgram } from './program'
+import { createTheme } from './theme'
 
 const tempDir = useTempDir('cli')
 let hubDir: string
@@ -31,6 +32,7 @@ async function run(args: string[], env: Record<string, string> = {}): Promise<Ru
     stdout: (text) => result.stdout.push(text),
     stderr: (text) => result.stderr.push(text),
     now: () => new Date('2026-12-14T10:00:00Z'),
+    theme: createTheme(false),
   }
   const program = createProgram(io, (code) => {
     result.exitCode = code

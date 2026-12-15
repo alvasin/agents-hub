@@ -5,6 +5,7 @@ import { createFileSink, removeOldLogFiles } from '../platform/log/file-sink'
 import { createLogger, type LogLevel, type LogSink } from '../platform/log/logger'
 import { getOsAdapter } from '../platform/os/os-adapter'
 import type { CliIo } from './cli-io'
+import type { ColorRole } from './theme'
 
 export const LOGS_DIR = join('.hub', 'logs')
 const KEPT_LOG_DAYS = 14
@@ -17,6 +18,13 @@ export interface GlobalOptions {
 }
 
 const LEVEL_ORDER = { debug: 0, info: 1, warn: 2, error: 3 } satisfies Record<LogLevel, number>
+
+const LEVEL_ROLE = {
+  debug: 'muted',
+  info: 'muted',
+  warn: 'warning',
+  error: 'error',
+} satisfies Record<LogLevel, ColorRole>
 
 export async function createCliContext(options: GlobalOptions, io: CliIo): Promise<HubContext> {
   const environment = { homeDir: io.homeDir, env: io.env }
@@ -63,6 +71,7 @@ function createTerminalSink(io: CliIo, minLevel: LogLevel): LogSink {
       return
     }
 
-    io.stderr(`${record.level}: ${record.message}`)
+    const level = io.theme[LEVEL_ROLE[record.level]](`${record.level}:`)
+    io.stderr(`${level} ${record.message}`)
   }
 }

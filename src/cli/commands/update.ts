@@ -33,7 +33,10 @@ export function registerUpdateCommand(
         if (options.json === true) {
           io.stdout(JSON.stringify({ updates, targets: outcomes }, null, 2))
         } else {
-          for (const line of [...renderSourceUpdates(updates, isDryRun), ...renderSync(outcomes)]) {
+          for (const line of [
+            ...renderSourceUpdates(updates, isDryRun, io.theme),
+            ...renderSync(outcomes, io.theme),
+          ]) {
             io.stdout(line)
           }
         }

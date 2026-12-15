@@ -45,7 +45,7 @@ export function registerInitCommand(
           return EXIT_OK
         }
 
-        io.stdout(`hub: ${context.hubDir}`)
+        io.stdout(`hub: ${io.theme.accent(context.hubDir)}`)
         for (const path of result.created) {
           io.stdout(`  created ${path}`)
         }
@@ -56,11 +56,11 @@ export function registerInitCommand(
           }
         }
         if (imported !== undefined) {
-          for (const line of renderImport(imported)) {
+          for (const line of renderImport(imported, io.theme)) {
             io.stdout(`  ${line}`)
           }
         }
-        io.stdout('Next: check agents-hub.yaml and run "agents-hub sync".')
+        io.stdout(io.theme.muted('Next: check agents-hub.yaml and run "agents-hub sync".'))
 
         return EXIT_OK
       }),
