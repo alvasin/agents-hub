@@ -28,6 +28,7 @@ agents-hub keeps one copy in a folder you own, usually a git repository, and lin
 - Find skills on [skills.sh](https://skills.sh) or GitHub, add a repository, and pin it to an exact commit in a lock file.
 - Git hooks in the hub and a Claude Code session hook run `sync` for you.
 - `eject` turns every link back into a plain copy.
+- Run `agents-hub` with no command for an interactive menu. Commands ask for what is missing, and `search` lets you pick a skill to install with the arrow keys.
 
 ## Quick start
 
@@ -106,10 +107,12 @@ agents-hub/
 
 `sync`, `import`, `update` and `eject` take `--dry-run`, and every command takes `--json` for scripts. Run `agents-hub <command> --help` for all options.
 
+In a terminal, `agents-hub` with no command opens a menu, and a command without its argument asks for it. `--no-interactive`, `--json`, CI and pipes turn the prompts off.
+
 ### Finding and adding skills
 
 ```sh
-agents-hub search seo
+agents-hub search seo        # in a terminal, pick a result to install it
 agents-hub add addyosmani/web-quality-skills --skills seo
 ```
 
@@ -192,7 +195,6 @@ agents-hub eject
 
 ## Roadmap
 
-- An interactive menu, so you don't need to remember the commands
 - Workspaces you can launch an agent into, and switching between accounts
 - More agents: Gemini CLI, Cursor, GitHub Copilot and others
 - Per-project instructions and skills
