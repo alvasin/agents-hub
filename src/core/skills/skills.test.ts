@@ -5,7 +5,7 @@ import type { Logger } from '../../platform/log/logger'
 import { useTempDir } from '../../testing/temp-dir'
 import { createTestContext, createTestLogger, type TestLogger } from '../../testing/test-context'
 import { findSkills } from './find-skills'
-import { findLocalSkills } from './hub-skills'
+import { findHubSkills } from './hub-skills'
 
 const tempDir = useTempDir('skills')
 let hubDir: string
@@ -107,13 +107,17 @@ describe('findSkills', () => {
   })
 })
 
-describe('findLocalSkills', () => {
+describe('findHubSkills', () => {
   it('lets the first folder win when two skills share a name', async () => {
     const mainSeo = addSkill('skills/seo')
     addSkill('extra/seo')
     addSkill('extra/humanizer')
 
-    const skills = await findLocalSkills(['skills', 'extra'], createTestContext(hubDir, testLogger))
+    const skills = await findHubSkills(
+      ['skills', 'extra'],
+      [],
+      createTestContext(hubDir, testLogger),
+    )
 
     expect(skills.map((skill) => skill.name)).toEqual(['seo', 'humanizer'])
     expect(skills[0]?.dir).toBe(mainSeo)

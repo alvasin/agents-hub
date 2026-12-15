@@ -2,12 +2,26 @@ import { z } from 'zod'
 
 const nameSchema = z.string().min(1)
 
-const remoteSourceSchema = z.strictObject({
-  github: z.string().regex(/^[\w.-]+\/[\w.-]+$/, 'expected "owner/repo"'),
-  ref: z.string().min(1).optional(),
+// Passed to git as arguments: a leading "-" would be read as an option such as --upload-pack.
+const gitArgumentSchema = z
+  .string()
+  .min(1)
+  .refine((value) => !value.startsWith('-'), 'must not start with "-"')
+
+const sourceOptions = {
+  ref: gitArgumentSchema.optional(),
   path: z.string().min(1).optional(),
   skills: z.array(nameSchema).optional(),
-})
+}
+
+// A GitHub shorthand or any URL git can fetch (GitLab, your own server, a local path).
+const remoteSourceSchema = z.union([
+  z.strictObject({
+    github: z.string().regex(/^[\w.-]+\/[\w.-]+$/, 'expected "owner/repo"'),
+    ...sourceOptions,
+  }),
+  z.strictObject({ git: gitArgumentSchema, ...sourceOptions }),
+])
 
 const skillSelectorSchema = z.union([
   z.literal('*'),

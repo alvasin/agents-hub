@@ -1,11 +1,17 @@
+import { join } from 'node:path'
 import type { Logger } from '../../platform/log/logger'
 import { resolvePath } from '../../platform/paths'
 import type { HubContext } from '../context'
+import type { RestoredSource } from '../sources/restore-sources'
 import { findSkills } from './find-skills'
 import type { Skill } from './skill'
 
-// Local folders come first, in config order, so a local skill wins over a remote one later on.
-export async function findLocalSkills(localDirs: string[], context: HubContext): Promise<Skill[]> {
+// Local folders come first, in config order, so a local skill wins over a remote one.
+export async function findHubSkills(
+  localDirs: string[],
+  sources: RestoredSource[],
+  context: HubContext,
+): Promise<Skill[]> {
   const log = context.logger.child('skills')
   const skillLists: Skill[][] = []
 
@@ -14,7 +20,34 @@ export async function findLocalSkills(localDirs: string[], context: HubContext):
     skillLists.push(await findSkills({ dir, origin: { kind: 'local' } }, log))
   }
 
+  for (const restored of sources) {
+    skillLists.push(await findSourceSkills(restored, log))
+  }
+
   return mergeSkills(skillLists, log)
+}
+
+async function findSourceSkills(restored: RestoredSource, logger: Logger): Promise<Skill[]> {
+  const { id, source, dir } = restored
+  const root = {
+    dir: join(dir, source.path ?? ''),
+    origin: { kind: 'remote' as const, source: id },
+  }
+  const skills = await findSkills(root, logger)
+
+  const wanted = source.skills
+  if (wanted === undefined) {
+    return skills
+  }
+
+  const found = new Set(skills.map((skill) => skill.name))
+  for (const name of wanted) {
+    if (!found.has(name)) {
+      logger.warn(`skill "${name}" is not in source "${id}"`)
+    }
+  }
+
+  return skills.filter((skill) => wanted.includes(skill.name))
 }
 
 // The first skill with a given name wins; later ones are reported and ignored.
