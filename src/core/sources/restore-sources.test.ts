@@ -1,7 +1,7 @@
 import { readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { commitSkills, createSkillRepo } from '../../testing/git-repo'
+import { commitSkills, createSkillRepo, GIT_TEST_TIMEOUT } from '../../testing/git-repo'
 import { useTempDir } from '../../testing/temp-dir'
 import { createTestContext } from '../../testing/test-context'
 import { type RemoteSource, sharedConfigSchema } from '../config/config-schema'
@@ -22,14 +22,14 @@ beforeEach(async () => {
   await createSkillRepo(repoDir)
   source = { git: repoDir }
   context = createTestContext(hubDir)
-})
+}, GIT_TEST_TIMEOUT)
 
 function cachedSkill(name: string): string {
   const dir = getCacheDir(hubDir, describeSource(source).id)
   return readFileSync(join(dir, 'skills', name, 'SKILL.md'), 'utf8')
 }
 
-describe('restoreSources', () => {
+describe('restoreSources', { timeout: GIT_TEST_TIMEOUT }, () => {
   it('locks a new source at its current commit and downloads it', async () => {
     const commit = await commitSkills(repoDir, { seo: '# seo' })
 

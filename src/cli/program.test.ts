@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import packageJson from '../../package.json' with { type: 'json' }
 import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE } from '../core/config/load-config'
 import { LOCK_FILE } from '../core/sources/lock-file'
-import { commitSkills, createSkillRepo } from '../testing/git-repo'
+import { commitSkills, createSkillRepo, GIT_TEST_TIMEOUT } from '../testing/git-repo'
 import { useTempDir } from '../testing/temp-dir'
 import type { CliIo } from './cli-io'
 import { createProgram } from './program'
@@ -166,7 +166,7 @@ describe('import command', () => {
   })
 })
 
-describe('source commands', () => {
+describe('source commands', { timeout: GIT_TEST_TIMEOUT }, () => {
   it('adds, previews, updates and removes a remote source', async () => {
     const repoDir = join(tempDir(), 'repo')
     await createSkillRepo(repoDir)

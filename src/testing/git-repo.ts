@@ -3,6 +3,10 @@ import { join } from 'node:path'
 import { getIsolatedGitEnvironment } from '../core/sources/git'
 import { runProcess } from '../platform/run-process'
 
+// Each git call starts a process, which is slow on Windows CI runners: tests that use
+// git take this timeout instead of the default 5 seconds.
+export const GIT_TEST_TIMEOUT = 30_000
+
 const AUTHOR = ['-c', 'user.name=test', '-c', 'user.email=test@example.com']
 
 // A local repository that stands in for GitHub: git fetches from a path the same way.
