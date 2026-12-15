@@ -2,6 +2,7 @@ import type { Command } from 'commander'
 import { syncHub } from '../../core/sync/sync-hub'
 import type { CliIo } from '../cli-io'
 import { createCliContext } from '../create-context'
+import { showSummary, withSpinner } from '../feedback'
 import { collectCopyWarnings, hasFailures, renderSync } from '../output'
 import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
 
@@ -36,20 +37,25 @@ export function registerSyncCommand(
     .action(
       runCommand<SyncCommandOptions>(io, setExitCode, async (options) => {
         const context = await createCliContext(options, io)
-        const outcomes = await syncHub(context, {
-          dryRun: options.dryRun === true,
-          targetIds: options.target ?? [],
-          isAutomatic: options.auto === true,
-          now: io.now(),
-        })
+        const outcomes = await withSpinner(
+          io,
+          options,
+          { start: 'Syncing agents', success: 'Sync complete', failure: 'Failed to sync agents' },
+          () =>
+            syncHub(context, {
+              dryRun: options.dryRun === true,
+              targetIds: options.target ?? [],
+              isAutomatic: options.auto === true,
+              now: io.now(),
+            }),
+          hasFailures,
+        )
 
         if (options.json === true) {
           const warnings = collectCopyWarnings(outcomes)
           io.stdout(JSON.stringify({ targets: outcomes, warnings }, null, 2))
         } else if (options.quiet !== true) {
-          for (const line of renderSync(outcomes, io.theme)) {
-            io.stdout(line)
-          }
+          showSummary(io, options, renderSync(outcomes, io.theme), 'Sync')
         }
 
         const shouldReloadSkills = options.reloadSkills === true && options.json !== true

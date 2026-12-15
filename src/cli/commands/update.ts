@@ -2,6 +2,7 @@ import type { Command } from 'commander'
 import { updateSources } from '../../core/sources/manage-sources'
 import type { CliIo } from '../cli-io'
 import { createCliContext } from '../create-context'
+import { showSummary, withSpinner } from '../feedback'
 import { hasFailures, renderSourceUpdates, renderSync } from '../output'
 import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
 
@@ -24,21 +25,30 @@ export function registerUpdateCommand(
         const context = await createCliContext(options, io)
         const isDryRun = options.dryRun === true
         const query = args[0] === undefined ? undefined : String(args[0])
-        const { updates, outcomes } = await updateSources(context, {
-          query,
-          dryRun: isDryRun,
-          now: io.now(),
-        })
+        const { updates, outcomes } = await withSpinner(
+          io,
+          options,
+          {
+            start: 'Updating sources',
+            success: 'Update complete',
+            failure: 'Failed to update sources',
+          },
+          () => updateSources(context, { query, dryRun: isDryRun, now: io.now() }),
+          (result) => hasFailures(result.outcomes),
+        )
 
         if (options.json === true) {
           io.stdout(JSON.stringify({ updates, targets: outcomes }, null, 2))
         } else {
-          for (const line of [
-            ...renderSourceUpdates(updates, isDryRun, io.theme),
-            ...renderSync(outcomes, io.theme),
-          ]) {
-            io.stdout(line)
-          }
+          showSummary(
+            io,
+            options,
+            [
+              ...renderSourceUpdates(updates, isDryRun, io.theme),
+              ...renderSync(outcomes, io.theme),
+            ],
+            'Update',
+          )
         }
 
         if (hasFailures(outcomes)) {

@@ -3,8 +3,9 @@ import { addSource, toRemoteSource } from '../../core/sources/manage-sources'
 import { describeSource } from '../../core/sources/restore-sources'
 import type { CliIo } from '../cli-io'
 import { createCliContext, type GlobalOptions } from '../create-context'
+import { showSummary, withSpinner } from '../feedback'
 import { hasFailures, renderSync } from '../output'
-import { askForMissing, globalCommandOptions, printCommand } from '../prompts'
+import { askForMissing, globalCommandOptions, isInteractive, printCommand } from '../prompts'
 import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
 
 interface AddCommandOptions {
@@ -59,16 +60,22 @@ export async function addSkillSource(
 ): Promise<number> {
   const context = await createCliContext(options, io)
   const source = toRemoteSource(input, { ...options, skills: skills ?? options.skills })
-  const outcomes = await addSource(context, source, io.now())
   const { id } = describeSource(source)
+  const outcomes = await withSpinner(
+    io,
+    options,
+    { start: `Cloning ${id}`, success: `Added ${id}`, failure: `Failed to add ${id}` },
+    () => addSource(context, source, io.now()),
+    hasFailures,
+  )
 
   if (options.json === true) {
     io.stdout(JSON.stringify({ added: id, targets: outcomes }, null, 2))
   } else {
-    io.stdout(io.theme.success(`added ${id}`))
-    for (const line of renderSync(outcomes, io.theme)) {
-      io.stdout(line)
+    if (!isInteractive(io, options)) {
+      io.stdout(io.theme.success(`added ${id}`))
     }
+    showSummary(io, options, renderSync(outcomes, io.theme), 'Agents')
   }
 
   if (hasFailures(outcomes)) {

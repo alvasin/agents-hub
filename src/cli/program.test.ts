@@ -23,6 +23,27 @@ interface RunResult {
   stderr: string[]
 }
 
+function fakePrompts(answers: Partial<Pick<Prompts, 'text' | 'select'>> = {}) {
+  const events: string[] = []
+  const fake: Prompts = {
+    text: answers.text ?? (async () => undefined),
+    select: answers.select ?? (async () => undefined),
+    spinner(message) {
+      events.push(`start: ${message}`)
+      return {
+        stop(text, isFailure) {
+          events.push(`stop: ${text} (failure: ${isFailure === true})`)
+        },
+      }
+    },
+    note(lines, title) {
+      events.push(`note: ${title}: ${lines.join(' | ')}`)
+    },
+  }
+
+  return { fake, events }
+}
+
 async function run(
   args: string[],
   env: Record<string, string> = {},
@@ -91,6 +112,48 @@ describe('init command', () => {
 })
 
 describe('sync command', () => {
+  it('shows progress and a framed summary in interactive mode', async () => {
+    const { fake, events } = fakePrompts()
+    const result = await run(['--hub', hubDir, 'sync', '--dry-run'], {}, fake)
+
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toEqual([])
+    expect(events).toEqual([
+      'start: Syncing agents',
+      'stop: Sync complete (failure: false)',
+      `note: Sync: codex (${codexHome}) |   create AGENTS.md |   create ${join('skills', 'seo')}`,
+    ])
+  })
+
+  it('stops the spinner on failure', async () => {
+    const { fake, events } = fakePrompts()
+    const result = await run(['--hub', hubDir, 'sync', '--target', 'unknown'], {}, fake)
+
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr[0]).toContain('unknown')
+    expect(events).toEqual(['start: Syncing agents', 'stop: Failed to sync agents (failure: true)'])
+  })
+
+  it('keeps ordinary output when interactivity is disabled', async () => {
+    const { fake, events } = fakePrompts()
+    const result = await run(['--hub', hubDir, '--no-interactive', 'sync', '--dry-run'], {}, fake)
+
+    expect(events).toEqual([])
+    expect(result.stdout).toEqual([
+      `codex (${codexHome})`,
+      '  create AGENTS.md',
+      `  create ${join('skills', 'seo')}`,
+    ])
+  })
+
+  it('honors quiet mode in an interactive terminal', async () => {
+    const { fake, events } = fakePrompts()
+    const result = await run(['--hub', hubDir, 'sync', '--quiet', '--dry-run'], {}, fake)
+
+    expect(result.stdout).toEqual([])
+    expect(events).toEqual([])
+  })
+
   it('links skills into ~/.agents for codex in shared mode', async () => {
     const agentsHome = join(tempDir(), 'agents')
     mkdirSync(agentsHome)
@@ -223,7 +286,7 @@ describe('source commands', { timeout: GIT_TEST_TIMEOUT }, () => {
     const repoDir = join(tempDir(), 'prompt-repo')
     await createSkillRepo(repoDir)
     await commitSkills(repoDir, { review: '# review' })
-    const answers: Prompts = { text: async () => repoDir, select: async () => undefined }
+    const { fake: answers } = fakePrompts({ text: async () => repoDir })
     const result = await run(['--hub', hubDir, 'add'], {}, answers)
     expect(result.exitCode).toBe(0)
     expect(result.stdout[0]).toContain('→ agents-hub --hub')
@@ -232,7 +295,7 @@ describe('source commands', { timeout: GIT_TEST_TIMEOUT }, () => {
   })
 
   it('cancels a prompt without performing the command', async () => {
-    const answers: Prompts = { text: async () => undefined, select: async () => undefined }
+    const { fake: answers } = fakePrompts()
     const result = await run(['add'], {}, answers)
     expect(result).toEqual({ exitCode: 0, stdout: ['Cancelled.'], stderr: [] })
   })
@@ -369,7 +432,7 @@ describe('search command', () => {
 
   it('splits a prompted search query into words', async () => {
     const env = { AGENTS_HUB_SKILLS_SH_URL: await startCatalog() }
-    const answers: Prompts = { text: async () => '  seo   audit  ', select: async () => undefined }
+    const { fake: answers } = fakePrompts({ text: async () => '  seo   audit  ' })
 
     const result = await run(['--hub', hubDir, 'search'], env, answers)
 
@@ -385,7 +448,7 @@ describe('search command', () => {
       `${readFileSync(sharedPath, 'utf8')}sources:\n  remote:\n    - { github: owner/marketing }\n`,
     )
     const env = { AGENTS_HUB_SKILLS_SH_URL: await startCatalog() }
-    const answers: Prompts = { text: async () => undefined, select: async () => '0' }
+    const { fake: answers } = fakePrompts({ select: async () => '0' })
 
     const result = await run(['--hub', hubDir, 'search', 'seo'], env, answers)
 
