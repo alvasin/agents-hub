@@ -1,0 +1,38 @@
+import type { Command } from 'commander'
+import { removeSource } from '../../core/sources/manage-sources'
+import type { CliIo } from '../cli-io'
+import { createCliContext } from '../create-context'
+import { hasFailures, renderSync } from '../output'
+import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
+
+export function registerRemoveCommand(
+  program: Command,
+  io: CliIo,
+  setExitCode: (code: number) => void,
+): void {
+  program
+    .command('remove')
+    .argument('<source>', 'source as shown by update, e.g. "owner/repo"')
+    .description('remove a remote skill source and disconnect its skills from the agents')
+    .action(
+      runCommand(io, setExitCode, async (options, args) => {
+        const context = await createCliContext(options, io)
+        const { id, outcomes } = await removeSource(context, String(args[0]), io.now())
+
+        if (options.json === true) {
+          io.stdout(JSON.stringify({ removed: id, targets: outcomes }, null, 2))
+        } else {
+          io.stdout(`removed ${id}`)
+          for (const line of renderSync(outcomes)) {
+            io.stdout(line)
+          }
+        }
+
+        if (hasFailures(outcomes)) {
+          return EXIT_ERROR
+        }
+
+        return EXIT_OK
+      }),
+    )
+}

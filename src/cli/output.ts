@@ -1,6 +1,7 @@
 import { relative } from 'node:path'
 import type { Diagnostic } from '../core/diagnose-hub'
 import type { ImportPlan, ImportSkipReason } from '../core/import/plan-import'
+import type { SourceUpdate } from '../core/sources/manage-sources'
 import type { ApplyResult } from '../core/sync/apply-plan'
 import type { ConflictKind } from '../core/sync/entry-state'
 import type { Manifest } from '../core/sync/manifest'
@@ -202,6 +203,33 @@ export function renderImport(plan: ImportPlan): string[] {
 
   if (plan.items.length > 0) {
     lines.push('Next: "agents-hub sync" backs up the originals and replaces them with links.')
+  }
+
+  return lines
+}
+
+export function renderSourceUpdates(updates: SourceUpdate[], isDryRun: boolean): string[] {
+  if (updates.length === 0) {
+    return ['all sources are up to date']
+  }
+
+  const lines: string[] = []
+  for (const update of updates) {
+    lines.push(`${update.id}: ${update.from.slice(0, 7)} -> ${update.to.slice(0, 7)}`)
+    const { added, changed, removed } = update.changes
+    const skillLines = [
+      ...added.map((name) => `  + ${name}`),
+      ...changed.map((name) => `  ~ ${name}`),
+      ...removed.map((name) => `  - ${name}`),
+    ]
+    if (skillLines.length === 0) {
+      skillLines.push('  skills unchanged')
+    }
+    lines.push(...skillLines)
+  }
+
+  if (isDryRun) {
+    lines.push('Dry run: nothing changed. Run "agents-hub update" to apply.')
   }
 
   return lines
