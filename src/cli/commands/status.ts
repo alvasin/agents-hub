@@ -23,7 +23,7 @@ export function registerStatusCommand(
         if (options.json === true) {
           io.stdout(JSON.stringify({ targets: outcomes, manifest }, null, 2))
         } else {
-          for (const line of renderStatus(outcomes, manifest)) {
+          for (const line of renderStatus(outcomes, manifest, io.theme)) {
             io.stdout(line)
           }
         }

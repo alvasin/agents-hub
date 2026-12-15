@@ -1,4 +1,5 @@
 import { homedir } from 'node:os'
+import { createTheme, type Theme } from './theme'
 
 // Everything a command takes from the process, passed in so commands run the same in tests.
 export interface CliIo {
@@ -8,6 +9,7 @@ export interface CliIo {
   stdout(text: string): void
   stderr(text: string): void
   now(): Date
+  theme: Theme
 }
 
 export function createProcessIo(): CliIo {
@@ -18,5 +20,16 @@ export function createProcessIo(): CliIo {
     stdout: (text) => process.stdout.write(`${text}\n`),
     stderr: (text) => process.stderr.write(`${text}\n`),
     now: () => new Date(),
+    theme: createTheme(shouldUseColor(process.stdout, process.env)),
   }
+}
+
+// Same order as Node's own check: FORCE_COLOR wins, then a color terminal.
+// hasColors() also respects NO_COLOR and TERM=dumb; it exists only on terminal streams.
+function shouldUseColor(stream: NodeJS.WriteStream, env: NodeJS.ProcessEnv): boolean {
+  if (env.FORCE_COLOR !== undefined) {
+    return env.FORCE_COLOR !== '0'
+  }
+
+  return stream.isTTY === true && stream.hasColors()
 }

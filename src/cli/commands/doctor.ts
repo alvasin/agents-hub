@@ -21,7 +21,7 @@ export function registerDoctorCommand(
         if (options.json === true) {
           io.stdout(JSON.stringify({ diagnostics }, null, 2))
         } else {
-          for (const line of renderDiagnostics(diagnostics)) {
+          for (const line of renderDiagnostics(diagnostics, io.theme)) {
             io.stdout(line)
           }
         }

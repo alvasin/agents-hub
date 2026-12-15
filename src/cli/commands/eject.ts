@@ -33,7 +33,7 @@ export function registerEjectCommand(
           return EXIT_OK
         }
 
-        for (const line of renderEject(plan, options.dryRun === true)) {
+        for (const line of renderEject(plan, options.dryRun === true, io.theme)) {
           io.stdout(line)
         }
 

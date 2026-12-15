@@ -47,7 +47,7 @@ export function registerSyncCommand(
           const warnings = collectCopyWarnings(outcomes)
           io.stdout(JSON.stringify({ targets: outcomes, warnings }, null, 2))
         } else if (options.quiet !== true) {
-          for (const line of renderSync(outcomes)) {
+          for (const line of renderSync(outcomes, io.theme)) {
             io.stdout(line)
           }
         }

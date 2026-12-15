@@ -33,7 +33,7 @@ export function registerImportCommand(
           return EXIT_OK
         }
 
-        for (const line of renderImport(plan)) {
+        for (const line of renderImport(plan, io.theme)) {
           io.stdout(line)
         }
 

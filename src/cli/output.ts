@@ -1,5 +1,5 @@
 import { relative } from 'node:path'
-import type { Diagnostic } from '../core/diagnose-hub'
+import type { Diagnostic, DiagnosticLevel } from '../core/diagnose-hub'
 import type { EjectPlan } from '../core/eject/eject-agents'
 import type { EjectChange } from '../core/eject/plan-eject'
 import type { ImportPlan, ImportSkipReason } from '../core/import/plan-import'
@@ -11,6 +11,7 @@ import type { Manifest } from '../core/sync/manifest'
 import type { Operation } from '../core/sync/operation'
 import type { TargetPlan } from '../core/sync/plan-target'
 import type { TargetOutcome } from '../core/sync/sync-hub'
+import type { ColorRole, Theme } from './theme'
 
 export interface CopyWarning {
   code: 'LINK_FELL_BACK_TO_COPY'
@@ -26,22 +27,22 @@ const CONFLICT_TEXT = {
   'unreadable-json': 'not valid JSON, fix the file and run sync again',
 } satisfies Record<ConflictKind, string>
 
-export function renderSync(outcomes: TargetOutcome[]): string[] {
+export function renderSync(outcomes: TargetOutcome[], theme: Theme): string[] {
   const lines: string[] = []
 
   for (const outcome of outcomes) {
     switch (outcome.kind) {
       case 'home-missing':
-        lines.push(`${outcome.targetId}: skipped, ${outcome.home} does not exist`)
+        lines.push(theme.muted(`${outcome.targetId}: skipped, ${outcome.home} does not exist`))
         break
       case 'planned':
         lines.push(
-          `${outcome.plan.targetId} (${outcome.plan.home})`,
-          ...renderPending(outcome.plan),
+          `${theme.accent(outcome.plan.targetId)} ${theme.muted(`(${outcome.plan.home})`)}`,
+          ...renderPending(outcome.plan, theme),
         )
         break
       case 'applied':
-        lines.push(...renderApplied(outcome.plan, outcome.result))
+        lines.push(...renderApplied(outcome.plan, outcome.result, theme))
         break
     }
   }
@@ -49,7 +50,7 @@ export function renderSync(outcomes: TargetOutcome[]): string[] {
   const copies = collectCopyWarnings(outcomes)
   if (copies.length > 0) {
     lines.push(
-      `warning: ${copies.length} skill folders are copies, not links (LINK_FELL_BACK_TO_COPY). Run "agents-hub doctor" for details.`,
+      `${theme.warning('warning:')} ${copies.length} skill folders are copies, not links (LINK_FELL_BACK_TO_COPY). Run "agents-hub doctor" for details.`,
       ...copies.map((copy) => `  ${copy.path}: ${copy.reason}`),
     )
   }
@@ -57,32 +58,45 @@ export function renderSync(outcomes: TargetOutcome[]): string[] {
   return lines
 }
 
-export function renderStatus(outcomes: TargetOutcome[], manifest: Manifest): string[] {
+export function renderStatus(
+  outcomes: TargetOutcome[],
+  manifest: Manifest,
+  theme: Theme,
+): string[] {
   const lines: string[] = []
 
   for (const outcome of outcomes) {
     if (outcome.kind === 'home-missing') {
-      lines.push(`${outcome.targetId}: not installed, ${outcome.home} does not exist`)
+      lines.push(theme.muted(`${outcome.targetId}: not installed, ${outcome.home} does not exist`))
       continue
     }
 
     const { plan } = outcome
     const upToDateCount = plan.operations.filter((operation) => operation.op === 'keep').length
-    lines.push(`${plan.targetId} (${plan.home})`, `  ${upToDateCount} up to date`)
-    lines.push(...renderPending(plan))
+    lines.push(
+      `${theme.accent(plan.targetId)} ${theme.muted(`(${plan.home})`)}`,
+      theme.muted(`  ${upToDateCount} up to date`),
+    )
+    lines.push(...renderPending(plan, theme))
 
     const copies = manifest.targets[plan.targetId]?.entries.filter((entry) => entry.kind === 'copy')
     for (const copy of copies ?? []) {
-      lines.push(`  copy instead of a link: ${relative(plan.home, copy.path)}`)
+      lines.push(theme.warning(`  copy instead of a link: ${relative(plan.home, copy.path)}`))
     }
   }
 
   return lines
 }
 
-export function renderDiagnostics(diagnostics: Diagnostic[]): string[] {
+const DIAGNOSTIC_ROLE = {
+  ok: 'success',
+  warn: 'warning',
+  error: 'error',
+} satisfies Record<DiagnosticLevel, ColorRole>
+
+export function renderDiagnostics(diagnostics: Diagnostic[], theme: Theme): string[] {
   return diagnostics.map((diagnostic) => {
-    const level = diagnostic.level.padEnd(5)
+    const level = theme[DIAGNOSTIC_ROLE[diagnostic.level]](diagnostic.level.padEnd(5))
     if (diagnostic.targetId === undefined) {
       return `${level} ${diagnostic.message}`
     }
@@ -111,7 +125,7 @@ export function hasFailures(outcomes: TargetOutcome[]): boolean {
   )
 }
 
-function renderApplied(plan: TargetPlan, result: ApplyResult): string[] {
+function renderApplied(plan: TargetPlan, result: ApplyResult, theme: Theme): string[] {
   const counts = new Map<string, number>()
   for (const operation of result.done) {
     counts.set(operation.op, (counts.get(operation.op) ?? 0) + 1)
@@ -125,53 +139,57 @@ function renderApplied(plan: TargetPlan, result: ApplyResult): string[] {
     describeCount(keptCount, 'up to date'),
   ].filter((part) => part !== undefined)
 
-  let summary = 'nothing to change'
+  let summary = theme.muted('nothing to change')
   if (parts.length > 0) {
-    summary = parts.join(', ')
+    summary = theme.success(parts.join(', '))
   }
 
-  const lines = [`${plan.targetId}: ${summary}`]
+  const lines = [`${theme.accent(plan.targetId)}: ${summary}`]
   for (const skipped of result.skipped) {
     lines.push(
-      `  left as is: ${relative(plan.home, skipped.path)}, ${CONFLICT_TEXT[skipped.reason]}`,
+      theme.warning(
+        `  left as is: ${relative(plan.home, skipped.path)}, ${CONFLICT_TEXT[skipped.reason]}`,
+      ),
     )
   }
   for (const failure of result.failures) {
-    lines.push(`  failed: ${relative(plan.home, failure.path)}: ${failure.error}`)
+    lines.push(theme.error(`  failed: ${relative(plan.home, failure.path)}: ${failure.error}`))
   }
 
   return lines
 }
 
-function renderPending(plan: TargetPlan): string[] {
+function renderPending(plan: TargetPlan, theme: Theme): string[] {
   const lines = plan.operations
-    .map((operation) => describePending(operation, plan.home))
+    .map((operation) => describePending(operation, plan.home, theme))
     .filter((line) => line !== undefined)
 
   if (lines.length === 0) {
-    return ['  nothing to change']
+    return [theme.muted('  nothing to change')]
   }
 
   return lines
 }
 
-function describePending(operation: Operation, home: string): string | undefined {
+function describePending(operation: Operation, home: string, theme: Theme): string | undefined {
   switch (operation.op) {
     case 'keep':
     case 'forget':
       return undefined
     case 'skip':
-      return `  left as is: ${relative(home, operation.path)}, ${CONFLICT_TEXT[operation.reason]}`
+      return theme.warning(
+        `  left as is: ${relative(home, operation.path)}, ${CONFLICT_TEXT[operation.reason]}`,
+      )
     case 'remove':
-      return `  remove ${relative(home, operation.entry.path)}`
+      return `  ${theme.error('remove')} ${relative(home, operation.entry.path)}`
     case 'create':
     case 'update': {
       const path = relative(home, operation.entry.path)
       if (operation.backup) {
-        return `  ${operation.op} ${path} (the current file goes to backups)`
+        return `  ${theme.success(operation.op)} ${path} ${theme.muted('(the current file goes to backups)')}`
       }
 
-      return `  ${operation.op} ${path}`
+      return `  ${theme.success(operation.op)} ${path}`
     }
   }
 }
@@ -190,23 +208,25 @@ const IMPORT_SKIP_TEXT = {
   'broken-link': 'the link points nowhere, not imported',
 } satisfies Record<ImportSkipReason, string>
 
-export function renderImport(plan: ImportPlan): string[] {
+export function renderImport(plan: ImportPlan, theme: Theme): string[] {
   if (plan.items.length === 0 && plan.skipped.length === 0) {
-    return ['nothing to import']
+    return [theme.muted('nothing to import')]
   }
 
   const lines: string[] = []
   for (const item of plan.items) {
     const what = item.kind === 'instructions' ? item.destination : `skill ${item.name}`
-    const mark = item.isNew ? '+' : '='
-    lines.push(`${item.targetId}: ${mark} ${what} (from ${item.original})`)
+    const mark = item.isNew ? theme.success('+') : theme.muted('=')
+    lines.push(`${item.targetId}: ${mark} ${what} ${theme.muted(`(from ${item.original})`)}`)
   }
   for (const skip of plan.skipped) {
-    lines.push(`${skip.targetId}: ! ${skip.path}: ${IMPORT_SKIP_TEXT[skip.reason]}`)
+    lines.push(theme.warning(`${skip.targetId}: ! ${skip.path}: ${IMPORT_SKIP_TEXT[skip.reason]}`))
   }
 
   if (plan.items.length > 0) {
-    lines.push('Next: "agents-hub sync" backs up the originals and replaces them with links.')
+    lines.push(
+      theme.muted('Next: "agents-hub sync" backs up the originals and replaces them with links.'),
+    )
   }
 
   return lines
@@ -223,17 +243,17 @@ const EJECT_CHANGE_TEXT = {
   'unreadable-json': 'keep unreadable settings',
 } satisfies Record<EjectChange, string>
 
-export function renderEject(plan: EjectPlan, isDryRun: boolean): string[] {
+export function renderEject(plan: EjectPlan, isDryRun: boolean, theme: Theme): string[] {
   const lines: string[] = []
   if (isDryRun) {
-    lines.push('Dry run: planned changes')
+    lines.push(theme.warning('Dry run: planned changes'))
   }
 
   for (const id of plan.targetIds) {
-    lines.push(`eject ${id}`)
+    lines.push(`eject ${theme.accent(id)}`)
   }
   for (const item of plan.items) {
-    lines.push(`  ${item.targetId}: ${EJECT_CHANGE_TEXT[item.change]}: ${item.path}`)
+    lines.push(`  ${item.targetId}: ${EJECT_CHANGE_TEXT[item.change]}: ${theme.muted(item.path)}`)
   }
   for (const hook of plan.hooks) {
     if (hook.change === 'removed') {
@@ -244,49 +264,64 @@ export function renderEject(plan: EjectPlan, isDryRun: boolean): string[] {
   const hasChanges =
     plan.targetIds.length > 0 || plan.hooks.some((hook) => hook.change === 'removed')
   if (!hasChanges) {
-    lines.push('nothing to eject')
+    lines.push(theme.muted('nothing to eject'))
   }
 
   return lines
 }
 
-export function renderSourceUpdates(updates: SourceUpdate[], isDryRun: boolean): string[] {
+export function renderSourceUpdates(
+  updates: SourceUpdate[],
+  isDryRun: boolean,
+  theme: Theme,
+): string[] {
   if (updates.length === 0) {
-    return ['all sources are up to date']
+    return [theme.muted('all sources are up to date')]
   }
 
   const lines: string[] = []
   for (const update of updates) {
-    lines.push(`${update.id}: ${update.from.slice(0, 7)} -> ${update.to.slice(0, 7)}`)
+    lines.push(
+      `${theme.accent(update.id)}: ${theme.muted(`${update.from.slice(0, 7)} -> ${update.to.slice(0, 7)}`)}`,
+    )
     const { added, changed, removed } = update.changes
     const skillLines = [
-      ...added.map((name) => `  + ${name}`),
-      ...changed.map((name) => `  ~ ${name}`),
-      ...removed.map((name) => `  - ${name}`),
+      ...added.map((name) => `  ${theme.success('+')} ${name}`),
+      ...changed.map((name) => `  ${theme.warning('~')} ${name}`),
+      ...removed.map((name) => `  ${theme.error('-')} ${name}`),
     ]
     if (skillLines.length === 0) {
-      skillLines.push('  skills unchanged')
+      skillLines.push(theme.muted('  skills unchanged'))
     }
     lines.push(...skillLines)
   }
 
   if (isDryRun) {
-    lines.push('Dry run: nothing changed. Run "agents-hub update" to apply.')
+    lines.push(theme.warning('Dry run: nothing changed. Run "agents-hub update" to apply.'))
   }
 
   return lines
 }
 
-export function renderSearch(outcome: SearchOutcome, text: string, page: number): string[] {
+export function renderSearch(
+  outcome: SearchOutcome,
+  text: string,
+  page: number,
+  theme: Theme,
+): string[] {
   const lines: string[] = []
   for (const failure of outcome.failed) {
     lines.push(
-      `${failure.provider} is unavailable (${failure.reason}), searched ${outcome.provider} instead`,
+      theme.warning(
+        `${failure.provider} is unavailable (${failure.reason}), searched ${outcome.provider} instead`,
+      ),
     )
   }
 
   if (outcome.results.length === 0) {
-    lines.push(page === 1 ? `no skills found for "${text}"` : `no more skills for "${text}"`)
+    lines.push(
+      theme.muted(page === 1 ? `no skills found for "${text}"` : `no more skills for "${text}"`),
+    )
     return lines
   }
 
@@ -295,19 +330,21 @@ export function renderSearch(outcome: SearchOutcome, text: string, page: number)
   for (const result of outcome.results) {
     const installs = result.installs === undefined ? '' : formatCount(result.installs)
     const action = result.isInstalled
-      ? 'installed'
-      : `agents-hub add github:${result.repo} --skills ${result.skillId}`
+      ? theme.success('installed')
+      : theme.muted(`agents-hub add github:${result.repo} --skills ${result.skillId}`)
+    // Pad before painting: color codes would count towards the width.
+    const name = theme.accent(result.skillId.padEnd(nameWidth))
     lines.push(
-      `${result.skillId.padEnd(nameWidth)}  ${result.repo.padEnd(repoWidth)}  ${installs.padStart(6)}  ${action}`,
+      `${name}  ${result.repo.padEnd(repoWidth)}  ${theme.muted(installs.padStart(6))}  ${action}`,
     )
   }
 
-  lines.push(...renderPages(outcome, text, page))
+  lines.push(...renderPages(outcome, text, page, theme))
 
   return lines
 }
 
-function renderPages(outcome: SearchOutcome, text: string, page: number): string[] {
+function renderPages(outcome: SearchOutcome, text: string, page: number, theme: Theme): string[] {
   const pages: string[] = []
   if (page > 1) {
     pages.push(`previous: agents-hub search ${text} --page ${page - 1}`)
@@ -319,7 +356,7 @@ function renderPages(outcome: SearchOutcome, text: string, page: number): string
     return []
   }
 
-  return ['', `page ${page}`, ...pages]
+  return ['', `page ${page}`, ...pages.map((line) => theme.muted(line))]
 }
 
 function formatCount(count: number): string {
