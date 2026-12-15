@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { codexAdapter } from '../../adapters/codex'
 import { inspectPath } from '../../platform/links/inspect'
-import { commitSkills, createSkillRepo } from '../../testing/git-repo'
+import { commitSkills, createSkillRepo, GIT_TEST_TIMEOUT } from '../../testing/git-repo'
 import { useTempDir } from '../../testing/temp-dir'
 import { createTestContext, createTestLogger, type TestLogger } from '../../testing/test-context'
 import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE } from '../config/load-config'
@@ -150,7 +150,7 @@ describe('resolveTargetHome', () => {
   })
 })
 
-describe('syncHub with remote sources', () => {
+describe('syncHub with remote sources', { timeout: GIT_TEST_TIMEOUT }, () => {
   async function addRemoteSource(skills: Record<string, string>, filter?: string[]) {
     const repoDir = join(tempDir(), 'repo')
     await createSkillRepo(repoDir)
