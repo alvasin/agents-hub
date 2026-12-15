@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 ### Added
 
+- An interactive main menu for common commands when agents-hub is run without a command.
 - Interactive spinners and framed summaries for add, update, sync and search.
 - Interactive prompts for missing arguments and skill installation from search results; use `--no-interactive` to disable them.
 - Colored terminal output: target names, changes, warnings and errors stand out. Color is used only in a color terminal; `NO_COLOR` turns it off and `FORCE_COLOR` turns it on.
