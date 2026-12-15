@@ -11,6 +11,8 @@ import { registerSearchCommand } from './commands/search'
 import { registerStatusCommand } from './commands/status'
 import { registerSyncCommand } from './commands/sync'
 import { registerUpdateCommand } from './commands/update'
+import { showMenu } from './menu'
+import { isInteractive } from './prompts'
 
 export function createProgram(
   io: CliIo = createProcessIo(),
@@ -39,6 +41,21 @@ export function createProgram(
   registerRemoveCommand(program, io, setExitCode)
   registerStatusCommand(program, io, setExitCode)
   registerDoctorCommand(program, io, setExitCode)
+
+  program.allowExcessArguments().action(async () => {
+    if (program.args.length > 0) {
+      const command = program as Command & { unknownCommand(): never }
+      command.unknownCommand()
+    }
+
+    const options = program.opts()
+    if (!isInteractive(io, options)) {
+      program.help({ error: true })
+    }
+
+    await showMenu(io, options, createProgram)
+    setExitCode(0)
+  })
 
   return program
 }

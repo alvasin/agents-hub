@@ -8,7 +8,7 @@ import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE } from '../core/config/load-confi
 import { LOCK_FILE } from '../core/sources/lock-file'
 import { commitSkills, createSkillRepo, GIT_TEST_TIMEOUT } from '../testing/git-repo'
 import { useTempDir } from '../testing/temp-dir'
-import type { CliIo } from './cli-io'
+import { type CliIo, createProcessIo } from './cli-io'
 import { createProgram } from './program'
 import { type Prompts, prompts, quoteArgument } from './prompts'
 import { createTheme } from './theme'
@@ -97,6 +97,134 @@ describe('createProgram', () => {
     expect(program.version()).toBe(packageJson.version)
     expect(program.name()).toBe('agents-hub')
   })
+})
+
+describe('main menu', () => {
+  it('runs status and returns to the menu before quitting', async () => {
+    const choices = ['status', 'quit']
+    const { fake } = fakePrompts({ select: async () => choices.shift() })
+
+    const result = await run(['--hub', hubDir], {}, fake)
+
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toEqual([
+      `codex (${codexHome})`,
+      '  0 up to date',
+      '  create AGENTS.md',
+      `  create ${join('skills', 'seo')}`,
+    ])
+    expect(choices).toEqual([])
+  })
+
+  it('exits successfully when the menu is cancelled', async () => {
+    const { fake } = fakePrompts()
+    const result = await run([], {}, fake)
+
+    expect(result).toEqual({ exitCode: 0, stdout: [], stderr: [] })
+  })
+
+  it('returns to the menu after an action fails', async () => {
+    writeFileSync(join(hubDir, SHARED_CONFIG_FILE), 'version: 2\n')
+    const choices = ['status', 'quit']
+    const { fake } = fakePrompts({ select: async () => choices.shift() })
+
+    const result = await run(['--hub', hubDir], {}, fake)
+
+    expect(result.exitCode).toBe(0)
+    expect(result.stderr.join('\n')).toContain('Invalid config')
+    expect(choices).toEqual([])
+  })
+
+  it('asks for a search query and returns to the menu on cancellation', async () => {
+    const choices = ['search', 'quit']
+    const questions: string[] = []
+    const { fake } = fakePrompts({
+      select: async () => choices.shift(),
+      text: async (message) => {
+        questions.push(message)
+        return undefined
+      },
+    })
+
+    const result = await run(['--hub', hubDir], {}, fake)
+
+    expect(result.exitCode).toBe(0)
+    expect(questions).toEqual(['Enter query'])
+    expect(result.stdout).toContain('Cancelled.')
+    expect(choices).toEqual([])
+  })
+
+  it('reports when there are no sources to remove', async () => {
+    const choices = ['remove', 'quit']
+    const { fake } = fakePrompts({ select: async () => choices.shift() })
+    const result = await run(['--hub', hubDir], {}, fake)
+
+    expect(result.stdout).toContain('No remote sources configured.')
+    expect(result.exitCode).toBe(0)
+    expect(choices).toEqual([])
+  })
+
+  it('offers configured remote sources for removal', async () => {
+    const sharedPath = join(hubDir, SHARED_CONFIG_FILE)
+    writeFileSync(
+      sharedPath,
+      `${readFileSync(sharedPath, 'utf8')}sources:\n  remote:\n    - { github: owner/repo }\n`,
+    )
+    const choices = ['remove', undefined, 'quit']
+    const offered: { value: string; label: string }[][] = []
+    const { fake } = fakePrompts({
+      select: async (_message, options) => {
+        offered.push(options)
+        return choices.shift()
+      },
+    })
+
+    const result = await run(['--hub', hubDir], {}, fake)
+
+    expect(result.exitCode).toBe(0)
+    expect(offered[1]).toEqual([{ value: 'owner/repo', label: 'owner/repo' }])
+    expect(choices).toEqual([])
+  })
+
+  it('removes a selected source and returns to the menu', async () => {
+    const sharedPath = join(hubDir, SHARED_CONFIG_FILE)
+    writeFileSync(
+      sharedPath,
+      `${readFileSync(sharedPath, 'utf8')}sources:\n  remote:\n    - { github: owner/repo }\n`,
+    )
+    const choices = ['remove', 'owner/repo', 'quit']
+    const { fake } = fakePrompts({ select: async () => choices.shift() })
+
+    const result = await run(['--hub', hubDir], {}, fake)
+
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('removed owner/repo')
+    expect(readFileSync(sharedPath, 'utf8')).not.toContain('owner/repo')
+    expect(choices).toEqual([])
+  })
+
+  it.each([{ args: [] }, { args: ['--json'] }, { args: ['--no-interactive'] }])(
+    'keeps help without interactivity: %j',
+    async ({ args }) => {
+      const io = createProcessIo()
+      io.isInteractive = args.length > 0
+      const program = createProgram(io)
+      let errorOutput = ''
+      program
+        .configureOutput({
+          writeErr: (text) => {
+            errorOutput += text
+          },
+        })
+        .exitOverride()
+
+      await expect(program.parseAsync(['node', 'agents-hub', ...args])).rejects.toMatchObject({
+        code: 'commander.help',
+        exitCode: 1,
+      })
+      expect(errorOutput).toBe(program.helpInformation())
+    },
+  )
 })
 
 describe('init command', () => {
