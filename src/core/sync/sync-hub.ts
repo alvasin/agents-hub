@@ -1,11 +1,13 @@
 import { join } from 'node:path'
 import type { AdapterNotice, DesiredEntry } from '../../adapters/agent-adapter'
 import { getAdapter } from '../../adapters/registry'
+import { HubError } from '../../platform/errors'
 import type { CreateLink } from '../../platform/links/link-directory'
 import { type HubConfig, loadHubConfig, type Target } from '../config/load-config'
 import type { HubContext } from '../context'
-import { findLocalSkills } from '../skills/hub-skills'
+import { findHubSkills } from '../skills/hub-skills'
 import type { Skill } from '../skills/skill'
+import { type RestoredSource, restoreSources } from '../sources/restore-sources'
 import { type ResolvedWorkspace, resolveWorkspace } from '../workspaces/resolve-workspace'
 import { type ApplyResult, applyPlan } from './apply-plan'
 import { BACKUPS_DIR, KEPT_BACKUP_RUNS, removeOldBackups } from './backup'
@@ -40,8 +42,8 @@ type PreparedTarget =
     }
   | { kind: 'home-missing'; targetId: string; home: string }
 
-// Everything that does not depend on the manifest is prepared before taking the lock,
-// so a parallel sync waits only for the part that really needs it.
+// A dry run reads only what is on disk. A real run downloads missing sources inside the lock,
+// because it may write the cache and the source lock file.
 export async function syncHub(context: HubContext, options: SyncOptions): Promise<TargetOutcome[]> {
   const config = await loadHubConfig(context)
   const isTurnedOff = options.isAutomatic === true && !config.sync.auto
@@ -51,13 +53,43 @@ export async function syncHub(context: HubContext, options: SyncOptions): Promis
   }
 
   const targets = selectTargets(config.targets, options.targetIds)
-  const prepared = await prepareTargets(config, targets, context)
 
   if (options.dryRun) {
+    const sources = await restoreSources(context, config.sources.remote, { canDownload: false })
+    const prepared = await prepareTargets(config, sources, targets, context)
     return planTargets(prepared, context)
   }
 
-  return withSyncLock(context, () => applyTargets(prepared, context, options))
+  return withSyncLock(context, async () => {
+    const sources = await restoreForRun(config, options, context)
+    if (sources === undefined) {
+      return []
+    }
+
+    const prepared = await prepareTargets(config, sources, targets, context)
+    return applyTargets(prepared, context, options)
+  })
+}
+
+// Hooks never go online: without a downloaded source they skip the run instead of failing.
+async function restoreForRun(
+  config: HubConfig,
+  options: SyncOptions,
+  context: HubContext,
+): Promise<RestoredSource[] | undefined> {
+  const isAutomatic = options.isAutomatic === true
+
+  try {
+    return await restoreSources(context, config.sources.remote, { canDownload: !isAutomatic })
+  } catch (error) {
+    const isWaitingForDownload = error instanceof HubError && error.code === 'SOURCE_NOT_RESTORED'
+    if (isAutomatic && isWaitingForDownload) {
+      context.logger.child('sync').warn(`automatic sync skipped: ${error.message}`)
+      return undefined
+    }
+
+    throw error
+  }
 }
 
 export function selectTargets(targets: Target[], targetIds: string[]): Target[] {
@@ -79,11 +111,12 @@ export function selectTargets(targets: Target[], targetIds: string[]): Target[] 
 
 async function prepareTargets(
   config: HubConfig,
+  sources: RestoredSource[],
   targets: Target[],
   context: HubContext,
 ): Promise<PreparedTarget[]> {
   const log = context.logger.child('sync')
-  const skills = await findLocalSkills(config.sources.local, context)
+  const skills = await findHubSkills(config.sources.local, sources, context)
   const workspaces = new Map<string, ResolvedWorkspace>()
   const configuredAgents = config.targets.map((target) => target.agent)
   const prepared: PreparedTarget[] = []

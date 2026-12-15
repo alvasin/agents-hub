@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { codexAdapter } from '../../adapters/codex'
 import { inspectPath } from '../../platform/links/inspect'
+import { commitSkills, createSkillRepo } from '../../testing/git-repo'
 import { useTempDir } from '../../testing/temp-dir'
 import { createTestContext, createTestLogger, type TestLogger } from '../../testing/test-context'
 import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE } from '../config/load-config'
@@ -146,5 +147,49 @@ describe('resolveTargetHome', () => {
   it('uses the agent variable, then the default home', () => {
     expect(homeFor(undefined, { CODEX_HOME: join(tempDir(), 'env') })).toBe(join(tempDir(), 'env'))
     expect(homeFor(undefined, {})).toBe(join(tempDir(), '.codex'))
+  })
+})
+
+describe('syncHub with remote sources', () => {
+  async function addRemoteSource(skills: Record<string, string>, filter?: string[]) {
+    const repoDir = join(tempDir(), 'repo')
+    await createSkillRepo(repoDir)
+    await commitSkills(repoDir, skills)
+
+    const filterLine = filter === undefined ? '' : `, skills: ${JSON.stringify(filter)}`
+    writeFileSync(
+      join(hubDir, SHARED_CONFIG_FILE),
+      `version: 1
+sources:
+  remote:
+    - { git: ${JSON.stringify(repoDir)}${filterLine} }
+workspaces:
+  personal:
+    instructions: [instructions/AGENTS.md]
+`,
+    )
+  }
+
+  it('links filtered skills of a downloaded source, and a local skill wins a shared name', async () => {
+    await addRemoteSource({ seo: '# remote seo', review: '# review', extra: '# extra' }, [
+      'seo',
+      'review',
+    ])
+
+    await syncHub(context, { ...options, targetIds: ['codex'] })
+
+    const skillsDir = join(codexHome, 'skills')
+    expect(readdirSync(skillsDir).sort()).toEqual(['review', 'seo'])
+    expect(readFileSync(join(skillsDir, 'seo', 'SKILL.md'), 'utf8')).toBe('# seo')
+    expect(readFileSync(join(skillsDir, 'review', 'SKILL.md'), 'utf8')).toBe('# review')
+  })
+
+  it('skips an automatic run while a source is not downloaded, without touching agents', async () => {
+    await addRemoteSource({ review: '# review' })
+
+    const outcomes = await syncHub(context, { ...options, isAutomatic: true })
+
+    expect(outcomes).toEqual([])
+    expect(existsSync(join(codexHome, 'AGENTS.md'))).toBe(false)
   })
 })
