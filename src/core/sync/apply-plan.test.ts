@@ -45,6 +45,7 @@ function desiredFor(skillDirs: string[]): DesiredEntry[] {
     skills,
     options: {},
     configuredAgents: [],
+    isAutoSync: false,
   })
 }
 

@@ -140,6 +140,7 @@ async function prepareTargets(
       skills: workspace.skills.map((skill) => ({ name: skill.name, dir: skill.dir })),
       options: target.options,
       configuredAgents,
+      isAutoSync: config.sync.auto,
     }
     const desired = adapter.desiredState(targetContext)
     const notices = adapter.notices?.(targetContext) ?? []

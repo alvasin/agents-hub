@@ -47,6 +47,7 @@ function desiredFor(skillDirs: string[]): DesiredEntry[] {
     skills,
     options: {},
     configuredAgents: [],
+    isAutoSync: false,
   })
 }
 
@@ -60,6 +61,10 @@ function applyByHand(desired: DesiredEntry[]): Manifest {
     if (entry.kind === 'file') {
       writeFileSync(entry.path, entry.content)
       return { kind: 'file', path: entry.path, hash: hashText(entry.content) }
+    }
+
+    if (entry.kind === 'json-item') {
+      throw new Error('JSON items are covered by apply-plan tests')
     }
 
     linkTo(entry.target, entry.path)

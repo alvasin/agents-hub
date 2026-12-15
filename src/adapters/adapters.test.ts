@@ -19,6 +19,7 @@ function contextWith(overrides: Partial<TargetContext> = {}): TargetContext {
     skills: [{ name: 'seo', dir: '/hub/skills/seo' }],
     options: {},
     configuredAgents: [],
+    isAutoSync: false,
     ...overrides,
   }
 }
@@ -33,6 +34,21 @@ describe('claude-code adapter', () => {
       },
       { kind: 'link', path: join(home, 'skills', 'seo'), target: '/hub/skills/seo' },
     ])
+  })
+
+  it('adds a SessionStart hook that runs sync while auto sync is on', () => {
+    const entries = claudeCodeAdapter.desiredState(contextWith({ isAutoSync: true }))
+
+    expect(entries.at(-1)).toEqual({
+      kind: 'json-item',
+      path: join(home, 'settings.json'),
+      listPath: ['hooks', 'SessionStart'],
+      marker: 'agents-hub sync --auto --quiet',
+      item: {
+        matcher: 'startup',
+        hooks: [{ type: 'command', command: 'agents-hub sync --auto --quiet' }],
+      },
+    })
   })
 })
 
