@@ -37,7 +37,11 @@ export function showSummary(
   title: string,
 ): void {
   if (isInteractive(io, options)) {
-    io.prompts.note(lines, title)
+    const hasContent = lines.some((line) => line.trim() !== '')
+    if (hasContent) {
+      io.prompts.note(lines, title)
+    }
+
     return
   }
 
