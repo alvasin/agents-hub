@@ -9,7 +9,7 @@ import { createTestContext, createTestLogger, type TestLogger } from '../../test
 import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
 import { BACKUPS_DIR, getBackupRunName, KEPT_BACKUP_RUNS } from './backup'
-import { readManifest } from './manifest'
+import { MANIFEST_FILE, readManifest } from './manifest'
 import { type SyncOptions, syncHub } from './sync-hub'
 import { resolveTargetHome } from './target-home'
 
@@ -92,6 +92,25 @@ describe('syncHub', () => {
 
     expect(automatic).toEqual([])
     expect(manual).toHaveLength(2)
+  })
+
+  it('replaces the SessionStart hook installed by an older version', async () => {
+    await syncHub(context, options)
+    const settingsPath = join(claudeHome, 'settings.json')
+    const manifestPath = join(hubDir, MANIFEST_FILE)
+    for (const path of [settingsPath, manifestPath]) {
+      writeFileSync(path, readFileSync(path, 'utf8').replaceAll(' --reload-skills', ''))
+    }
+
+    await syncHub(context, options)
+
+    const settings = JSON.parse(readFileSync(settingsPath, 'utf8'))
+    expect(settings.hooks.SessionStart).toEqual([
+      {
+        matcher: 'startup',
+        hooks: [{ type: 'command', command: 'agents-hub sync --auto --quiet --reload-skills' }],
+      },
+    ])
   })
 
   it('rejects an unknown target id', async () => {

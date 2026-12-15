@@ -20,3 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 - `add <source> [--ref] [--path] [--skills]`, `update [source] [--dry-run]` and `remove <source>` manage remote sources. `update` is the only command that moves a source to a newer commit and lists added, changed and removed skills; a failed `add` leaves the config as it was.
 - Claude Code target adds a `SessionStart` hook to `settings.json` that runs `agents-hub sync --auto --quiet` when a session starts; the rest of the file is kept, it is backed up before the first change, and the hook is removed when `sync.auto` is turned off.
 - The hub is found through `--hub`, `AGENTS_HUB_DIR` or the path saved by `init`.
+
+### Fixed
+
+- The Claude Code `SessionStart` hook now asks Claude Code to re-scan skills after `sync`, so skills changed at session start are available from the first prompt. The hook installed by an older version is replaced on the next `sync`.

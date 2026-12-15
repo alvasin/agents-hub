@@ -43,10 +43,10 @@ describe('claude-code adapter', () => {
       kind: 'json-item',
       path: join(home, 'settings.json'),
       listPath: ['hooks', 'SessionStart'],
-      marker: 'agents-hub sync --auto --quiet',
+      marker: 'agents-hub sync --auto --quiet --reload-skills',
       item: {
         matcher: 'startup',
-        hooks: [{ type: 'command', command: 'agents-hub sync --auto --quiet' }],
+        hooks: [{ type: 'command', command: 'agents-hub sync --auto --quiet --reload-skills' }],
       },
     })
   })

@@ -37,7 +37,7 @@ export async function collectEntries(
   const unmatched = [...recorded]
 
   for (const entry of desired) {
-    const match = takeMatchingEntry(unmatched, entry.path, isSamePath)
+    const match = takeMatchingEntry(unmatched, entry, isSamePath)
 
     const disk = await readDiskEntry(entry, match)
     inputs.push({ path: entry.path, desired: entry, recorded: match, disk })
@@ -54,10 +54,10 @@ export async function collectEntries(
 // Removes the found entry from the list, so what is left are entries no longer desired.
 function takeMatchingEntry(
   entries: ManifestEntry[],
-  path: string,
+  wanted: DesiredEntry,
   isSamePath: OsAdapter['isSamePath'],
 ): ManifestEntry | undefined {
-  const index = entries.findIndex((entry) => isSamePath(entry.path, path))
+  const index = entries.findIndex((entry) => isSameAddress(entry, wanted, isSamePath))
   if (index === -1) {
     return undefined
   }
@@ -65,6 +65,23 @@ function takeMatchingEntry(
   const [match] = entries.splice(index, 1)
 
   return match
+}
+
+// One JSON file can hold several items of ours, so an item is found by its marker too: an item
+// recorded under an old marker is then left over and removed, not left behind in the file.
+function isSameAddress(
+  recorded: ManifestEntry,
+  wanted: DesiredEntry,
+  isSamePath: OsAdapter['isSamePath'],
+): boolean {
+  if (!isSamePath(recorded.path, wanted.path)) {
+    return false
+  }
+  if (recorded.kind === 'json-item' && wanted.kind === 'json-item') {
+    return recorded.marker === wanted.marker
+  }
+
+  return true
 }
 
 async function readDiskEntry(
