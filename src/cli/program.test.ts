@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import packageJson from '../../package.json' with { type: 'json' }
 import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE } from '../core/config/load-config'
 import { LOCK_FILE } from '../core/sources/lock-file'
@@ -280,5 +282,61 @@ describe('doctor command', () => {
 
     expect(result.stdout[0]).toMatch(/^error .*Invalid config/)
     expect(result.exitCode).toBe(1)
+  })
+})
+
+describe('search command', () => {
+  let catalog: Server
+
+  // A local stand-in for skills.sh with 11 skills of one repository.
+  async function startCatalog(): Promise<string> {
+    const skills = Array.from({ length: 11 }, (_, index) => ({
+      source: 'owner/marketing',
+      skillId: `skill-${index + 1}`,
+      installs: 1500,
+    }))
+    catalog = createServer((_request, response) => {
+      response.writeHead(200, { 'Content-Type': 'application/json' })
+      response.end(JSON.stringify({ skills }))
+    })
+    await new Promise<void>((resolve) => catalog.listen(0, '127.0.0.1', resolve))
+
+    return `http://127.0.0.1:${(catalog.address() as AddressInfo).port}`
+  }
+
+  afterEach(async () => {
+    await new Promise((resolve) => catalog.close(resolve))
+  })
+
+  it('shows a page of skills, marks installed ones and how to get the next page', async () => {
+    const sharedPath = join(hubDir, SHARED_CONFIG_FILE)
+    writeFileSync(
+      sharedPath,
+      `${readFileSync(sharedPath, 'utf8')}sources:\n  remote:\n    - { github: owner/marketing, skills: [skill-1] }\n`,
+    )
+    const env = { AGENTS_HUB_SKILLS_SH_URL: await startCatalog() }
+
+    const result = await run(['--hub', hubDir, 'search', 'seo', 'audit'], env)
+
+    expect(result.stdout[0]).toBe('skill-1   owner/marketing      2k  installed')
+    expect(result.stdout[1]).toBe(
+      'skill-2   owner/marketing      2k  agents-hub add github:owner/marketing --skills skill-2',
+    )
+    expect(result.stdout.slice(-3)).toEqual([
+      '',
+      'page 1',
+      'next: agents-hub search seo audit --page 2',
+    ])
+    expect(result.exitCode).toBe(0)
+  })
+
+  it('prints the last page as JSON', async () => {
+    const env = { AGENTS_HUB_SKILLS_SH_URL: await startCatalog() }
+
+    const result = await run(['--hub', hubDir, '--json', 'search', 'seo', '--page', '2'], env)
+
+    const output = JSON.parse(result.stdout.join('\n'))
+    expect(output).toMatchObject({ provider: 'skills.sh', page: 2, hasNextPage: false })
+    expect(output.results.map((skill: { skillId: string }) => skill.skillId)).toEqual(['skill-11'])
   })
 })

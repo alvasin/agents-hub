@@ -7,6 +7,7 @@ import { registerEjectCommand } from './commands/eject'
 import { registerImportCommand } from './commands/import'
 import { registerInitCommand } from './commands/init'
 import { registerRemoveCommand } from './commands/remove'
+import { registerSearchCommand } from './commands/search'
 import { registerStatusCommand } from './commands/status'
 import { registerSyncCommand } from './commands/sync'
 import { registerUpdateCommand } from './commands/update'
@@ -31,6 +32,7 @@ export function createProgram(
   registerImportCommand(program, io, setExitCode)
   registerEjectCommand(program, io, setExitCode)
   registerSyncCommand(program, io, setExitCode)
+  registerSearchCommand(program, io, setExitCode)
   registerAddCommand(program, io, setExitCode)
   registerUpdateCommand(program, io, setExitCode)
   registerRemoveCommand(program, io, setExitCode)

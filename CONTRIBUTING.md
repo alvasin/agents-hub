@@ -6,7 +6,7 @@ Requires Node.js `^22.18.0 || >=24.11.0` and pnpm 12.
 
 ```
 pnpm install
-pnpm dev -- <args>     # run the CLI from source
+pnpm dev <args>        # run the CLI from source
 pnpm lint
 pnpm typecheck
 pnpm test

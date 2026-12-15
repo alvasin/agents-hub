@@ -3,6 +3,7 @@ import type { Diagnostic } from '../core/diagnose-hub'
 import type { EjectPlan } from '../core/eject/eject-agents'
 import type { EjectChange } from '../core/eject/plan-eject'
 import type { ImportPlan, ImportSkipReason } from '../core/import/plan-import'
+import type { SearchOutcome } from '../core/search/search-skills'
 import type { SourceUpdate } from '../core/sources/manage-sources'
 import type { ApplyResult } from '../core/sync/apply-plan'
 import type { ConflictKind } from '../core/sync/entry-state'
@@ -274,4 +275,60 @@ export function renderSourceUpdates(updates: SourceUpdate[], isDryRun: boolean):
   }
 
   return lines
+}
+
+export function renderSearch(outcome: SearchOutcome, text: string, page: number): string[] {
+  const lines: string[] = []
+  for (const failure of outcome.failed) {
+    lines.push(
+      `${failure.provider} is unavailable (${failure.reason}), searched ${outcome.provider} instead`,
+    )
+  }
+
+  if (outcome.results.length === 0) {
+    lines.push(page === 1 ? `no skills found for "${text}"` : `no more skills for "${text}"`)
+    return lines
+  }
+
+  const nameWidth = Math.max(...outcome.results.map((result) => result.skillId.length))
+  const repoWidth = Math.max(...outcome.results.map((result) => result.repo.length))
+  for (const result of outcome.results) {
+    const installs = result.installs === undefined ? '' : formatCount(result.installs)
+    const action = result.isInstalled
+      ? 'installed'
+      : `agents-hub add github:${result.repo} --skills ${result.skillId}`
+    lines.push(
+      `${result.skillId.padEnd(nameWidth)}  ${result.repo.padEnd(repoWidth)}  ${installs.padStart(6)}  ${action}`,
+    )
+  }
+
+  lines.push(...renderPages(outcome, text, page))
+
+  return lines
+}
+
+function renderPages(outcome: SearchOutcome, text: string, page: number): string[] {
+  const pages: string[] = []
+  if (page > 1) {
+    pages.push(`previous: agents-hub search ${text} --page ${page - 1}`)
+  }
+  if (outcome.hasNextPage) {
+    pages.push(`next: agents-hub search ${text} --page ${page + 1}`)
+  }
+  if (pages.length === 0) {
+    return []
+  }
+
+  return ['', `page ${page}`, ...pages]
+}
+
+function formatCount(count: number): string {
+  if (count >= 1_000_000) {
+    return `${(count / 1_000_000).toFixed(1)}M`
+  }
+  if (count >= 1_000) {
+    return `${Math.round(count / 1_000)}k`
+  }
+
+  return String(count)
 }
