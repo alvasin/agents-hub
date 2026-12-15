@@ -5,7 +5,7 @@ import { importInstructions, instructionEntries, skillLinkEntries } from './agen
 // No hub path in the command: Claude Code runs it through Git Bash, PowerShell or sh, and each
 // quotes differently. The CLI finds the hub saved by init. The exec form ("args") cannot
 // start the agents-hub.cmd shim that npm installs on Windows, so the shell form is used.
-const SYNC_COMMAND = 'agents-hub sync --auto --quiet'
+const SYNC_COMMAND = 'agents-hub sync --auto --quiet --reload-skills'
 
 export const claudeCodeAdapter: AgentAdapter = {
   id: 'claude-code',
@@ -20,6 +20,8 @@ export const claudeCodeAdapter: AgentAdapter = {
 }
 
 // --quiet matters: whatever the hook prints is added to the session context.
+// --reload-skills: Claude Code scans skills before SessionStart hooks finish, so it must be
+// told to scan again, or skills changed by this sync are missing until the next session.
 function sessionStartHook(context: TargetContext): DesiredEntry[] {
   if (!context.isAutoSync) {
     return []

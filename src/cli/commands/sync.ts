@@ -9,7 +9,13 @@ interface SyncCommandOptions {
   dryRun?: boolean
   target?: string[]
   auto?: boolean
+  reloadSkills?: boolean
 }
+
+// The SessionStart output that makes Claude Code re-scan skills once its hooks complete.
+const RELOAD_SKILLS_OUTPUT = JSON.stringify({
+  hookSpecificOutput: { hookEventName: 'SessionStart', reloadSkills: true },
+})
 
 export function registerSyncCommand(
   program: Command,
@@ -23,6 +29,10 @@ export function registerSyncCommand(
     .option('--target <ids...>', 'sync only these targets')
     .option('--quiet', 'print only errors')
     .option('--auto', 'run from a hook: do nothing when sync.auto is off')
+    .option(
+      '--reload-skills',
+      'run from the Claude Code SessionStart hook: ask it to re-scan skills',
+    )
     .action(
       runCommand<SyncCommandOptions>(io, setExitCode, async (options) => {
         const context = await createCliContext(options, io)
@@ -40,6 +50,11 @@ export function registerSyncCommand(
           for (const line of renderSync(outcomes)) {
             io.stdout(line)
           }
+        }
+
+        const shouldReloadSkills = options.reloadSkills === true && options.json !== true
+        if (shouldReloadSkills) {
+          io.stdout(RELOAD_SKILLS_OUTPUT)
         }
 
         if (hasFailures(outcomes)) {

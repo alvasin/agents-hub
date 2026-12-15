@@ -109,6 +109,14 @@ describe('sync command', () => {
     expect(result.exitCode).toBe(0)
   })
 
+  it('prints only the skill reload request when run from the SessionStart hook', async () => {
+    const result = await run(['--hub', hubDir, 'sync', '--quiet', '--reload-skills'])
+
+    expect(result.stdout.map((line) => JSON.parse(line))).toEqual([
+      { hookSpecificOutput: { hookEventName: 'SessionStart', reloadSkills: true } },
+    ])
+  })
+
   it('syncs and reports what changed, then finds nothing to do', async () => {
     const first = await run(['--hub', hubDir, 'sync'])
     const second = await run(['--hub', hubDir, 'sync'])
