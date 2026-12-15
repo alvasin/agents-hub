@@ -6,7 +6,7 @@ import { type SearchOutcome, searchSkills } from '../../core/search/search-skill
 import type { CliIo } from '../cli-io'
 import { createCliContext } from '../create-context'
 import { showSummary, withSpinner } from '../feedback'
-import { renderSearch } from '../output'
+import { renderSearch, renderSearchWarnings } from '../output'
 import { askForMissing, globalCommandOptions, isInteractive, printCommand } from '../prompts'
 import { EXIT_OK, runCommand } from '../run-command'
 import { addSkillSource } from './add'
@@ -70,7 +70,9 @@ export function registerSearchCommand(
         )
 
         if (isInteractive(io, options) && outcome.results.length > 0) {
-          showSummary(io, options, renderSearch(outcome, text, options.page, io.theme), 'Search')
+          for (const warning of renderSearchWarnings(outcome, io.theme)) {
+            io.stdout(warning)
+          }
 
           const selected = await io.prompts.select(
             'Choose a skill to install',
