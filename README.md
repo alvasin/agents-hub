@@ -8,6 +8,6 @@ One folder for all your AI agents: shared instructions and skills linked into Cl
 
 ```
 pnpm install
-pnpm dev -- --version
+pnpm dev --version
 pnpm test
 ```
