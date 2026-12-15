@@ -1,13 +1,208 @@
+<div align="center">
+
 # agents-hub
 
-> Work in progress. Not published yet.
+**One folder for all your AI agents.**
+Write your instructions and skills once, and every agent on your machine picks them up.
 
-One folder for all your AI agents: shared instructions and skills linked into Claude Code, Codex and others, with workspaces and sessions for separate environments.
+[![CI](https://github.com/alvasin/agents-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/alvasin/agents-hub/actions/workflows/ci.yml)
+![Node](https://img.shields.io/badge/node-22.18%2B%20%7C%2024.11%2B-339933?logo=node.js&logoColor=white)
+![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-0f766e)
+![Status](https://img.shields.io/badge/status-beta-d97706)
 
-## Development
+[Quick start](#quick-start) · [How it works](#how-it-works) · [Commands](#commands) · [Config](#config) · [Leaving](#leaving-the-hub)
 
-```
+</div>
+
+Claude Code reads `CLAUDE.md` and `~/.claude/skills`. Codex reads `AGENTS.md` and `~/.codex/skills`. If you use both, you keep two copies of the same rules, and they drift apart.
+
+agents-hub keeps one copy in a folder you own, usually a git repository, and links it into each agent. Edit a skill in the hub and every agent sees the change right away.
+
+> [!NOTE]
+> agents-hub is in beta and not on npm yet. It supports Claude Code and Codex today. More agents are on the [roadmap](#roadmap).
+
+## Highlights
+
+- Instructions and skills live in the hub, and agents get links (junctions on Windows, so no admin rights needed).
+- `--dry-run` shows the plan before anything changes. Files the hub did not create are left alone, or backed up before they are replaced.
+- Find skills on [skills.sh](https://skills.sh) or GitHub, add a repository, and pin it to an exact commit in a lock file.
+- Git hooks in the hub and a Claude Code session hook run `sync` for you.
+- `eject` turns every link back into a plain copy.
+
+## Quick start
+
+agents-hub is not published yet, so install it from source:
+
+```sh
+git clone https://github.com/alvasin/agents-hub.git
+cd agents-hub
 pnpm install
-pnpm dev --version
+pnpm build
+pnpm link --global
+```
+
+Create a hub. `init` finds the agents you have, copies their current instructions and skills into the hub, and writes a starter config:
+
+```sh
+agents-hub init ~/agents-hub
+```
+
+Look at the plan, then apply it:
+
+```sh
+agents-hub sync --dry-run
+agents-hub sync
+```
+
+Your agents now read from the hub. To check on them later:
+
+```sh
+agents-hub status
+agents-hub doctor
+```
+
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph hub["Your hub (a git repo)"]
+    I["instructions/AGENTS.md"]
+    S["skills/"]
+    R["remote sources<br/>(pinned in a lock file)"]
+  end
+  hub -- "agents-hub sync" --> C["Claude Code<br/>CLAUDE.md · skills"]
+  hub -- "agents-hub sync" --> X["Codex<br/>AGENTS.md · skills"]
+```
+
+The hub folder looks like this:
+
+```text
+agents-hub/
+├── instructions/
+│   └── AGENTS.md            # your rules for every agent
+├── skills/
+│   └── my-skill/SKILL.md    # your own skills
+├── agents-hub.yaml          # workspaces and agents, committed
+├── agents-hub.local.yaml    # machine-specific settings, git-ignored
+└── .hub/                    # downloaded sources, backups, manifest, git-ignored
+```
+
+`sync` works out what each agent should have, compares it with what is there, and changes only the difference. It records everything it writes in a manifest, so it can update or remove its own files later and never touch yours.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `init [dir]` | Create a hub, or register an existing one, and remember its folder |
+| `import` | Copy instructions and skills the agents already have into the hub |
+| `sync` | Connect instructions and skills from the hub to every agent |
+| `status` | Show what is connected and what is waiting for sync |
+| `doctor` | Check the hub, its config and every agent |
+| `search <query>` | Find skills on skills.sh, or on GitHub when it is unavailable |
+| `add <source>` | Add a skill repository and connect its skills |
+| `update [source]` | Move skill repositories to their newest commit and show what changed |
+| `remove <source>` | Remove a skill repository and disconnect its skills |
+| `eject` | Make agents independent of the hub |
+
+`sync`, `import`, `update` and `eject` take `--dry-run`, and every command takes `--json` for scripts. Run `agents-hub <command> --help` for all options.
+
+### Finding and adding skills
+
+```sh
+agents-hub search seo
+agents-hub add addyosmani/web-quality-skills --skills seo
+```
+
+`add` downloads the repository into `.hub/sources`, pins the commit in `agents-hub.lock`, and links the chosen skills into your agents. `update` shows which skills were added, changed or removed before you commit to a new version.
+
+## Config
+
+`init` writes a starter `agents-hub.yaml`:
+
+```yaml
+version: 1
+workspaces:
+  personal:
+    instructions: [instructions/AGENTS.md]
+targets:
+  - { agent: claude-code, workspace: personal }
+  - { agent: codex, workspace: personal }
+sync:
+  auto: true
+```
+
+A **workspace** is a set of instructions and skills. A **target** connects one agent to one workspace.
+
+<details>
+<summary><b>Full config reference</b></summary>
+
+```yaml
+version: 1
+
+sources:
+  local: [skills]                  # folders with your own skills
+  remote:
+    - github: addyosmani/agent-skills
+    - github: owner/repo
+      ref: v2                      # branch or tag, default branch if omitted
+      path: skills                 # folder inside the repository
+      skills: [one, two]           # take only these skills
+    - git: https://gitlab.com/team/skills.git
+
+workspaces:
+  personal:
+    instructions: [instructions/AGENTS.md]
+    skills: "*"                    # all skills (default)
+  work:
+    instructions: [instructions/AGENTS.md, instructions/work.md]
+    skills: { exclude: [personal-notes] }
+
+targets:
+  - { agent: claude-code, workspace: personal }
+  - { id: codex-work, agent: codex, workspace: work }
+
+sync:
+  auto: true                       # let git hooks and session hooks run sync
+```
+
+Settings that differ between machines go to `agents-hub.local.yaml`, which is not committed. For example, a second Codex account with its own home folder:
+
+```yaml
+targets:
+  - { id: codex-work, agent: codex, workspace: work, home: ~/.codex-work }
+```
+
+</details>
+
+<details>
+<summary><b>Where the hub is found</b></summary>
+
+Commands look for the hub in this order: the `--hub <dir>` option, the `AGENTS_HUB_DIR` environment variable, then the folder saved by `init`.
+
+</details>
+
+## Leaving the hub
+
+```sh
+agents-hub eject --dry-run
+agents-hub eject
+```
+
+`eject` replaces every link with a real copy, writes instructions out as standalone files, and removes the hooks the hub installed. Your agents keep working exactly as before, just without the hub.
+
+## Roadmap
+
+- An interactive menu, so you don't need to remember the commands
+- Workspaces you can launch an agent into, and switching between accounts
+- More agents: Gemini CLI, Cursor, GitHub Copilot and others
+- Per-project instructions and skills
+
+## Contributing
+
+Bug reports and ideas are welcome in [issues](https://github.com/alvasin/agents-hub/issues). To work on the code, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+```sh
+pnpm install
+pnpm dev --help
 pnpm test
 ```
