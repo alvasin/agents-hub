@@ -1,4 +1,5 @@
 import { homedir } from 'node:os'
+import { type Prompts, prompts } from './prompts'
 import { createTheme, type Theme } from './theme'
 
 // Everything a command takes from the process, passed in so commands run the same in tests.
@@ -9,6 +10,8 @@ export interface CliIo {
   stdout(text: string): void
   stderr(text: string): void
   now(): Date
+  prompts: Prompts
+  isInteractive: boolean
   theme: Theme
 }
 
@@ -20,6 +23,9 @@ export function createProcessIo(): CliIo {
     stdout: (text) => process.stdout.write(`${text}\n`),
     stderr: (text) => process.stderr.write(`${text}\n`),
     now: () => new Date(),
+    prompts,
+    isInteractive:
+      process.stdin.isTTY === true && process.stdout.isTTY === true && process.env.CI === undefined,
     theme: createTheme(shouldUseColor(process.stdout, process.env)),
   }
 }

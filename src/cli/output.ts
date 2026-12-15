@@ -309,14 +309,7 @@ export function renderSearch(
   page: number,
   theme: Theme,
 ): string[] {
-  const lines: string[] = []
-  for (const failure of outcome.failed) {
-    lines.push(
-      theme.warning(
-        `${failure.provider} is unavailable (${failure.reason}), searched ${outcome.provider} instead`,
-      ),
-    )
-  }
+  const lines = renderSearchWarnings(outcome, theme)
 
   if (outcome.results.length === 0) {
     lines.push(
@@ -368,4 +361,12 @@ function formatCount(count: number): string {
   }
 
   return String(count)
+}
+
+export function renderSearchWarnings(outcome: SearchOutcome, theme: Theme): string[] {
+  return outcome.failed.map((failure) =>
+    theme.warning(
+      `${failure.provider} is unavailable (${failure.reason}), searched ${outcome.provider} instead`,
+    ),
+  )
 }

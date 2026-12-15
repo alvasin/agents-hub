@@ -25,6 +25,7 @@ export function createProgram(
     .description(packageJson.description)
     .version(packageJson.version, '-v, --version')
     .option('--hub <dir>', 'hub folder (default: AGENTS_HUB_DIR or the folder saved by init)')
+    .option('--no-interactive', 'disable interactive prompts')
     .option('--json', 'print machine-readable output')
     .option('--verbose', 'print the detailed log to the terminal')
 
