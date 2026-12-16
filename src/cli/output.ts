@@ -330,6 +330,9 @@ export function renderSearch(
     lines.push(
       `${name}  ${result.repo.padEnd(repoWidth)}  ${theme.muted(installs.padStart(6))}  ${action}`,
     )
+    if (result.description !== undefined) {
+      lines.push(theme.muted(`  ${result.description.replaceAll(/\s+/g, ' ').trim()}`))
+    }
   }
 
   lines.push(...renderPages(outcome, text, page, theme))

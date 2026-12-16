@@ -26,6 +26,7 @@ describe('searchSkills', () => {
     const outcome = await searchSkills({
       query,
       providers: [answering('skills.sh', [seoAudit, aiSeo]), failing('github')],
+      fetchImpl: async () => new Response(null, { status: 404 }),
       installedSources: [{ github: 'owner/marketing', skills: ['seo-audit'] }],
     })
 
@@ -41,6 +42,7 @@ describe('searchSkills', () => {
     const outcome = await searchSkills({
       query,
       providers: [answering('skills.sh', [aiSeo])],
+      fetchImpl: async () => new Response(null, { status: 404 }),
       installedSources: [{ git: 'https://github.com/owner/marketing.git' }],
     })
 
@@ -51,6 +53,7 @@ describe('searchSkills', () => {
     const outcome = await searchSkills({
       query,
       providers: [failing('skills.sh'), answering('github', [aiSeo])],
+      fetchImpl: async () => new Response(null, { status: 404 }),
       installedSources: [],
     })
 
@@ -70,6 +73,7 @@ describe('searchSkills', () => {
       searchSkills({
         query,
         providers: [broken, answering('github', [aiSeo])],
+        fetchImpl: async () => new Response(null, { status: 404 }),
         installedSources: [],
       }),
     ).rejects.toThrow('bug')
@@ -80,6 +84,7 @@ describe('searchSkills', () => {
       searchSkills({
         query,
         providers: [failing('skills.sh'), failing('github')],
+        fetchImpl: async () => new Response(null, { status: 404 }),
         installedSources: [],
       }),
     ).rejects.toMatchObject({ code: 'SEARCH_UNAVAILABLE', details: { provider: 'github' } })

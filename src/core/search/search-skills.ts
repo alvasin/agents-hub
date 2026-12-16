@@ -2,6 +2,7 @@ import { HubError } from '../../platform/errors'
 import type { RemoteSource } from '../config/config-schema'
 import { describeSource } from '../sources/restore-sources'
 import type { SearchProvider, SearchProviderId, SearchQuery, SearchResult } from './search-provider'
+import { fetchSkillDetails } from './skill-details'
 
 const SEARCH_TIMEOUT_MS = 15_000
 
@@ -10,6 +11,8 @@ export interface SearchOptions {
   // The first provider is asked first; the next one only when it fails.
   providers: SearchProvider[]
   installedSources: RemoteSource[]
+  fetchImpl?: typeof fetch
+  rawGithubUrl?: string
 }
 
 export interface FoundSkill extends SearchResult {
@@ -31,10 +34,14 @@ export async function searchSkills(options: SearchOptions): Promise<SearchOutcom
   for (const provider of options.providers) {
     try {
       const page = await provider.search(options.query, AbortSignal.timeout(SEARCH_TIMEOUT_MS))
-      const results = page.results.map((result) => ({
-        ...result,
-        isInstalled: isInstalled(result, options.installedSources),
-      }))
+      const signal = AbortSignal.timeout(SEARCH_TIMEOUT_MS)
+      const results = await Promise.all(
+        page.results.map(async (result) => ({
+          ...result,
+          ...(await fetchSkillDetails(result, signal, options.fetchImpl, options.rawGithubUrl)),
+          isInstalled: isInstalled(result, options.installedSources),
+        })),
+      )
 
       return { provider: provider.id, failed, results, hasNextPage: page.hasNextPage }
     } catch (error) {

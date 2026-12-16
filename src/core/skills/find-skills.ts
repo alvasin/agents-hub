@@ -1,10 +1,9 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import { parse } from 'yaml'
-import { z } from 'zod'
 import { inspectPath } from '../../platform/links/inspect'
 import type { Logger } from '../../platform/log/logger'
 import type { Skill, SkillOrigin, SkillRoot } from './skill'
+import { parseSkillFrontmatter } from './skill-frontmatter'
 
 export const SKILL_FILE = 'SKILL.md'
 const MAX_SEARCH_DEPTH = 4
@@ -70,27 +69,11 @@ async function readSkill(dir: string, origin: SkillOrigin, logger: Logger): Prom
   return { name, dir, origin, description }
 }
 
-const FRONTMATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---/
-const frontmatterSchema = z.looseObject({ description: z.string().optional() })
-
 function readDescription(content: string, dir: string, logger: Logger): string | undefined {
-  const frontmatter = FRONTMATTER_PATTERN.exec(content)?.[1]
-  if (frontmatter === undefined) {
-    return undefined
-  }
-
-  let data: unknown
   try {
-    data = parse(frontmatter)
+    return parseSkillFrontmatter(content)?.description
   } catch {
     logger.warn(`cannot read frontmatter of ${join(dir, SKILL_FILE)}, description skipped`)
     return undefined
   }
-
-  const result = frontmatterSchema.safeParse(data)
-  if (!result.success) {
-    return undefined
-  }
-
-  return result.data.description
 }
