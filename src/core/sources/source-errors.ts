@@ -18,7 +18,7 @@ export function sourceUnavailable(sourceId: string, reason: string): HubError {
 export function sourceNotRestored(sourceId: string): HubError {
   return new HubError(
     'SOURCE_NOT_RESTORED',
-    `Source "${sourceId}" is not downloaded yet: run "agents-hub sync"`,
+    `Source "${sourceId}" is not downloaded yet: run "agents-hub sync" to download it (a dry run never downloads)`,
     { sourceId },
   )
 }
