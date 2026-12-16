@@ -204,6 +204,20 @@ describe('main menu', () => {
     expect(choices).toEqual([])
   })
 
+  it('disables then enables a skill from the skills menu', async () => {
+    const sharedPath = join(hubDir, SHARED_CONFIG_FILE)
+    const choices = ['skills', 'seo', 'disable', 'skills', 'seo', 'enable', 'quit']
+    const { fake } = fakePrompts({ select: async () => choices.shift() })
+
+    const result = await run(['--hub', hubDir], {}, fake)
+
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('disabled seo')
+    expect(result.stdout).toContain('enabled seo')
+    expect(readFileSync(sharedPath, 'utf8')).not.toContain('exclude')
+    expect(choices).toEqual([])
+  })
+
   it.each([{ args: [] }, { args: ['--json'] }, { args: ['--no-interactive'] }])(
     'keeps help without interactivity: %j',
     async ({ args }) => {

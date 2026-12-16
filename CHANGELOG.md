@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 - The interactive menu shows a short description next to the focused item.
 - Search results show skill descriptions and an interactive details card with options to install or open the source.
 - `skills list`, `skills enable`, `skills disable` and `skills remove` show, switch off and remove hub skills per workspace.
+- The interactive menu has a Manage skills item to disable, enable or remove a skill.
 
 ## [0.1.0] - 2026-12-16
 
