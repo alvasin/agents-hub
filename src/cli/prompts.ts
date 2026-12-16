@@ -7,11 +7,18 @@ export interface Spinner {
   stop(message: string, isFailure?: boolean): void
 }
 
+export interface SelectOption {
+  value: string
+  label: string
+  // Shown next to the focused option only.
+  hint?: string
+}
+
 export interface Prompts {
   spinner(message: string): Spinner
   note(lines: string[], title: string): void
   text(message: string): Promise<string | undefined>
-  select(message: string, options: { value: string; label: string }[]): Promise<string | undefined>
+  select(message: string, options: SelectOption[]): Promise<string | undefined>
 }
 
 export const prompts: Prompts = {
