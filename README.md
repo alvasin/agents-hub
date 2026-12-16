@@ -105,6 +105,7 @@ agents-hub/
 | `add <source>`    | Add a skill repository and connect its skills                        |
 | `update [source]` | Move skill repositories to their newest commit and show what changed |
 | `remove <source>` | Remove a skill repository and disconnect its skills                  |
+| `skills <action>` | List, enable, disable or remove skills in a workspace                |
 | `eject`           | Make agents independent of the hub                                   |
 
 `sync`, `import`, `update` and `eject` take `--dry-run`, and every command takes `--json` for scripts. Run `agents-hub <command> --help` for all options.

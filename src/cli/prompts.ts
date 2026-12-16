@@ -15,6 +15,7 @@ export interface SelectOption {
 }
 
 export interface Prompts {
+  confirm(message: string): Promise<boolean | undefined>
   spinner(message: string): Spinner
   note(lines: string[], title: string): void
   text(message: string): Promise<string | undefined>
@@ -22,6 +23,10 @@ export interface Prompts {
 }
 
 export const prompts: Prompts = {
+  async confirm(message) {
+    const answer = await clack.confirm({ message })
+    return clack.isCancel(answer) ? undefined : answer
+  },
   spinner(message) {
     const spinner = clack.spinner()
     spinner.start(message)

@@ -26,6 +26,7 @@ interface RunResult {
 function fakePrompts(answers: Partial<Pick<Prompts, 'text' | 'select'>> = {}) {
   const events: string[] = []
   const fake: Prompts = {
+    confirm: async () => undefined,
     text: answers.text ?? (async () => undefined),
     select: answers.select ?? (async () => undefined),
     spinner(message) {
