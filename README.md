@@ -39,7 +39,7 @@ git clone https://github.com/alvasin/agents-hub.git
 cd agents-hub
 pnpm install
 pnpm build
-pnpm link --global
+npm link
 ```
 
 Create a hub. `init` finds the agents you have, copies their current instructions and skills into the hub, and writes a starter config:
