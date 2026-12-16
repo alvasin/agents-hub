@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-16
+
 ### Added
 
 - An interactive main menu for common commands when agents-hub is run without a command.
@@ -29,3 +31,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 ### Fixed
 
 - The Claude Code `SessionStart` hook now asks Claude Code to re-scan skills after `sync`, so skills changed at session start are available from the first prompt. The hook installed by an older version is replaced on the next `sync`.
+
+[Unreleased]: https://github.com/alvasin/agents-hub/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/alvasin/agents-hub/releases/tag/v0.1.0
