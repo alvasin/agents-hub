@@ -5,6 +5,8 @@
 **One folder for all your AI agents.**
 Write your instructions and skills once, and every agent on your machine picks them up.
 
+<a href="https://github.com/alvasin"><img src="https://github.com/alvasin.png?size=64" width="28" height="28" alt="" align="center"></a>&nbsp; Made by <a href="https://github.com/alvasin"><b>@alvasin</b></a>
+
 [![CI](https://github.com/alvasin/agents-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/alvasin/agents-hub/actions/workflows/ci.yml)
 ![Node](https://img.shields.io/badge/node-22.18%2B%20%7C%2024.11%2B-339933?logo=node.js&logoColor=white)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-0f766e)
@@ -208,20 +210,3 @@ pnpm install
 pnpm dev --help
 pnpm test
 ```
-
-## Author
-
-<table>
-  <tr>
-    <td align="center">
-      <a href="https://github.com/alvasin">
-        <img src="https://github.com/alvasin.png?size=120" width="96" alt="alvasin"><br>
-        <b>alvasin</b>
-      </a>
-      <br>
-      <sub>Author and maintainer</sub>
-    </td>
-  </tr>
-</table>
-
-If agents-hub saves you some juggling between agents, a ⭐ on the repository helps others find it.
