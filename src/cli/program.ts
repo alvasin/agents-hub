@@ -8,6 +8,7 @@ import { registerImportCommand } from './commands/import'
 import { registerInitCommand } from './commands/init'
 import { registerRemoveCommand } from './commands/remove'
 import { registerSearchCommand } from './commands/search'
+import { registerSkillsCommand } from './commands/skills'
 import { registerStatusCommand } from './commands/status'
 import { registerSyncCommand } from './commands/sync'
 import { registerUpdateCommand } from './commands/update'
@@ -39,6 +40,7 @@ export function createProgram(
   registerAddCommand(program, io, setExitCode)
   registerUpdateCommand(program, io, setExitCode)
   registerRemoveCommand(program, io, setExitCode)
+  registerSkillsCommand(program, io, setExitCode)
   registerStatusCommand(program, io, setExitCode)
   registerDoctorCommand(program, io, setExitCode)
 

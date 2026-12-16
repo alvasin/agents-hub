@@ -1,0 +1,147 @@
+import type { Command } from 'commander'
+import {
+  getSkills,
+  isSkillEnabled,
+  removeSkill,
+  setSkillsEnabled,
+} from '../../core/skills/manage-skills'
+import { skillUnknown } from '../../core/skills/skill-errors'
+import type { CliIo } from '../cli-io'
+import { createCliContext } from '../create-context'
+import { hasFailures, renderSync } from '../output'
+import { isInteractive } from '../prompts'
+import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
+
+type Options = { workspace?: string; yes?: boolean }
+
+export function registerSkillsCommand(
+  program: Command,
+  io: CliIo,
+  setExitCode: (code: number) => void,
+): void {
+  const group = program.command('skills').description('manage hub skills')
+  group
+    .command('list')
+    .option('--workspace <name>', 'workspace name')
+    .description('list skills')
+    .action(
+      runCommand<Options>(io, setExitCode, async (options) => {
+        const context = await createCliContext(options, io)
+        const state = await getSkills(context, options.workspace)
+        const skills = state.skills.map((skill) => ({
+          name: skill.name,
+          origin: skill.origin.kind,
+          ...(skill.origin.kind === 'remote' ? { source: skill.origin.source } : {}),
+          isEnabled: isSkillEnabled(state.selector, skill.name),
+          ...(skill.description === undefined ? {} : { description: skill.description }),
+        }))
+        if (options.json) {
+          io.stdout(JSON.stringify(skills, null, 2))
+          return EXIT_OK
+        }
+
+        for (const skill of skills) {
+          io.stdout(formatSkillLine(skill))
+        }
+
+        return EXIT_OK
+      }),
+    )
+  for (const enabled of [false, true]) {
+    const verb = enabled ? 'enable' : 'disable'
+    group
+      .command(verb)
+      .argument('<names...>')
+      .option('--workspace <name>', 'workspace name')
+      .description(`${verb} skills`)
+      .action(
+        runCommand<Options>(io, setExitCode, async (options, args) => {
+          const context = await createCliContext(options, io)
+          const names = args[0] as string[]
+          const result = await setSkillsEnabled(
+            context,
+            options.workspace,
+            names,
+            enabled,
+            io.now(),
+          )
+          if (options.json) {
+            io.stdout(JSON.stringify(result, null, 2))
+            return hasFailures(result.outcomes) ? EXIT_ERROR : EXIT_OK
+          }
+
+          for (const name of names) {
+            if (result.changed.includes(name)) {
+              io.stdout(`${verb}d ${name}`)
+            } else {
+              io.stdout(`${name} is already ${enabled ? 'enabled' : 'disabled'}`)
+            }
+          }
+          for (const line of renderSync(result.outcomes, io.theme)) {
+            io.stdout(line)
+          }
+
+          return hasFailures(result.outcomes) ? EXIT_ERROR : EXIT_OK
+        }),
+      )
+  }
+  group
+    .command('remove')
+    .argument('<name>')
+    .option('--workspace <name>', 'workspace name')
+    .option('--yes', 'confirm local deletion')
+    .description('remove a skill')
+    .action(
+      runCommand<Options>(io, setExitCode, async (options, args) => {
+        const context = await createCliContext(options, io)
+        const name = args[0] as string
+        const state = await getSkills(context, options.workspace)
+        const skill = state.skills.find((item) => item.name === name)
+        if (skill === undefined) {
+          throw skillUnknown(name)
+        }
+        let confirmed = options.yes === true
+        if (skill.origin.kind === 'local' && !confirmed && isInteractive(io, options)) {
+          confirmed = (await io.prompts.confirm(`Remove local skill "${name}"?`)) === true
+          if (!confirmed) {
+            io.stdout('Cancelled.')
+            return EXIT_OK
+          }
+        }
+        const outcomes = await removeSkill(context, options.workspace, name, io.now(), {
+          isConfirmed: confirmed,
+        })
+        if (options.json) {
+          io.stdout(JSON.stringify({ removed: name, targets: outcomes }, null, 2))
+          return hasFailures(outcomes) ? EXIT_ERROR : EXIT_OK
+        }
+
+        io.stdout(`removed ${name}`)
+        for (const line of renderSync(outcomes, io.theme)) {
+          io.stdout(line)
+        }
+
+        return hasFailures(outcomes) ? EXIT_ERROR : EXIT_OK
+      }),
+    )
+}
+
+function formatSkillLine(skill: {
+  name: string
+  origin: string
+  source?: string
+  isEnabled: boolean
+  description?: string
+}): string {
+  let state = 'disabled'
+  if (skill.isEnabled) {
+    state = 'enabled'
+  }
+
+  let line = `${skill.name}  ${skill.source ?? skill.origin}  ${state}`
+  if (skill.description !== undefined) {
+    line += `  ${skill.description}`
+  }
+
+  return line
+}

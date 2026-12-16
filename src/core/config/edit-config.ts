@@ -11,6 +11,7 @@ import {
   localConfigSchema,
   type RemoteSource,
   type SharedConfig,
+  type SkillSelector,
   sharedConfigSchema,
 } from './config-schema'
 import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE, validateConfig } from './load-config'
@@ -135,4 +136,53 @@ function appendToList(document: Document, path: string[], value: unknown): void 
   }
 
   document.addIn(path, value)
+}
+
+export async function setWorkspaceSkills(
+  context: HubContext,
+  workspace: string,
+  selector: SkillSelector,
+): Promise<void> {
+  await editSharedConfig(context, (document) => {
+    document.setIn(['workspaces', workspace, 'skills'], document.createNode(selector))
+    return true
+  })
+}
+
+export async function setSourceSkills(
+  context: HubContext,
+  sourceIndex: number,
+  skills: string[],
+): Promise<void> {
+  await editSharedConfig(context, (document) => {
+    const node = document.createNode(skills)
+    if (isCollection(node)) {
+      node.flow = true
+    }
+
+    document.setIn(['sources', 'remote', sourceIndex, 'skills'], node)
+    return true
+  })
+}
+
+export async function forgetSkill(context: HubContext, name: string): Promise<void> {
+  await editSharedConfig(context, (document, config) => {
+    let changed = false
+    for (const [workspaceName, workspace] of Object.entries(config.workspaces)) {
+      if (
+        workspace.skills !== '*' &&
+        !Array.isArray(workspace.skills) &&
+        workspace.skills.exclude.includes(name)
+      ) {
+        const exclude = workspace.skills.exclude.filter((item) => item !== name)
+        document.setIn(
+          ['workspaces', workspaceName, 'skills'],
+          document.createNode(exclude.length === 0 ? '*' : { exclude }),
+        )
+        changed = true
+      }
+    }
+
+    return changed
+  })
 }

@@ -1,0 +1,71 @@
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, it } from 'vitest'
+import { useTempDir } from '../../testing/temp-dir'
+import type { CliIo } from '../cli-io'
+import { createProgram } from '../program'
+import { prompts } from '../prompts'
+import { createTheme } from '../theme'
+
+const tempDir = useTempDir('skills-cli')
+
+it('lists skills as JSON and reports unknown skills', async () => {
+  const hub = tempDir()
+  mkdirSync(join(hub, 'skills', 'seo'), { recursive: true })
+  writeFileSync(join(hub, 'skills', 'seo', 'SKILL.md'), '# SEO')
+  writeFileSync(join(hub, 'agents-hub.yaml'), 'version: 1\nworkspaces:\n  personal: {}\n')
+  const output: string[] = []
+  let exit = 0
+  const io: CliIo = {
+    cwd: hub,
+    homeDir: hub,
+    env: {},
+    stdout: (line) => output.push(line),
+    stderr: (line) => output.push(line),
+    now: () => new Date(),
+    prompts,
+    isInteractive: false,
+    theme: createTheme(false),
+  }
+  await createProgram(io, (code) => {
+    exit = code
+  }).parseAsync(['node', 'agents-hub', '--hub', hub, '--json', 'skills', 'list'])
+  expect(JSON.parse(output[0] ?? '')).toEqual([{ name: 'seo', origin: 'local', isEnabled: true }])
+  output.length = 0
+  await createProgram(io, (code) => {
+    exit = code
+  }).parseAsync(['node', 'agents-hub', '--hub', hub, '--json', 'skills', 'disable', 'missing'])
+  expect(exit).toBe(1)
+  expect(JSON.parse(output[0] ?? '').error.code).toBe('SKILL_UNKNOWN')
+})
+
+it('requires --yes for non-interactive local removal', async () => {
+  const hub = tempDir()
+  mkdirSync(join(hub, 'skills', 'seo'), { recursive: true })
+  writeFileSync(join(hub, 'skills', 'seo', 'SKILL.md'), '# SEO')
+  writeFileSync(join(hub, 'agents-hub.yaml'), 'version: 1\nworkspaces:\n  personal: {}\n')
+  const output: string[] = []
+  let exit = 0
+  const io: CliIo = {
+    cwd: hub,
+    homeDir: hub,
+    env: {},
+    stdout: (line) => output.push(line),
+    stderr: (line) => output.push(line),
+    now: () => new Date(),
+    prompts,
+    isInteractive: false,
+    theme: createTheme(false),
+  }
+  await createProgram(io, (code) => {
+    exit = code
+  }).parseAsync(['node', 'agents-hub', '--hub', hub, '--json', 'skills', 'remove', 'seo'])
+  expect(exit).toBe(1)
+  expect(JSON.parse(output[0] ?? '').error.code).toBe('SKILL_CONFIRM')
+  expect(existsSync(join(hub, 'skills', 'seo'))).toBe(true)
+  await createProgram(io, (code) => {
+    exit = code
+  }).parseAsync(['node', 'agents-hub', '--hub', hub, 'skills', 'remove', 'seo', '--yes'])
+  expect(exit).toBe(0)
+  expect(existsSync(join(hub, 'skills', 'seo'))).toBe(false)
+})
