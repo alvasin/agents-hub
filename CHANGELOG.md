@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 ## [Unreleased]
 
+### Added
+
+- The interactive menu shows a short description next to the focused item.
+
 ## [0.1.0] - 2026-12-16
 
 ### Added

@@ -8,12 +8,24 @@ import { globalCommandOptions } from './prompts'
 import { reportError } from './run-command'
 
 const MENU_OPTIONS = [
-  { value: 'sync', label: 'Sync agents' },
-  { value: 'status', label: 'Status' },
-  { value: 'doctor', label: 'Doctor' },
-  { value: 'search', label: 'Find and add skills' },
-  { value: 'update', label: 'Update sources' },
-  { value: 'remove', label: 'Remove a source' },
+  {
+    value: 'sync',
+    label: 'Sync agents',
+    hint: 'link hub skills and instructions into every agent',
+  },
+  { value: 'status', label: 'Status', hint: 'show what sync would change, without changing it' },
+  { value: 'doctor', label: 'Doctor', hint: 'check the hub, config and agent links for problems' },
+  {
+    value: 'search',
+    label: 'Find and add skills',
+    hint: 'search the skills catalog and install one',
+  },
+  { value: 'update', label: 'Update sources', hint: 'pull the latest skills from remote sources' },
+  {
+    value: 'remove',
+    label: 'Remove a source',
+    hint: 'stop using a remote source and unlink its skills',
+  },
   { value: 'quit', label: 'Quit' },
 ]
 
