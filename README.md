@@ -208,3 +208,20 @@ pnpm install
 pnpm dev --help
 pnpm test
 ```
+
+## Author
+
+<table>
+  <tr>
+    <td align="center">
+      <a href="https://github.com/alvasin">
+        <img src="https://github.com/alvasin.png?size=120" width="96" alt="alvasin"><br>
+        <b>alvasin</b>
+      </a>
+      <br>
+      <sub>Author and maintainer</sub>
+    </td>
+  </tr>
+</table>
+
+If agents-hub saves you some juggling between agents, a ⭐ on the repository helps others find it.
