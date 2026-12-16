@@ -9,6 +9,7 @@ export interface OsAdapter {
   // Passed to fs.symlink: 'junction' needs no admin rights on Windows.
   linkType: 'junction' | 'dir'
   getConfigDir(environment: PathEnvironment): string
+  openUrl(url: string): void
   isSamePath(first: string, second: string): boolean
 }
 

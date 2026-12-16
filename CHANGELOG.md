@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 ### Added
 
 - The interactive menu shows a short description next to the focused item.
+- Search results show skill descriptions and an interactive details card with options to install or open the source.
 
 ## [0.1.0] - 2026-12-16
 

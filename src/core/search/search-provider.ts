@@ -13,6 +13,7 @@ export interface SearchResult {
   repo: string
   url: string
   installs?: number
+  description?: string
 }
 
 export interface SearchPage {

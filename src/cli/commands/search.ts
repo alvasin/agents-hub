@@ -2,9 +2,10 @@ import { type Command, InvalidArgumentError, Option } from 'commander'
 import { loadHubConfig } from '../../core/config/load-config'
 import type { SearchProviderId } from '../../core/search/search-provider'
 import { createSearchProviders } from '../../core/search/search-providers'
-import { type SearchOutcome, searchSkills } from '../../core/search/search-skills'
+import { type FoundSkill, type SearchOutcome, searchSkills } from '../../core/search/search-skills'
+import type { OsAdapter } from '../../platform/os/os-adapter'
 import type { CliIo } from '../cli-io'
-import { createCliContext } from '../create-context'
+import { createCliContext, type GlobalOptions } from '../create-context'
 import { showSummary, withSpinner } from '../feedback'
 import { renderSearch, renderSearchWarnings } from '../output'
 import { askForMissing, globalCommandOptions, isInteractive, printCommand } from '../prompts'
@@ -12,6 +13,7 @@ import { EXIT_OK, runCommand } from '../run-command'
 import { addSkillSource } from './add'
 
 const PAGE_SIZE = 10
+const DESCRIPTION_WIDTH = 70
 
 interface SearchCommandOptions {
   provider?: SearchProviderId
@@ -66,6 +68,7 @@ export function registerSearchCommand(
               query: { text, page: options.page, pageSize: PAGE_SIZE },
               providers,
               installedSources: config.sources.remote,
+              rawGithubUrl: io.env.AGENTS_HUB_RAW_GITHUB_URL,
             }),
         )
 
@@ -74,32 +77,7 @@ export function registerSearchCommand(
             io.stdout(warning)
           }
 
-          const selected = await io.prompts.select(
-            'Choose a skill to install',
-            outcome.results.map((result, index) => ({
-              value: String(index),
-              label: `${result.skillId}  ${result.repo}${result.isInstalled ? '  installed' : ''}`,
-            })),
-          )
-          if (selected === undefined) {
-            io.stdout('Cancelled.')
-            return EXIT_OK
-          }
-
-          const skill = outcome.results[Number(selected)]
-          if (skill === undefined) {
-            throw new Error('Invalid skill selection')
-          }
-
-          const source = skill.repo
-          printCommand(io, [
-            ...globalCommandOptions(options),
-            'add',
-            source,
-            '--skills',
-            skill.skillId,
-          ])
-          return addSkillSource(io, options, source, [skill.skillId])
+          return chooseSkill(io, options, outcome.results, context.os)
         }
 
         if (options.json === true) {
@@ -130,4 +108,118 @@ function toJson(outcome: SearchOutcome, page: number) {
     hasNextPage: outcome.hasNextPage,
     results: outcome.results,
   }
+}
+
+export async function chooseSkill(
+  io: CliIo,
+  options: GlobalOptions,
+  results: FoundSkill[],
+  os: OsAdapter,
+): Promise<number> {
+  while (true) {
+    const selected = await io.prompts.select(
+      'Choose a skill to install',
+      results.map((result, index) => ({
+        value: String(index),
+        label: `${result.skillId}  ${result.repo}${result.isInstalled ? '  installed' : ''}`,
+        hint: result.description === undefined ? undefined : truncate(result.description),
+      })),
+    )
+    if (selected === undefined) {
+      io.stdout('Cancelled.')
+      return EXIT_OK
+    }
+
+    const skill = results[Number(selected)]
+    if (skill === undefined) {
+      throw new Error('Invalid skill selection')
+    }
+
+    showSkillCard(io, skill)
+    const action = await chooseAction(io, skill, os)
+    if (action === undefined) {
+      io.stdout('Cancelled.')
+      return EXIT_OK
+    }
+
+    if (action === 'back') {
+      continue
+    }
+
+    printCommand(io, [
+      ...globalCommandOptions(options),
+      'add',
+      skill.repo,
+      '--skills',
+      skill.skillId,
+    ])
+    return addSkillSource(io, options, skill.repo, [skill.skillId])
+  }
+}
+
+function showSkillCard(io: CliIo, skill: FoundSkill): void {
+  io.prompts.note(
+    [
+      ...wrapDescription(skill.description ?? 'No description available.'),
+      '',
+      `Repository: ${skill.repo}`,
+      `Installs: ${skill.installs?.toLocaleString('en-US') ?? 'unknown'}`,
+      `URL: ${skill.url}`,
+    ],
+    skill.skillId,
+  )
+}
+
+async function chooseAction(
+  io: CliIo,
+  skill: FoundSkill,
+  os: OsAdapter,
+): Promise<'install' | 'back' | undefined> {
+  while (true) {
+    const action = await io.prompts.select('Choose an action', [
+      { value: 'install', label: 'Install' },
+      { value: 'open', label: 'Open on GitHub' },
+      { value: 'back', label: 'Back to results' },
+    ])
+    if (action === 'open') {
+      os.openUrl(skill.url)
+      continue
+    }
+
+    if (action === undefined || action === 'back' || action === 'install') {
+      return action
+    }
+
+    throw new Error('Invalid action selection')
+  }
+}
+
+function truncate(description: string): string {
+  const text = description.replaceAll(/\s+/g, ' ').trim()
+  if (text.length > DESCRIPTION_WIDTH) {
+    return `${text.slice(0, DESCRIPTION_WIDTH - 1)}…`
+  }
+
+  return text
+}
+
+function wrapDescription(description: string): string[] {
+  const words = description.trim().split(/\s+/)
+  const lines: string[] = []
+  let line = ''
+
+  for (const word of words) {
+    if (line.length > 0 && line.length + word.length + 1 > DESCRIPTION_WIDTH) {
+      lines.push(line)
+      line = ''
+    }
+
+    line = line ? `${line} ${word}` : word
+  }
+
+  if (line) {
+    lines.push(line)
+  }
+
+  return lines
 }

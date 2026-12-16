@@ -523,9 +523,21 @@ describe('search command', () => {
       skillId: `skill-${index + 1}`,
       installs: 1500,
     }))
-    catalog = createServer((_request, response) => {
-      response.writeHead(200, { 'Content-Type': 'application/json' })
-      response.end(JSON.stringify({ skills }))
+    catalog = createServer((request, response) => {
+      if (request.url?.startsWith('/api/search')) {
+        response.writeHead(200, { 'Content-Type': 'application/json' })
+        response.end(JSON.stringify({ skills }))
+        return
+      }
+
+      if (request.url === '/owner/marketing/HEAD/skills/skill-1/SKILL.md') {
+        response.writeHead(200, { 'Content-Type': 'text/plain' })
+        response.end('---\nname: skill-1\ndescription: A useful skill\n---\n')
+        return
+      }
+
+      response.writeHead(404)
+      response.end()
     })
     await new Promise<void>((resolve) => catalog.listen(0, '127.0.0.1', resolve))
 
@@ -542,12 +554,14 @@ describe('search command', () => {
       sharedPath,
       `${readFileSync(sharedPath, 'utf8')}sources:\n  remote:\n    - { github: owner/marketing, skills: [skill-1] }\n`,
     )
-    const env = { AGENTS_HUB_SKILLS_SH_URL: await startCatalog() }
+    const url = await startCatalog()
+    const env = { AGENTS_HUB_SKILLS_SH_URL: url, AGENTS_HUB_RAW_GITHUB_URL: url }
 
     const result = await run(['--hub', hubDir, 'search', 'seo', 'audit'], env)
 
     expect(result.stdout[0]).toBe('skill-1   owner/marketing      2k  installed')
-    expect(result.stdout[1]).toBe(
+    expect(result.stdout[1]).toBe('  A useful skill')
+    expect(result.stdout[2]).toBe(
       'skill-2   owner/marketing      2k  agents-hub add github:owner/marketing --skills skill-2',
     )
     expect(result.stdout.slice(-3)).toEqual([
@@ -559,7 +573,8 @@ describe('search command', () => {
   })
 
   it('splits a prompted search query into words', async () => {
-    const env = { AGENTS_HUB_SKILLS_SH_URL: await startCatalog() }
+    const url = await startCatalog()
+    const env = { AGENTS_HUB_SKILLS_SH_URL: url, AGENTS_HUB_RAW_GITHUB_URL: url }
     const { fake: answers } = fakePrompts({ text: async () => '  seo   audit  ' })
 
     const result = await run(['--hub', hubDir, 'search'], env, answers)
@@ -575,8 +590,10 @@ describe('search command', () => {
       sharedPath,
       `${readFileSync(sharedPath, 'utf8')}sources:\n  remote:\n    - { github: owner/marketing }\n`,
     )
-    const env = { AGENTS_HUB_SKILLS_SH_URL: await startCatalog() }
-    const { fake: answers } = fakePrompts({ select: async () => '0' })
+    const url = await startCatalog()
+    const env = { AGENTS_HUB_SKILLS_SH_URL: url, AGENTS_HUB_RAW_GITHUB_URL: url }
+    const choices = ['0', 'install']
+    const { fake: answers } = fakePrompts({ select: async () => choices.shift() })
 
     const result = await run(['--hub', hubDir, 'search', 'seo'], env, answers)
 
@@ -588,7 +605,8 @@ describe('search command', () => {
   })
 
   it('prints the last page as JSON', async () => {
-    const env = { AGENTS_HUB_SKILLS_SH_URL: await startCatalog() }
+    const url = await startCatalog()
+    const env = { AGENTS_HUB_SKILLS_SH_URL: url, AGENTS_HUB_RAW_GITHUB_URL: url }
 
     const result = await run(['--hub', hubDir, '--json', 'search', 'seo', '--page', '2'], env)
 
