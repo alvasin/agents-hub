@@ -12,6 +12,8 @@ import { hasFailures, renderSync } from '../output'
 import { isInteractive } from '../prompts'
 import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
 
+const DESCRIPTION_WIDTH = 60
+
 type Options = { workspace?: string; yes?: boolean }
 
 export function registerSkillsCommand(
@@ -140,8 +142,18 @@ function formatSkillLine(skill: {
 
   let line = `${skill.name}  ${skill.source ?? skill.origin}  ${state}`
   if (skill.description !== undefined) {
-    line += `  ${skill.description}`
+    line += `  ${shortenDescription(skill.description)}`
   }
 
   return line
+}
+
+// Full descriptions run to several lines; the list shows a one-line preview.
+export function shortenDescription(description: string): string {
+  const text = description.replaceAll(/\s+/g, ' ').trim()
+  if (text.length <= DESCRIPTION_WIDTH) {
+    return text
+  }
+
+  return `${text.slice(0, DESCRIPTION_WIDTH - 1).trimEnd()}…`
 }

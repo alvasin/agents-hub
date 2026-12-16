@@ -6,6 +6,7 @@ import type { CliIo } from '../cli-io'
 import { createProgram } from '../program'
 import { prompts } from '../prompts'
 import { createTheme } from '../theme'
+import { shortenDescription } from './skills'
 
 const tempDir = useTempDir('skills-cli')
 
@@ -68,4 +69,12 @@ it('requires --yes for non-interactive local removal', async () => {
   }).parseAsync(['node', 'agents-hub', '--hub', hub, 'skills', 'remove', 'seo', '--yes'])
   expect(exit).toBe(0)
   expect(existsSync(join(hub, 'skills', 'seo'))).toBe(false)
+})
+
+it('shortens long descriptions to one line', () => {
+  expect(shortenDescription('Short one.')).toBe('Short one.')
+  const shortened = shortenDescription(`First line\n${'word '.repeat(30)}`)
+  expect(shortened).not.toContain('\n')
+  expect(shortened.length).toBeLessThanOrEqual(60)
+  expect(shortened.endsWith('…')).toBe(true)
 })
