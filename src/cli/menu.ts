@@ -1,5 +1,6 @@
 import { type Command, CommanderError } from 'commander'
 import { loadHubConfig } from '../core/config/load-config'
+import { getSkills, isSkillEnabled } from '../core/skills/manage-skills'
 import { describeSource } from '../core/sources/restore-sources'
 import { HubError } from '../platform/errors'
 import type { CliIo } from './cli-io'
@@ -20,6 +21,7 @@ const MENU_OPTIONS = [
     label: 'Find and add skills',
     hint: 'search the skills catalog and install one',
   },
+  { value: 'skills', label: 'Manage skills', hint: 'disable, enable or remove an installed skill' },
   { value: 'update', label: 'Update sources', hint: 'pull the latest skills from remote sources' },
   {
     value: 'remove',
@@ -52,11 +54,17 @@ export async function showMenu(
       args = ['remove', source]
     }
 
-    const program = createProgram(io, () => {})
-    program.exitOverride()
-    for (const command of program.commands) {
-      command.exitOverride()
+    if (choice === 'skills') {
+      const skillArgs = await selectSkillAction(io, options)
+      if (skillArgs === undefined) {
+        continue
+      }
+
+      args = skillArgs
     }
+
+    const program = createProgram(io, () => {})
+    overrideExits(program)
     try {
       await program.parseAsync(['node', 'agents-hub', ...globalCommandOptions(options), ...args])
     } catch (error) {
@@ -81,6 +89,64 @@ async function selectSource(io: CliIo, options: GlobalOptions): Promise<string |
       'Choose a source to remove',
       sources.map((source) => ({ value: source, label: source })),
     )
+  } catch (error) {
+    if (!(error instanceof HubError)) {
+      throw error
+    }
+
+    reportError(io, error, options)
+    return undefined
+  }
+}
+
+// Commander exits the process on errors and --help; the menu must survive both.
+function overrideExits(command: Command): void {
+  command.exitOverride()
+  for (const subcommand of command.commands) {
+    overrideExits(subcommand)
+  }
+}
+
+async function selectSkillAction(io: CliIo, options: GlobalOptions): Promise<string[] | undefined> {
+  try {
+    const context = await createCliContext(options, io)
+    const { skills, selector } = await getSkills(context)
+    if (skills.length === 0) {
+      io.stdout('No skills in the hub.')
+      return undefined
+    }
+
+    const name = await io.prompts.select(
+      'Choose a skill',
+      skills.map((skill) => ({
+        value: skill.name,
+        label: isSkillEnabled(selector, skill.name) ? skill.name : `${skill.name}  (disabled)`,
+        hint: skill.origin.kind === 'remote' ? skill.origin.source : 'local',
+      })),
+    )
+    if (name === undefined) {
+      return undefined
+    }
+
+    const toggle = isSkillEnabled(selector, name) ? 'disable' : 'enable'
+    const action = await io.prompts.select(`What to do with ${name}?`, [
+      {
+        value: toggle,
+        label: toggle === 'disable' ? 'Disable' : 'Enable',
+        hint: 'keep its files, change only whether agents get it',
+      },
+      {
+        value: 'remove',
+        label: 'Remove',
+        hint: 'delete a local skill, or drop it from its source',
+      },
+      { value: 'back', label: 'Back' },
+    ])
+    if (action === undefined || action === 'back') {
+      return undefined
+    }
+
+    return ['skills', action, name]
   } catch (error) {
     if (!(error instanceof HubError)) {
       throw error
