@@ -7,10 +7,12 @@ Write your instructions and skills once, and every agent on your machine picks t
 
 <a href="https://github.com/alvasin"><img src="https://github.com/alvasin.png?size=64" width="28" height="28" alt="" align="center"></a>&nbsp; Made by <a href="https://github.com/alvasin"><b>@alvasin</b></a>
 
+[![npm](https://img.shields.io/npm/v/@alvasin/agents-hub?logo=npm&color=cb3837)](https://www.npmjs.com/package/@alvasin/agents-hub)
 [![CI](https://github.com/alvasin/agents-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/alvasin/agents-hub/actions/workflows/ci.yml)
 ![Node](https://img.shields.io/badge/node-22.18%2B%20%7C%2024.11%2B-339933?logo=node.js&logoColor=white)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-0f766e)
 ![Status](https://img.shields.io/badge/status-beta-d97706)
+[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 [Quick start](#quick-start) · [How it works](#how-it-works) · [Commands](#commands) · [Config](#config) · [Leaving](#leaving-the-hub)
 
@@ -21,7 +23,7 @@ Claude Code reads `CLAUDE.md` and `~/.claude/skills`. Codex reads `AGENTS.md` an
 agents-hub keeps one copy in a folder you own, usually a git repository, and links it into each agent. Edit a skill in the hub and every agent sees the change right away.
 
 > [!NOTE]
-> agents-hub is in beta and not on npm yet. It supports Claude Code and Codex today. More agents are on the [roadmap](#roadmap).
+> agents-hub is in beta. It supports Claude Code and Codex today. More agents are on the [roadmap](#roadmap).
 
 ## Highlights
 
@@ -34,15 +36,13 @@ agents-hub keeps one copy in a folder you own, usually a git repository, and lin
 
 ## Quick start
 
-agents-hub is not published yet, so install it from source:
+Install [the npm package](https://www.npmjs.com/package/@alvasin/agents-hub) (Node.js 22.18 or newer):
 
 ```sh
-git clone https://github.com/alvasin/agents-hub.git
-cd agents-hub
-pnpm install
-pnpm build
-npm link
+npm install -g @alvasin/agents-hub
 ```
+
+The command is `agents-hub`.
 
 Create a hub. `init` finds the agents you have, copies their current instructions and skills into the hub, and writes a starter config:
 
@@ -211,3 +211,7 @@ pnpm install
 pnpm dev --help
 pnpm test
 ```
+
+## License
+
+[MIT](LICENSE)

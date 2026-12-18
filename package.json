@@ -1,8 +1,25 @@
 {
-  "name": "agents-hub",
-  "version": "0.1.0",
-  "private": true,
+  "name": "@alvasin/agents-hub",
+  "version": "0.2.0",
   "description": "One folder for all your AI agents: shared instructions and skills, workspaces and sessions.",
+  "license": "MIT",
+  "author": "Aleksandr Vasin",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alvasin/agents-hub.git"
+  },
+  "homepage": "https://github.com/alvasin/agents-hub#readme",
+  "bugs": {
+    "url": "https://github.com/alvasin/agents-hub/issues"
+  },
+  "keywords": [
+    "ai",
+    "agents",
+    "claude-code",
+    "codex",
+    "skills",
+    "cli"
+  ],
   "type": "module",
   "bin": {
     "agents-hub": "./dist/main.js"
@@ -15,14 +32,15 @@
   },
   "packageManager": "pnpm@12.29.0",
   "scripts": {
-    "prepare": "lefthook install",
     "dev": "tsx src/cli/main.ts",
     "build": "tsup",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "biome check .",
-    "format": "biome check --write ."
+    "format": "biome check --write .",
+    "prepublishOnly": "pnpm build",
+    "hooks": "lefthook install"
   },
   "dependencies": {
     "@clack/prompts": "^1.9.0",
@@ -40,5 +58,8 @@
     "tsx": "4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
