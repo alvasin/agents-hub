@@ -71,13 +71,13 @@ Until `1.0.0` the project is in active development and any `MINOR` release may c
 
 ### Releasing
 
-Versions are bumped manually for now:
+Versions are bumped manually:
 
 1. Move entries from `Unreleased` in `CHANGELOG.md` to a new version section.
 2. `pnpm version <patch|minor|major> --no-git-tag-version`.
 3. Commit: `chore: released vX.Y.Z;`.
-4. Tag the commit: `git tag vX.Y.Z` and push the tag.
-5. After the release commit is merged, publish from `main`: `npm publish`. It builds first and publishes `@alvasin/agents-hub` as a public package.
+4. After the release commit is merged, tag it on `main` (`git tag vX.Y.Z`) and push the tag: `git push origin vX.Y.Z`.
+5. The Release workflow checks that the tag matches `package.json`, runs the checks and publishes `@alvasin/agents-hub` to npm with provenance. It uses npm trusted publishing, so no npm token is stored in the repository.
 
 ## Changelog
 
