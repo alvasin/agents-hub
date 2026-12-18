@@ -5,8 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-18
+
 ### Added
 
+- Published on npm as `@alvasin/agents-hub` under the MIT license; the command stays `agents-hub`.
 - The interactive menu shows a short description next to the focused item.
 - Search results show skill descriptions and an interactive details card with options to install or open the source.
 - `skills list`, `skills enable`, `skills disable` and `skills remove` show, switch off and remove hub skills per workspace.
@@ -39,5 +42,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 - The Claude Code `SessionStart` hook now asks Claude Code to re-scan skills after `sync`, so skills changed at session start are available from the first prompt. The hook installed by an older version is replaced on the next `sync`.
 
-[Unreleased]: https://github.com/alvasin/agents-hub/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/alvasin/agents-hub/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/alvasin/agents-hub/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/alvasin/agents-hub/releases/tag/v0.1.0

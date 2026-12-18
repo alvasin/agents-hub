@@ -6,6 +6,7 @@ Requires Node.js `^22.18.0 || >=24.11.0` and pnpm 12.
 
 ```
 pnpm install
+pnpm hooks             # install git hooks once
 pnpm dev <args>        # run the CLI from source
 pnpm lint
 pnpm typecheck
@@ -13,7 +14,7 @@ pnpm test
 pnpm build
 ```
 
-Git hooks are installed by `pnpm install` (lefthook): before a commit Biome checks and fixes the staged files and `pnpm typecheck` runs, the commit message is checked by commitlint, and `pnpm test` runs before a push. CI runs the full set of checks, including `pnpm build`.
+Install the git hooks once with `pnpm hooks` (lefthook): before a commit Biome checks and fixes the staged files and `pnpm typecheck` runs, the commit message is checked by commitlint, and `pnpm test` runs before a push. CI runs the full set of checks, including `pnpm build`.
 
 ## Branches and pull requests
 
@@ -76,8 +77,7 @@ Versions are bumped manually for now:
 2. `pnpm version <patch|minor|major> --no-git-tag-version`.
 3. Commit: `chore: released vX.Y.Z;`.
 4. Tag the commit: `git tag vX.Y.Z` and push the tag.
-
-Changesets and npm publishing will replace the manual steps before the first public release.
+5. After the release commit is merged, publish from `main`: `npm publish`. It builds first and publishes `@alvasin/agents-hub` as a public package.
 
 ## Changelog
 
