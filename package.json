@@ -1,6 +1,6 @@
 {
   "name": "@alvasin/agents-hub",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "One folder for all your AI agents: shared instructions and skills, workspaces and sessions.",
   "license": "MIT",
   "author": "Aleksandr Vasin",

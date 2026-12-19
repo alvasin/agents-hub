@@ -5,17 +5,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-19
+
 ### Added
 
 - Gemini CLI, GitHub Copilot CLI and OpenCode adapters support instruction and skill sync, import and automatic discovery during setup.
 - A setup wizard on the first run of `agents-hub`: pick the hub folder and agents, optionally create a git repository, collect what the agents already have (merge all agents or follow one as the reference), then review and apply the plan.
 - The built-in `agents-hub` skill teaches agents to manage the hub through the CLI. Turn it on in the wizard or with `sources.builtin: [agents-hub]` in the config; sync keeps its copy in step with the installed version.
-
-- Skills that agents ship themselves (Codex `.system`, Claude desktop `skills/synced`) are listed in a separate "built into <target>" group in `skills list` and the Manage skills menu, and the setup wizard mentions them. `skills share <name> [--from <target>]` copies one into the hub so every agent gets it.
+- Skills that agents ship themselves (Codex `.system`, Claude desktop `skills/synced`) are listed in a separate "built into <target>" group in `skills list` and the Manage skills menu, and the setup wizard mentions them. Each one is marked with its agent in the agent's color. `skills share <name> [--from <target>]` copies one into the hub so every agent gets it.
 
 ### Changed
 
 - `agents-hub init` without a folder opens the setup wizard in a terminal. With a folder, `--json` or `--no-interactive` it works as before.
+
+### Fixed
+
+- `status` says that no agents are connected instead of printing nothing.
+- Removing the last built-in skill drops the empty `builtin` list from the config.
 
 ## [0.2.0] - 2026-12-18
 
@@ -54,6 +60,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 - The Claude Code `SessionStart` hook now asks Claude Code to re-scan skills after `sync`, so skills changed at session start are available from the first prompt. The hook installed by an older version is replaced on the next `sync`.
 
-[Unreleased]: https://github.com/alvasin/agents-hub/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/alvasin/agents-hub/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/alvasin/agents-hub/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/alvasin/agents-hub/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/alvasin/agents-hub/releases/tag/v0.1.0
