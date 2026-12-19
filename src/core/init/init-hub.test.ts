@@ -116,6 +116,38 @@ describe('initHub', () => {
 })
 
 describe('findInstalledAgents', () => {
+  it('detects all three new agent homes and includes them in init', async () => {
+    mkdirSync(join(userHome, '.gemini'), { recursive: true })
+    mkdirSync(join(userHome, '.copilot'), { recursive: true })
+    mkdirSync(join(userHome, '.config', 'opencode'), { recursive: true })
+    await initHub(context)
+    expect((await findInstalledAgents(context)).map((agent) => agent.id)).toEqual([
+      'codex',
+      'agents-shared',
+      'gemini-cli',
+      'copilot-cli',
+      'opencode',
+    ])
+    expect((await loadHubConfig(context)).targets.map((target) => target.agent)).toEqual([
+      'codex',
+      'gemini-cli',
+      'copilot-cli',
+      'opencode',
+    ])
+  })
+
+  it('detects a Copilot CLI profile from COPILOT_HOME', async () => {
+    const profile = join(userHome, 'copilot-work')
+    mkdirSync(profile)
+    context.environment.env.COPILOT_HOME = profile
+
+    expect(await findInstalledAgents(context)).toContainEqual({
+      id: 'copilot-cli',
+      home: profile,
+      isOptIn: false,
+    })
+  })
+
   it('finds installed agents with resolved homes and opt-in flags', async () => {
     expect(await findInstalledAgents(context)).toEqual([
       { id: 'codex', home: join(userHome, '.codex'), isOptIn: false },

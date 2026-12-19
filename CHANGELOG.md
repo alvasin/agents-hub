@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 ### Added
 
+- Gemini CLI, GitHub Copilot CLI and OpenCode adapters support instruction and skill sync, import and automatic discovery during setup.
 - A setup wizard on the first run of `agents-hub`: pick the hub folder and agents, optionally create a git repository, collect what the agents already have (merge all agents or follow one as the reference), then review and apply the plan.
 - The built-in `agents-hub` skill teaches agents to manage the hub through the CLI. Turn it on in the wizard or with `sources.builtin: [agents-hub]` in the config; sync keeps its copy in step with the installed version.
 
