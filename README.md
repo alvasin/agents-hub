@@ -108,7 +108,7 @@ agents-hub/
 | `add <source>`    | Add a skill repository and connect its skills                        |
 | `update [source]` | Move skill repositories to their newest commit and show what changed |
 | `remove <source>` | Remove a skill repository and disconnect its skills                  |
-| `skills <action>` | List, enable, disable or remove skills in a workspace                |
+| `skills <action>` | List, enable, disable, remove or share skills in a workspace         |
 | `eject`           | Make agents independent of the hub                                   |
 
 `sync`, `import`, `update` and `eject` take `--dry-run`, and every command takes `--json` for scripts. Run `agents-hub <command> --help` for all options.
@@ -123,6 +123,18 @@ agents-hub add addyosmani/web-quality-skills --skills seo
 ```
 
 `add` downloads the repository into `.hub/sources`, pins the commit in `agents-hub.lock`, and links the chosen skills into your agents. `update` shows which skills were added, changed or removed before you commit to a new version.
+
+### Skills that come with an agent
+
+Agents ship skills of their own: Codex keeps them in `~/.codex/skills/.system`, and the Claude desktop app syncs claude.ai skills into `~/.claude/skills/synced`. The hub leaves them to the agent: `import` skips them, sync never touches them, and `skills list` shows them in a separate "built into <target>" group.
+
+To give one of them to every agent, copy it into the hub:
+
+```sh
+agents-hub skills share pdf --from claude-code
+```
+
+The copy becomes an ordinary local skill in `skills/`. The agent keeps its own copy, so that agent may show the skill twice.
 
 ## Config
 

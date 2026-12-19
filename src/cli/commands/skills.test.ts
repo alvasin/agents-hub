@@ -78,3 +78,45 @@ it('shortens long descriptions to one line', () => {
   expect(shortened.length).toBeLessThanOrEqual(60)
   expect(shortened.endsWith('…')).toBe(true)
 })
+
+it('lists agent skills in their own group', async () => {
+  const hub = tempDir()
+  const codexHome = join(hub, 'codex')
+  mkdirSync(join(hub, 'skills', 'seo'), { recursive: true })
+  writeFileSync(join(hub, 'skills', 'seo', 'SKILL.md'), '# SEO')
+  mkdirSync(join(codexHome, 'skills', '.system', 'imagegen'), { recursive: true })
+  writeFileSync(join(codexHome, 'skills', '.system', 'imagegen', 'SKILL.md'), '# images')
+  writeFileSync(join(hub, 'agents-hub.yaml'), 'version: 1\nworkspaces:\n  personal: {}\n')
+  writeFileSync(
+    join(hub, 'agents-hub.local.yaml'),
+    `targets:\n  - { agent: codex, workspace: personal, home: ${JSON.stringify(codexHome)} }\n`,
+  )
+  const output: string[] = []
+  const io: CliIo = {
+    cwd: hub,
+    homeDir: hub,
+    env: {},
+    stdout: (line) => output.push(line),
+    stderr: (line) => output.push(line),
+    now: () => new Date(),
+    prompts,
+    isInteractive: false,
+    theme: createTheme(false),
+  }
+
+  await createProgram(io, () => {}).parseAsync([
+    'node',
+    'agents-hub',
+    '--hub',
+    hub,
+    'skills',
+    'list',
+  ])
+
+  expect(output).toEqual([
+    'seo  local  enabled',
+    '',
+    'built into codex (the hub leaves them to the agent):',
+    '  imagegen',
+  ])
+})

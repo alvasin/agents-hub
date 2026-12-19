@@ -1,5 +1,6 @@
 import { type Command, CommanderError } from 'commander'
 import { loadHubConfig } from '../core/config/load-config'
+import { type AgentSkill, findAgentSkills } from '../core/skills/agent-skills'
 import { getSkills, isSkillEnabled } from '../core/skills/manage-skills'
 import { describeSource } from '../core/sources/restore-sources'
 import { HubError } from '../platform/errors'
@@ -107,25 +108,57 @@ function overrideExits(command: Command): void {
   }
 }
 
+// Hub skill names never contain a colon, so the prefix cannot clash with one.
+const AGENT_SKILL_PREFIX = 'agent-skill:'
+
+async function selectAgentSkillAction(io: CliIo, skill: AgentSkill): Promise<string[] | undefined> {
+  const action = await io.prompts.select(`What to do with ${skill.name}?`, [
+    {
+      value: 'share',
+      label: 'Share with all agents',
+      hint: `copy it from ${skill.targetId} into the hub; the agent keeps its own copy`,
+    },
+    { value: 'back', label: 'Back' },
+  ])
+  if (action !== 'share') {
+    return undefined
+  }
+
+  return ['skills', 'share', skill.name, '--from', skill.targetId]
+}
+
 async function selectSkillAction(io: CliIo, options: GlobalOptions): Promise<string[] | undefined> {
   try {
     const context = await createCliContext(options, io)
-    const { skills, selector } = await getSkills(context)
-    if (skills.length === 0) {
+    const { skills, selector, config } = await getSkills(context)
+    const agentSkills = await findAgentSkills(context, config)
+    if (skills.length === 0 && agentSkills.length === 0) {
       io.stdout('No skills in the hub.')
       return undefined
     }
 
-    const name = await io.prompts.select(
-      'Choose a skill',
-      skills.map((skill) => ({
-        value: skill.name,
-        label: isSkillEnabled(selector, skill.name) ? skill.name : `${skill.name}  (disabled)`,
-        hint: skill.origin.kind === 'remote' ? skill.origin.source : skill.origin.kind,
-      })),
-    )
+    const hubOptions = skills.map((skill) => ({
+      value: skill.name,
+      label: isSkillEnabled(selector, skill.name) ? skill.name : `${skill.name}  (disabled)`,
+      hint: skill.origin.kind === 'remote' ? skill.origin.source : skill.origin.kind,
+    }))
+    const agentOptions = agentSkills.map((skill, index) => ({
+      value: `${AGENT_SKILL_PREFIX}${index}`,
+      label: `${skill.name}  (built into ${skill.targetId})`,
+      hint: 'belongs to the agent; can be shared with every agent',
+    }))
+    const name = await io.prompts.select('Choose a skill', [...hubOptions, ...agentOptions])
     if (name === undefined) {
       return undefined
+    }
+
+    if (name.startsWith(AGENT_SKILL_PREFIX)) {
+      const agentSkill = agentSkills[Number(name.slice(AGENT_SKILL_PREFIX.length))]
+      if (agentSkill === undefined) {
+        return undefined
+      }
+
+      return selectAgentSkillAction(io, agentSkill)
     }
 
     const toggle = isSkillEnabled(selector, name) ? 'disable' : 'enable'

@@ -102,7 +102,7 @@ export async function planImport(
 
     const recorded = recordedPaths(manifest, target.id, home, context)
     const base = { targetId: target.id, home, workspace: target.workspace }
-    const { instructionsFile, skillsDir: agentSkillsDir } = adapter.importLayout
+    const { instructionsFile, skillsDir: agentSkillsDir, agentSkillsDirs } = adapter.importLayout
 
     if (instructionsFile !== undefined) {
       const path = join(home, instructionsFile)
@@ -111,7 +111,11 @@ export async function planImport(
       }
     }
 
-    await planSkills(base, join(home, agentSkillsDir), recorded, canAddContent, scan)
+    const agentOwnDirs = (agentSkillsDirs ?? []).map((dir) => join(home, dir))
+    const isAgentOwn = (path: string) =>
+      agentOwnDirs.some((dir) => context.os.isSamePath(dir, path))
+    const isSkipped = (path: string) => recorded(path) || isAgentOwn(path)
+    await planSkills(base, join(home, agentSkillsDir), isSkipped, canAddContent, scan)
   }
 
   return scan.plan
@@ -214,7 +218,7 @@ async function expandImports(text: string, file: string, context: HubContext): P
 async function planSkills(
   base: Omit<ItemBase, 'isNew' | 'original'>,
   agentSkillsDir: string,
-  recorded: (path: string) => boolean,
+  isSkipped: (path: string) => boolean,
   canAddContent: boolean,
   scan: ImportScan,
 ): Promise<void> {
@@ -222,9 +226,9 @@ async function planSkills(
   const entries = await readdir(agentSkillsDir).catch(ignoreMissing)
 
   for (const name of entries ?? []) {
-    // Dot folders belong to the agent itself, e.g. Codex keeps its system skills in .system.
+    // Dot folders belong to the agent itself, like the folders its adapter lists.
     const original = join(agentSkillsDir, name)
-    const isOwnedElsewhere = name.startsWith('.') || recorded(original)
+    const isOwnedElsewhere = name.startsWith('.') || isSkipped(original)
     if (isOwnedElsewhere) {
       continue
     }
