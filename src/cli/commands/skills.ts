@@ -12,6 +12,7 @@ import { createCliContext } from '../create-context'
 import { hasFailures, renderSync } from '../output'
 import { isInteractive } from '../prompts'
 import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
+import type { Theme } from '../theme'
 
 const DESCRIPTION_WIDTH = 60
 
@@ -54,7 +55,7 @@ export function registerSkillsCommand(
           io.stdout(formatSkillLine(skill))
         }
         const hubNames = new Set(skills.map((skill) => skill.name))
-        for (const line of formatAgentSkills(agentSkills, hubNames)) {
+        for (const line of formatAgentSkills(agentSkills, hubNames, io.theme)) {
           io.stdout(line)
         }
 
@@ -189,14 +190,14 @@ function formatSkillLine(skill: {
 }
 
 // Agent skills come last, one group per target: they are the agent's, not the hub's.
-function formatAgentSkills(skills: AgentSkill[], hubNames: Set<string>): string[] {
+function formatAgentSkills(skills: AgentSkill[], hubNames: Set<string>, theme: Theme): string[] {
   const lines: string[] = []
   const targetIds = [...new Set(skills.map((skill) => skill.targetId))]
 
   for (const targetId of targetIds) {
     lines.push('', `built into ${targetId} (the hub leaves them to the agent):`)
     for (const skill of skills.filter((item) => item.targetId === targetId)) {
-      let line = `  ${skill.name}`
+      let line = `  ${skill.name} ${theme.agent(skill.agent, `(${skill.targetId})`)}`
       if (hubNames.has(skill.name)) {
         line += '  also in hub'
       }

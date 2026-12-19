@@ -35,4 +35,12 @@ describe('theme', () => {
 
     expect(painted.map((line) => stripVTControlCharacters(line))).toEqual(plain)
   })
+
+  it('paints an agent in its brand color and leaves unknown agents plain', () => {
+    const theme = createTheme(true)
+
+    expect(theme.agent('claude-code', 'x')).toBe('\u001b[38;5;208mx\u001b[39m')
+    expect(theme.agent('unknown', 'x')).toBe('x')
+    expect(createTheme(false).agent('claude-code', 'x')).toBe('x')
+  })
 })
