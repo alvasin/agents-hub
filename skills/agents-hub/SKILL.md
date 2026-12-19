@@ -1,0 +1,50 @@
+---
+
+name: agents-hub
+description: Manage the user's AI agent skills and shared instructions through the agents-hub CLI. Use when the user asks to find, add, enable, disable, update or remove a skill, to change instructions shared by their agents, or asks what skills are connected.
+---
+
+# agents-hub
+
+The user keeps instructions and skills for all their AI agents in one folder, the hub.
+The `agents-hub` CLI links them into each agent (Claude Code, Codex and others).
+Change skills and instructions through the hub, never in an agent's own folder:
+the next sync would replace or back up such edits.
+
+## Look before you change
+
+Read the live state first; do not rely on memory:
+
+- `agents-hub status --json` — the hub folder, every agent, and what waits for sync.
+- `agents-hub skills list --json` — every skill, where it comes from, whether it is enabled.
+- The config is `agents-hub.yaml` in the hub folder: workspaces, their instructions and skill selection, remote sources.
+
+## How a skill works
+
+A skill is a folder with a `SKILL.md` file. Its frontmatter has `name` (the folder name) and
+`description` (when to use it; agents read only this until the skill is needed).
+The body holds the instructions; extra files sit next to it.
+The user's own skills live in `skills/<name>/` inside the hub. Skills from GitHub come
+from remote sources and are kept up to date by the CLI.
+
+## Contract
+
+1. Tell the user what you are about to change and wait for a clear yes.
+2. Where a command has `--dry-run`, run it first and show the plan.
+3. Change things only through the commands below or by editing files inside the hub.
+4. After editing hub files by hand, run `agents-hub sync --dry-run`, show the plan, then `agents-hub sync`.
+5. Never delete a skill folder yourself: use `agents-hub skills remove`.
+
+## Commands
+
+- Find skills: `agents-hub search <topic>`
+- Add skills from GitHub: `agents-hub add owner/repo [--skills name...] [--path dir]`
+- Update remote sources: `agents-hub update --dry-run`, then `agents-hub update`
+- Turn skills off or on: `agents-hub skills disable <name...>`, `agents-hub skills enable <name...>`
+- Remove a skill: `agents-hub skills remove <name>` (`--yes` for a skill the user wrote)
+- Remove a whole remote source: `agents-hub remove owner/repo`
+- Create a skill: write `skills/<name>/SKILL.md` in the hub, then sync
+- Connect changes to the agents: `agents-hub sync --dry-run`, then `agents-hub sync`
+- Check for problems: `agents-hub doctor`
+
+Add `--workspace <name>` when the hub has more than one workspace.

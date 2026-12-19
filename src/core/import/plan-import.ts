@@ -60,8 +60,15 @@ interface ImportScan {
   hubSkillsDir: string
   seenInstructions: Map<string, string>
   seenSkills: Map<string, string>
+  // Where the first agent's instructions went. In reference mode that agent is the reference,
+  // and the other agents' instructions are replaced by these.
+  firstInstructions?: string
   plan: ImportPlan
 }
+
+// Merge: every agent adds what the hub does not have yet.
+// Reference: only that agent adds content; the others give up what the hub already holds.
+export type ImportMode = { kind: 'merge' } | { kind: 'reference'; targetId: string }
 
 type SkillSource =
   { kind: 'skill'; dir: string } | { kind: 'broken-link' } | { kind: 'not-a-skill' }
@@ -71,6 +78,7 @@ export async function planImport(
   config: HubConfig,
   targets: Target[],
   manifest: Manifest,
+  mode: ImportMode = { kind: 'merge' },
 ): Promise<ImportPlan> {
   const scan: ImportScan = {
     context,
@@ -84,7 +92,8 @@ export async function planImport(
     plan: { items: [], skipped: [] },
   }
 
-  for (const target of targets) {
+  for (const target of orderReferenceFirst(targets, mode)) {
+    const canAddContent = mode.kind === 'merge' || mode.targetId === target.id
     const adapter = getAdapter(target.agent)
     const home = resolveTargetHome(target.home, adapter, context)
     if (!(await hasHome(home))) {
@@ -98,17 +107,32 @@ export async function planImport(
     if (instructionsFile !== undefined) {
       const path = join(home, instructionsFile)
       if (!recorded(path)) {
-        await planInstructions({ ...base, original: path }, scan)
+        await planInstructions({ ...base, original: path }, canAddContent, scan)
       }
     }
 
-    await planSkills(base, join(home, agentSkillsDir), recorded, scan)
+    await planSkills(base, join(home, agentSkillsDir), recorded, canAddContent, scan)
   }
 
   return scan.plan
 }
 
-async function planInstructions(base: Omit<ItemBase, 'isNew'>, scan: ImportScan): Promise<void> {
+function orderReferenceFirst(targets: Target[], mode: ImportMode): Target[] {
+  if (mode.kind === 'merge') {
+    return targets
+  }
+
+  const reference = targets.filter((target) => target.id === mode.targetId)
+  const others = targets.filter((target) => target.id !== mode.targetId)
+
+  return [...reference, ...others]
+}
+
+async function planInstructions(
+  base: Omit<ItemBase, 'isNew'>,
+  canAddContent: boolean,
+  scan: ImportScan,
+): Promise<void> {
   const { context, plan } = scan
   const state = await inspectPath(base.original)
   if (state.kind !== 'file') {
@@ -125,8 +149,14 @@ async function planInstructions(base: Omit<ItemBase, 'isNew'>, scan: ImportScan)
     return
   }
 
+  if (!canAddContent) {
+    planReplacedInstructions(base, text, scan)
+    return
+  }
+
   const existing = scan.seenInstructions.get(hashText(text))
   if (existing !== undefined) {
+    scan.firstInstructions ??= existing
     plan.items.push({ ...base, kind: 'instructions', text, destination: existing, isNew: false })
     return
   }
@@ -139,7 +169,22 @@ async function planInstructions(base: Omit<ItemBase, 'isNew'>, scan: ImportScan)
   }
 
   scan.seenInstructions.set(hashText(text), destination)
+  scan.firstInstructions ??= destination
   plan.items.push({ ...base, kind: 'instructions', text, destination, isNew: true })
+}
+
+// The agent will read the reference instructions instead; its own file goes to the backup.
+function planReplacedInstructions(
+  base: Omit<ItemBase, 'isNew'>,
+  text: string,
+  scan: ImportScan,
+): void {
+  const destination = scan.firstInstructions
+  if (destination === undefined) {
+    return
+  }
+
+  scan.plan.items.push({ ...base, kind: 'instructions', text, destination, isNew: false })
 }
 
 // Claude Code files often hold only `@path` lines. Lines pointing into the hub are already
@@ -170,6 +215,7 @@ async function planSkills(
   base: Omit<ItemBase, 'isNew' | 'original'>,
   agentSkillsDir: string,
   recorded: (path: string) => boolean,
+  canAddContent: boolean,
   scan: ImportScan,
 ): Promise<void> {
   const { context, plan } = scan
@@ -196,13 +242,21 @@ async function planSkills(
     const destination = join(scan.hubSkillsDir, name)
     const hash = await hashDirectory(source)
     const seenHash = scan.seenSkills.get(name) ?? (await hashExisting(destination))
-    if (seenHash !== undefined && seenHash !== hash) {
+    const isUnknownToHub = seenHash === undefined
+    // Outside the reference, a skill the hub lacks stays the agent's own.
+    const isLeftToAgent = !canAddContent && isUnknownToHub
+    if (isLeftToAgent) {
+      continue
+    }
+
+    const isNameConflict = canAddContent && !isUnknownToHub && seenHash !== hash
+    if (isNameConflict) {
       plan.skipped.push({ targetId: base.targetId, path: original, reason: 'name-conflict' })
       continue
     }
 
-    scan.seenSkills.set(name, hash)
-    const isNew = seenHash === undefined
+    scan.seenSkills.set(name, seenHash ?? hash)
+    const isNew = isUnknownToHub
     plan.items.push({ ...base, kind: 'skill', name, original, source, destination, isNew })
   }
 }

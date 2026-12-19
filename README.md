@@ -44,15 +44,18 @@ npm install -g @alvasin/agents-hub
 
 The command is `agents-hub`.
 
-Create a hub. `init` finds the agents you have, copies their current instructions and skills into the hub, and writes a starter config:
+Run it once to set up:
+
+```sh
+agents-hub
+```
+
+The setup wizard asks where to keep the hub and which agents it manages. Then it collects what your agents already have: it can merge all of them, or follow one agent as the reference. It can also add the `agents-hub` skill, so your agents can find and add skills for you. Before anything changes, it shows the plan and waits for your yes, and your current files are backed up.
+
+For scripts, or to skip the wizard, create the hub directly and apply it yourself:
 
 ```sh
 agents-hub init ~/agents-hub
-```
-
-Look at the plan, then apply it:
-
-```sh
 agents-hub sync --dry-run
 agents-hub sync
 ```
@@ -154,6 +157,7 @@ sources:
       path: skills # folder inside the repository
       skills: [one, two] # take only these skills
     - git: https://gitlab.com/team/skills.git
+  builtin: [agents-hub] # skills shipped with agents-hub
 
 workspaces:
   personal:

@@ -138,6 +138,23 @@ function appendToList(document: Document, path: string[], value: unknown): void 
   document.addIn(path, value)
 }
 
+export async function setBuiltinSkills(context: HubContext, names: string[]): Promise<void> {
+  await editSharedConfig(context, (document, config) => {
+    const isSame = names.join('\n') === config.sources.builtin.join('\n')
+    if (isSame) {
+      return false
+    }
+
+    const node = document.createNode(names)
+    if (isCollection(node)) {
+      node.flow = true
+    }
+
+    document.setIn(['sources', 'builtin'], node)
+    return true
+  })
+}
+
 export async function setWorkspaceSkills(
   context: HubContext,
   workspace: string,

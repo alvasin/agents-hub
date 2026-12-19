@@ -116,6 +116,7 @@ describe('findHubSkills', () => {
     const skills = await findHubSkills(
       ['skills', 'extra'],
       [],
+      [],
       createTestContext(hubDir, testLogger),
     )
 

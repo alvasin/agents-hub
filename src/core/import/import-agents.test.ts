@@ -95,6 +95,34 @@ describe('importAgents', () => {
     expect(readFileSync(join(oldHubDir, 'skills', 'seo', 'SKILL.md'), 'utf8')).toBe('# seo')
   })
 
+  it('takes content only from the reference agent and lets the others give way to it', async () => {
+    const mode = { kind: 'reference', targetId: 'claude-code' } as const
+    const plan = await importAgents(context, { dryRun: false, targetIds: [], mode })
+
+    expect(readFileSync(join(hubDir, 'skills', 'notes', 'SKILL.md'), 'utf8')).toBe('# other notes')
+    expect(await inspectPath(join(hubDir, 'skills', 'seo'))).toEqual({ kind: 'missing' })
+    expect(plan.skipped).toEqual([])
+    expect(plan.items.map((item) => [item.targetId, item.kind, item.isNew])).toEqual([
+      ['claude-code', 'instructions', true],
+      ['claude-code', 'skill', true],
+      ['codex', 'instructions', false],
+      ['codex', 'skill', false],
+    ])
+
+    await syncHub(context, { dryRun: false, targetIds: [], now: new Date() })
+
+    const codexNotes = await inspectPath(join(codexHome, 'skills', 'notes'))
+    expect(codexNotes).toMatchObject({ kind: 'link' })
+    expect(readFileSync(join(codexHome, 'skills', 'notes', 'SKILL.md'), 'utf8')).toBe(
+      '# other notes',
+    )
+    // A skill the reference agent lacks stays the agent's own.
+    expect(await inspectPath(join(codexHome, 'skills', 'seo'))).toMatchObject({
+      kind: 'link',
+      target: join(oldHubDir, 'skills', 'seo'),
+    })
+  })
+
   it('changes nothing on a dry run', async () => {
     const plan = await importAgents(context, { dryRun: true, targetIds: [] })
 

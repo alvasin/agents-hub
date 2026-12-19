@@ -1,5 +1,8 @@
 import { Command } from 'commander'
 import packageJson from '../../package.json' with { type: 'json' }
+import { findHubDir } from '../core/hub-location'
+import { HubError } from '../platform/errors'
+import { getOsAdapter } from '../platform/os/os-adapter'
 import { type CliIo, createProcessIo } from './cli-io'
 import { registerAddCommand } from './commands/add'
 import { registerDoctorCommand } from './commands/doctor'
@@ -12,7 +15,9 @@ import { registerSkillsCommand } from './commands/skills'
 import { registerStatusCommand } from './commands/status'
 import { registerSyncCommand } from './commands/sync'
 import { registerUpdateCommand } from './commands/update'
+import type { GlobalOptions } from './create-context'
 import { showMenu } from './menu'
+import { runOnboarding } from './onboarding'
 import { isInteractive } from './prompts'
 
 export function createProgram(
@@ -55,9 +60,35 @@ export function createProgram(
       program.help({ error: true })
     }
 
+    if (await needsOnboarding(io, options)) {
+      const isComplete = await runOnboarding(io, options)
+      if (!isComplete) {
+        setExitCode(0)
+        return
+      }
+    }
+
     await showMenu(io, options, createProgram)
     setExitCode(0)
   })
 
   return program
+}
+
+async function needsOnboarding(io: CliIo, options: GlobalOptions): Promise<boolean> {
+  try {
+    await findHubDir({
+      flag: options.hub,
+      cwd: io.cwd,
+      environment: { homeDir: io.homeDir, env: io.env },
+      os: getOsAdapter(),
+    })
+    return false
+  } catch (error) {
+    if (error instanceof HubError && error.code === 'HUB_NOT_FOUND') {
+      return true
+    }
+
+    throw error
+  }
 }

@@ -1,4 +1,5 @@
-export type SkillOrigin = { kind: 'local' } | { kind: 'remote'; source: string }
+export type SkillOrigin =
+  { kind: 'local' } | { kind: 'builtin' } | { kind: 'remote'; source: string }
 
 export interface Skill {
   name: string

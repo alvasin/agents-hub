@@ -23,12 +23,13 @@ interface RunResult {
   stderr: string[]
 }
 
-function fakePrompts(answers: Partial<Pick<Prompts, 'text' | 'select'>> = {}) {
+function fakePrompts(answers: Partial<Pick<Prompts, 'text' | 'select' | 'multiselect'>> = {}) {
   const events: string[] = []
   const fake: Prompts = {
     confirm: async () => undefined,
     text: answers.text ?? (async () => undefined),
     select: answers.select ?? (async () => undefined),
+    multiselect: answers.multiselect ?? (async () => undefined),
     spinner(message) {
       events.push(`start: ${message}`)
       return {
@@ -119,7 +120,7 @@ describe('main menu', () => {
 
   it('exits successfully when the menu is cancelled', async () => {
     const { fake } = fakePrompts()
-    const result = await run([], {}, fake)
+    const result = await run(['--hub', hubDir], {}, fake)
 
     expect(result).toEqual({ exitCode: 0, stdout: [], stderr: [] })
   })

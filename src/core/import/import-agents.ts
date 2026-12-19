@@ -7,12 +7,13 @@ import type { HubContext } from '../context'
 import { type Manifest, readManifest, writeManifest } from '../sync/manifest'
 import { selectTargets } from '../sync/sync-hub'
 import { withSyncLock } from '../sync/sync-lock'
-import { type ImportItem, type ImportPlan, planImport } from './plan-import'
+import { type ImportItem, type ImportMode, type ImportPlan, planImport } from './plan-import'
 
 export interface ImportOptions {
   dryRun: boolean
   // Empty means every target in the config.
   targetIds: string[]
+  mode?: ImportMode
 }
 
 // Copies what agents already have into the hub. Originals stay in place and are only marked
@@ -26,7 +27,7 @@ export async function importAgents(
 
   return withSyncLock(context, async () => {
     const manifest = await readManifest(context.hubDir)
-    const plan = await planImport(context, config, targets, manifest)
+    const plan = await planImport(context, config, targets, manifest, options.mode)
     if (options.dryRun) {
       return plan
     }

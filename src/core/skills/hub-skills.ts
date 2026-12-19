@@ -3,12 +3,15 @@ import type { Logger } from '../../platform/log/logger'
 import { resolvePath } from '../../platform/paths'
 import type { HubContext } from '../context'
 import type { RestoredSource } from '../sources/restore-sources'
+import { findBuiltinSkills } from './builtin-skills'
 import { findSkills } from './find-skills'
 import type { Skill } from './skill'
 
-// Local folders come first, in config order, so a local skill wins over a remote one.
+// Local folders come first, in config order, so a local skill wins over a built-in one,
+// and both win over a remote one.
 export async function findHubSkills(
   localDirs: string[],
+  builtinNames: string[],
   sources: RestoredSource[],
   context: HubContext,
 ): Promise<Skill[]> {
@@ -19,6 +22,8 @@ export async function findHubSkills(
     const dir = resolvePath(localDir, context.hubDir, context.environment)
     skillLists.push(await findSkills({ dir, origin: { kind: 'local' } }, log))
   }
+
+  skillLists.push(await findBuiltinSkills(builtinNames, context, log))
 
   for (const restored of sources) {
     skillLists.push(await findSourceSkills(restored, log))

@@ -25,7 +25,8 @@
     "agents-hub": "./dist/main.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "skills"
   ],
   "engines": {
     "node": "^22.18.0 || >=24.11.0"
