@@ -18,7 +18,7 @@ Write your instructions and skills once, and every agent on your machine picks t
 
 </div>
 
-Claude Code reads `CLAUDE.md` and `~/.claude/skills`. Codex reads `AGENTS.md` and `~/.codex/skills`. If you use both, you keep two copies of the same rules, and they drift apart.
+Claude Code reads `CLAUDE.md` and `~/.claude/skills`. Codex reads `AGENTS.md` and `~/.codex/skills`. Gemini CLI, Copilot CLI and OpenCode each have their own files too. If you use more than one, you keep several copies of the same rules, and they drift apart.
 
 agents-hub keeps one copy in a folder you own, usually a git repository, and links it into each agent. Edit a skill in the hub and every agent sees the change right away.
 
@@ -32,6 +32,8 @@ agents-hub keeps one copy in a folder you own, usually a git repository, and lin
 - Find skills on [skills.sh](https://skills.sh) or GitHub, add a repository, and pin it to an exact commit in a lock file.
 - Git hooks in the hub and a Claude Code session hook run `sync` for you.
 - `eject` turns every link back into a plain copy.
+- The first run opens a setup wizard: it finds your agents, collects what they already have into the hub, and shows the plan before applying it.
+- The optional `agents-hub` skill teaches your agents to manage the hub themselves through the CLI.
 - Run `agents-hub` with no command for an interactive menu. Commands ask for what is missing, and `search` lets you pick a skill to install with the arrow keys.
 
 ## Quick start
@@ -78,6 +80,9 @@ flowchart LR
   end
   hub -- "agents-hub sync" --> C["Claude Code<br/>CLAUDE.md · skills"]
   hub -- "agents-hub sync" --> X["Codex<br/>AGENTS.md · skills"]
+  hub -- "agents-hub sync" --> G["Gemini CLI<br/>GEMINI.md · skills"]
+  hub -- "agents-hub sync" --> P["Copilot CLI<br/>copilot-instructions.md · skills"]
+  hub -- "agents-hub sync" --> O["OpenCode<br/>AGENTS.md · skills"]
 ```
 
 The hub folder looks like this:
@@ -126,7 +131,7 @@ agents-hub add addyosmani/web-quality-skills --skills seo
 
 ### Skills that come with an agent
 
-Agents ship skills of their own: Codex keeps them in `~/.codex/skills/.system`, and the Claude desktop app syncs claude.ai skills into `~/.claude/skills/synced`. The hub leaves them to the agent: `import` skips them, sync never touches them, and `skills list` shows them in a separate "built into <target>" group.
+Agents ship skills of their own: Codex keeps them in `~/.codex/skills/.system`, and the Claude desktop app syncs claude.ai skills into `~/.claude/skills/synced`. The hub leaves them to the agent: `import` skips them, sync never touches them, and `skills list` shows them in a separate "built into <target>" group, each marked with its agent in that agent's color.
 
 To give one of them to every agent, copy it into the hub:
 
@@ -215,7 +220,7 @@ agents-hub eject
 ## Roadmap
 
 - Workspaces you can launch an agent into, and switching between accounts
-- More agents: Cursor and others
+- More agents: Cursor, Windsurf and others
 - Per-project instructions and skills
 
 ## Contributing
