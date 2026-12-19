@@ -16,7 +16,7 @@ the next sync would replace or back up such edits.
 Read the live state first; do not rely on memory:
 
 - `agents-hub status --json` — the hub folder, every agent, and what waits for sync.
-- `agents-hub skills list --json` — every skill, where it comes from, whether it is enabled.
+- `agents-hub skills list --json` — every skill, where it comes from, whether it is enabled. Entries with `origin: agent` belong to an agent (`target`): the hub does not manage them.
 - The config is `agents-hub.yaml` in the hub folder: workspaces, their instructions and skill selection, remote sources.
 
 ## How a skill works
@@ -42,6 +42,7 @@ from remote sources and are kept up to date by the CLI.
 - Update remote sources: `agents-hub update --dry-run`, then `agents-hub update`
 - Turn skills off or on: `agents-hub skills disable <name...>`, `agents-hub skills enable <name...>`
 - Remove a skill: `agents-hub skills remove <name>` (`--yes` for a skill the user wrote)
+- Give an agent's own skill to every agent: `agents-hub skills share <name> --from <target>` (copies it into the hub)
 - Remove a whole remote source: `agents-hub remove owner/repo`
 - Create a skill: write `skills/<name>/SKILL.md` in the hub, then sync
 - Connect changes to the agents: `agents-hub sync --dry-run`, then `agents-hub sync`

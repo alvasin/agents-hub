@@ -18,6 +18,9 @@ export interface AgentAdapter {
 export interface ImportLayout {
   instructionsFile?: string
   skillsDir: string
+  // Folders, relative to the home, where the agent keeps skills it ships or syncs itself.
+  // The hub only lists them: it never imports, replaces or deletes them.
+  agentSkillsDirs?: string[]
 }
 
 export interface AdapterNotice {

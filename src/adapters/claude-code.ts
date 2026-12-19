@@ -11,7 +11,12 @@ export const claudeCodeAdapter: AgentAdapter = {
   id: 'claude-code',
   defaultHome: '~/.claude',
   homeEnv: 'CLAUDE_CONFIG_DIR',
-  importLayout: { instructionsFile: 'CLAUDE.md', skillsDir: 'skills' },
+  // The desktop app syncs claude.ai skills (pdf, docx, ...) into skills/synced/<account>.
+  importLayout: {
+    instructionsFile: 'CLAUDE.md',
+    skillsDir: 'skills',
+    agentSkillsDirs: ['skills/synced'],
+  },
   desiredState: (context) => [
     ...instructionEntries(context, 'CLAUDE.md', importInstructions),
     ...skillLinkEntries(context, join(context.home, 'skills')),

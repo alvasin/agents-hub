@@ -18,7 +18,11 @@ export const codexAdapter: AgentAdapter = {
   id: 'codex',
   defaultHome: '~/.codex',
   homeEnv: 'CODEX_HOME',
-  importLayout: { instructionsFile: 'AGENTS.md', skillsDir: 'skills' },
+  importLayout: {
+    instructionsFile: 'AGENTS.md',
+    skillsDir: 'skills',
+    agentSkillsDirs: ['skills/.system'],
+  },
   desiredState: (context) => {
     const { skillsLocation } = parseAdapterOptions(optionsSchema, context)
     const instructions = instructionEntries(context, 'AGENTS.md', composeInstructions)

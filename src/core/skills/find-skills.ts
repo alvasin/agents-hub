@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { inspectPath } from '../../platform/links/inspect'
 import type { Logger } from '../../platform/log/logger'
-import type { Skill, SkillOrigin, SkillRoot } from './skill'
+import type { Skill, SkillFolder, SkillRoot } from './skill'
 import { parseSkillFrontmatter } from './skill-frontmatter'
 
 export const SKILL_FILE = 'SKILL.md'
@@ -16,18 +16,24 @@ export async function findSkills(root: SkillRoot, logger: Logger): Promise<Skill
     return []
   }
 
-  const skills: Skill[] = []
-  await searchFolder(root.dir, 0, root, skills, logger)
-  logger.debug(`found ${skills.length} skills in ${root.dir}`)
+  const folders = await findSkillFolders(root.dir, logger)
+  logger.debug(`found ${folders.length} skills in ${root.dir}`)
 
-  return skills
+  return folders.map((folder) => ({ ...folder, origin: root.origin }))
+}
+
+// The folder must exist: callers decide whether a missing one deserves a warning.
+export async function findSkillFolders(dir: string, logger: Logger): Promise<SkillFolder[]> {
+  const folders: SkillFolder[] = []
+  await searchFolder(dir, 0, folders, logger)
+
+  return folders
 }
 
 async function searchFolder(
   dir: string,
   depth: number,
-  root: SkillRoot,
-  skills: Skill[],
+  skills: SkillFolder[],
   logger: Logger,
 ): Promise<void> {
   const entries = await readdir(dir, { withFileTypes: true })
@@ -35,7 +41,7 @@ async function searchFolder(
   const isRoot = depth === 0
 
   if (hasSkillFile && !isRoot) {
-    skills.push(await readSkill(dir, root.origin, logger))
+    skills.push(await readSkill(dir, logger))
     return
   }
 
@@ -49,7 +55,7 @@ async function searchFolder(
     .sort()
 
   for (const name of subfolders) {
-    await searchFolder(join(dir, name), depth + 1, root, skills, logger)
+    await searchFolder(join(dir, name), depth + 1, skills, logger)
   }
 }
 
@@ -61,12 +67,12 @@ function isIgnoredFolder(name: string): boolean {
   return isHidden || isArchived || isDependencies
 }
 
-async function readSkill(dir: string, origin: SkillOrigin, logger: Logger): Promise<Skill> {
+async function readSkill(dir: string, logger: Logger): Promise<SkillFolder> {
   const name = basename(dir)
   const content = await readFile(join(dir, SKILL_FILE), 'utf8')
   const description = readDescription(content, dir, logger)
 
-  return { name, dir, origin, description }
+  return { name, dir, description }
 }
 
 function readDescription(content: string, dir: string, logger: Logger): string | undefined {

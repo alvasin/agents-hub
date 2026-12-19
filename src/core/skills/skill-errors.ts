@@ -30,3 +30,24 @@ export function sourceWouldBeEmpty(sourceId: string): HubError {
     { sourceId },
   )
 }
+
+export function skillExists(name: string): HubError {
+  return new HubError('SKILL_EXISTS', `The hub already has a skill named "${name}"`, { name })
+}
+
+export function agentSkillUnknown(name: string, targetId?: string): HubError {
+  const where = targetId === undefined ? 'any agent' : `target "${targetId}"`
+
+  return new HubError('AGENT_SKILL_UNKNOWN', `No agent skill "${name}" in ${where}`, {
+    name,
+    targetId,
+  })
+}
+
+export function agentSkillAmbiguous(name: string, targetIds: string[]): HubError {
+  return new HubError(
+    'AGENT_SKILL_AMBIGUOUS',
+    `Several agents have a skill named "${name}"; choose one with --from <target>`,
+    { name, targetIds },
+  )
+}
