@@ -17,6 +17,7 @@ import { agentSkillAmbiguous, agentSkillUnknown, skillExists } from './skill-err
 // the hub's own built-in skills (sources.builtin), which the hub gives to every agent.
 export interface AgentSkill extends SkillFolder {
   targetId: string
+  agent: string
 }
 
 export async function findAgentSkills(
@@ -41,7 +42,9 @@ export async function findAgentSkills(
       }
 
       const folders = await findSkillFolders(dir, log)
-      skills.push(...folders.map((folder) => ({ ...folder, targetId: target.id })))
+      skills.push(
+        ...folders.map((folder) => ({ ...folder, targetId: target.id, agent: target.agent })),
+      )
     }
   }
 

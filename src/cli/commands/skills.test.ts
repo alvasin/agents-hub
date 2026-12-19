@@ -117,6 +117,6 @@ it('lists agent skills in their own group', async () => {
     'seo  local  enabled',
     '',
     'built into codex (the hub leaves them to the agent):',
-    '  imagegen',
+    '  imagegen (codex)',
   ])
 })

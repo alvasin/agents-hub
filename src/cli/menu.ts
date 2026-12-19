@@ -144,7 +144,7 @@ async function selectSkillAction(io: CliIo, options: GlobalOptions): Promise<str
     }))
     const agentOptions = agentSkills.map((skill, index) => ({
       value: `${AGENT_SKILL_PREFIX}${index}`,
-      label: `${skill.name}  (built into ${skill.targetId})`,
+      label: `${skill.name}  ${io.theme.agent(skill.agent, `(${skill.targetId})`)}`,
       hint: 'belongs to the agent; can be shared with every agent',
     }))
     const name = await io.prompts.select('Choose a skill', [...hubOptions, ...agentOptions])
