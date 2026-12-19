@@ -49,7 +49,7 @@ describe('loadHubConfig', () => {
 
     const config = await loadHubConfig(context)
 
-    expect(config.sources).toEqual({ local: ['skills'], remote: [] })
+    expect(config.sources).toEqual({ local: ['skills'], remote: [], builtin: [] })
     expect(config.sync).toEqual({ auto: true })
     expect(config.workspaces.personal?.skills).toBe('*')
     expect(config.workspaces.work?.skills).toEqual({ exclude: ['humanizer-ru'] })

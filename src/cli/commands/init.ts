@@ -6,7 +6,9 @@ import type { HookResult } from '../../core/init/git-hooks'
 import { initHub } from '../../core/init/init-hub'
 import type { CliIo } from '../cli-io'
 import { createCliContext } from '../create-context'
+import { runOnboarding } from '../onboarding'
 import { renderImport } from '../output'
+import { isInteractive } from '../prompts'
 import { EXIT_OK, runCommand } from '../run-command'
 
 interface InitCommandOptions {
@@ -27,12 +29,18 @@ export function registerInitCommand(
 ): void {
   program
     .command('init')
-    .argument('[dir]', 'hub folder', '.')
+    .argument('[dir]', 'hub folder; without it a terminal opens the setup wizard (default: ".")')
     .description('create a hub (or register an existing one) and remember its folder')
     .option('--no-import', 'do not copy what the agents already have into the hub')
     .action(
       runCommand<InitCommandOptions>(io, setExitCode, async (options, args) => {
-        const dir = String(args[0])
+        const dirArgument = args[0]
+        if (dirArgument === undefined && isInteractive(io, options)) {
+          await runOnboarding(io, options)
+          return EXIT_OK
+        }
+
+        const dir = dirArgument === undefined ? '.' : String(dirArgument)
         const context = await createCliContext({ ...options, hub: resolve(io.cwd, dir) }, io)
         const result = await initHub(context)
         let imported: ImportPlan | undefined

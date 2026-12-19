@@ -3,11 +3,11 @@ import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useTempDir } from '../../testing/temp-dir'
 import { createTestContext } from '../../testing/test-context'
-import { SHARED_CONFIG_FILE } from '../config/load-config'
+import { loadHubConfig, SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
 import { findHubDir } from '../hub-location'
 import { installSyncHooks } from './git-hooks'
-import { initHub } from './init-hub'
+import { findInstalledAgents, hasHubConfig, initHub } from './init-hub'
 
 const tempDir = useTempDir('init')
 let hubDir: string
@@ -32,6 +32,24 @@ function readHubFile(name: string): string {
 }
 
 describe('initHub', () => {
+  it('writes the selected agents in order, including opt-in agents', async () => {
+    await initHub(context, { agents: ['agents-shared', 'codex', 'claude-code'] })
+
+    expect(readHubFile(SHARED_CONFIG_FILE)).toContain('- { agent: codex, workspace: personal }')
+    const { targets } = await loadHubConfig(context)
+    expect(targets).toMatchObject([
+      { agent: 'agents-shared', workspace: 'personal' },
+      { agent: 'codex', workspace: 'personal' },
+      { agent: 'claude-code', workspace: 'personal' },
+    ])
+  })
+
+  it('writes no targets for an empty selection', async () => {
+    await initHub(context, { agents: [] })
+
+    expect((await loadHubConfig(context)).targets).toEqual([])
+  })
+
   it('creates a hub with targets for installed agents and remembers its folder', async () => {
     const result = await initHub(context)
 
@@ -48,7 +66,7 @@ describe('initHub', () => {
     writeFileSync(join(hubDir, SHARED_CONFIG_FILE), 'version: 1\nworkspaces: {}\n')
     writeFileSync(join(hubDir, '.gitignore'), 'node_modules/')
 
-    const result = await initHub(context)
+    const result = await initHub(context, { agents: ['agents-shared'] })
 
     expect(readHubFile(SHARED_CONFIG_FILE)).toBe('version: 1\nworkspaces: {}\n')
     expect(readHubFile('.gitignore')).toBe('node_modules/\n.hub/\nagents-hub.local.yaml\n')
@@ -94,5 +112,24 @@ describe('initHub', () => {
     const result = await initHub(context)
 
     expect(result.hooks?.map((hook) => hook.change)).toEqual(['removed', 'removed'])
+  })
+})
+
+describe('findInstalledAgents', () => {
+  it('finds installed agents with resolved homes and opt-in flags', async () => {
+    expect(await findInstalledAgents(context)).toEqual([
+      { id: 'codex', home: join(userHome, '.codex'), isOptIn: false },
+      { id: 'agents-shared', home: join(userHome, '.agents'), isOptIn: true },
+    ])
+  })
+})
+
+describe('hasHubConfig', () => {
+  it('detects a hub config in the given folder', async () => {
+    expect(await hasHubConfig(hubDir)).toBe(false)
+
+    await initHub(context)
+
+    expect(await hasHubConfig(hubDir)).toBe(true)
   })
 })

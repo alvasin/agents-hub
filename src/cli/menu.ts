@@ -121,7 +121,7 @@ async function selectSkillAction(io: CliIo, options: GlobalOptions): Promise<str
       skills.map((skill) => ({
         value: skill.name,
         label: isSkillEnabled(selector, skill.name) ? skill.name : `${skill.name}  (disabled)`,
-        hint: skill.origin.kind === 'remote' ? skill.origin.source : 'local',
+        hint: skill.origin.kind === 'remote' ? skill.origin.source : skill.origin.kind,
       })),
     )
     if (name === undefined) {

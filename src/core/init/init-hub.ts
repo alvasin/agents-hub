@@ -15,6 +15,16 @@ const SKILLS_DIR = 'skills'
 // Machine state and machine-specific settings stay out of the hub repository.
 const IGNORED_ENTRIES = ['.hub/', LOCAL_CONFIG_FILE]
 
+export interface InstalledAgent {
+  id: string
+  home: string
+  isOptIn: boolean
+}
+
+export interface InitOptions {
+  agents?: string[]
+}
+
 export interface InitResult {
   created: string[]
   pathFile: string
@@ -23,7 +33,7 @@ export interface InitResult {
 }
 
 // Safe to run again: it only adds what is missing and never overwrites the user's files.
-export async function initHub(context: HubContext): Promise<InitResult> {
+export async function initHub(context: HubContext, options?: InitOptions): Promise<InitResult> {
   const { hubDir } = context
   const created: string[] = []
 
@@ -35,7 +45,7 @@ export async function initHub(context: HubContext): Promise<InitResult> {
   )
   await createFileIfMissing(
     join(hubDir, SHARED_CONFIG_FILE),
-    await renderDefaultConfig(context),
+    await renderInitialConfig(context, options),
     created,
   )
   await addIgnoredEntries(join(hubDir, '.gitignore'), created)
@@ -54,23 +64,35 @@ export async function initHub(context: HubContext): Promise<InitResult> {
   return { created, pathFile, hooks: await removeSyncHooks(hubDir) }
 }
 
-// Only agents whose home already exists get a target; others would be skipped on every sync.
-async function renderDefaultConfig(context: HubContext): Promise<string> {
-  const installedAgents: string[] = []
-  for (const adapter of listAdapters()) {
-    if (adapter.isOptIn === true) {
-      continue
-    }
+export async function hasHubConfig(dir: string): Promise<boolean> {
+  const state = await inspectPath(join(dir, SHARED_CONFIG_FILE))
 
+  return state.kind === 'file'
+}
+
+// Default targets need an existing agent home or they would be skipped on every sync.
+export async function findInstalledAgents(context: HubContext): Promise<InstalledAgent[]> {
+  const installedAgents: InstalledAgent[] = []
+  for (const adapter of listAdapters()) {
     const home = resolveTargetHome(undefined, adapter, context)
     if (await hasHome(home)) {
-      installedAgents.push(adapter.id)
+      installedAgents.push({ id: adapter.id, home, isOptIn: adapter.isOptIn === true })
     }
   }
 
+  return installedAgents
+}
+
+async function renderInitialConfig(context: HubContext, options?: InitOptions): Promise<string> {
+  let agents = options?.agents
+  if (agents === undefined) {
+    const installed = await findInstalledAgents(context)
+    agents = installed.filter((agent) => !agent.isOptIn).map((agent) => agent.id)
+  }
+
   let targets = 'targets: []'
-  if (installedAgents.length > 0) {
-    const lines = installedAgents.map((agent) => `  - { agent: ${agent}, workspace: personal }`)
+  if (agents.length > 0) {
+    const lines = agents.map((agent) => `  - { agent: ${agent}, workspace: personal }`)
     targets = ['targets:', ...lines].join('\n')
   }
 

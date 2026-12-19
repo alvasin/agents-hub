@@ -18,8 +18,13 @@ export interface Prompts {
   confirm(message: string): Promise<boolean | undefined>
   spinner(message: string): Spinner
   note(lines: string[], title: string): void
-  text(message: string): Promise<string | undefined>
+  text(message: string, options?: { defaultValue?: string }): Promise<string | undefined>
   select(message: string, options: SelectOption[]): Promise<string | undefined>
+  multiselect(
+    message: string,
+    options: SelectOption[],
+    initialValues: string[],
+  ): Promise<string[] | undefined>
 }
 
 export const prompts: Prompts = {
@@ -44,15 +49,29 @@ export const prompts: Prompts = {
   note(lines, title) {
     clack.note(lines.join('\n'), title)
   },
-  async text(message) {
+  async text(message, options) {
+    const defaultValue = options?.defaultValue
     const answer = await clack.text({
       message,
-      validate: (value) => (value?.trim() ? undefined : 'Enter a value.'),
+      placeholder: defaultValue,
+      defaultValue,
+      validate(value) {
+        const isDefaultAccepted = !value && defaultValue !== undefined
+        if (isDefaultAccepted) {
+          return undefined
+        }
+
+        return value?.trim() ? undefined : 'Enter a value.'
+      },
     })
     return clack.isCancel(answer) ? undefined : answer
   },
   async select(message, options) {
     const answer = await clack.select({ message, options })
+    return clack.isCancel(answer) ? undefined : answer
+  },
+  async multiselect(message, options, initialValues) {
+    const answer = await clack.multiselect({ message, options, initialValues, required: false })
     return clack.isCancel(answer) ? undefined : answer
   },
 }

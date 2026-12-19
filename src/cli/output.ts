@@ -2,7 +2,12 @@ import { relative } from 'node:path'
 import type { Diagnostic, DiagnosticLevel } from '../core/diagnose-hub'
 import type { EjectPlan } from '../core/eject/eject-agents'
 import type { EjectChange } from '../core/eject/plan-eject'
-import type { ImportPlan, ImportSkipReason } from '../core/import/plan-import'
+import type {
+  ImportItem,
+  ImportPlan,
+  ImportSkip,
+  ImportSkipReason,
+} from '../core/import/plan-import'
 import type { SearchOutcome } from '../core/search/search-skills'
 import type { SourceUpdate } from '../core/sources/manage-sources'
 import type { ApplyResult } from '../core/sync/apply-plan'
@@ -208,20 +213,29 @@ const IMPORT_SKIP_TEXT = {
   'broken-link': 'the link points nowhere, not imported',
 } satisfies Record<ImportSkipReason, string>
 
+export function renderImportWarnings(skipped: ImportSkip[], theme: Theme): string[] {
+  return skipped.map((skip) =>
+    theme.warning(`${skip.targetId}: ! ${skip.path}: ${IMPORT_SKIP_TEXT[skip.reason]}`),
+  )
+}
+
+export function renderImportItems(items: ImportItem[], theme: Theme): string[] {
+  return items.map((item) => {
+    const what = item.kind === 'instructions' ? item.destination : `skill ${item.name}`
+    const mark = item.isNew ? theme.success('+') : theme.muted('=')
+    return `${item.targetId}: ${mark} ${what} ${theme.muted(`(from ${item.original})`)}`
+  })
+}
+
 export function renderImport(plan: ImportPlan, theme: Theme): string[] {
   if (plan.items.length === 0 && plan.skipped.length === 0) {
     return [theme.muted('nothing to import')]
   }
 
-  const lines: string[] = []
-  for (const item of plan.items) {
-    const what = item.kind === 'instructions' ? item.destination : `skill ${item.name}`
-    const mark = item.isNew ? theme.success('+') : theme.muted('=')
-    lines.push(`${item.targetId}: ${mark} ${what} ${theme.muted(`(from ${item.original})`)}`)
-  }
-  for (const skip of plan.skipped) {
-    lines.push(theme.warning(`${skip.targetId}: ! ${skip.path}: ${IMPORT_SKIP_TEXT[skip.reason]}`))
-  }
+  const lines = [
+    ...renderImportItems(plan.items, theme),
+    ...renderImportWarnings(plan.skipped, theme),
+  ]
 
   if (plan.items.length > 0) {
     lines.push(

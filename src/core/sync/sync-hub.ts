@@ -5,6 +5,7 @@ import { HubError } from '../../platform/errors'
 import type { CreateLink } from '../../platform/links/link-directory'
 import { type HubConfig, loadHubConfig, type Target } from '../config/load-config'
 import type { HubContext } from '../context'
+import { restoreBuiltinSkills } from '../skills/builtin-skills'
 import { findHubSkills } from '../skills/hub-skills'
 import type { Skill } from '../skills/skill'
 import { type RestoredSource, restoreSources } from '../sources/restore-sources'
@@ -66,6 +67,7 @@ export async function syncHub(context: HubContext, options: SyncOptions): Promis
       return []
     }
 
+    await restoreBuiltinSkills(config.sources.builtin, context)
     const prepared = await prepareTargets(config, sources, targets, context)
     return applyTargets(prepared, context, options)
   })
@@ -116,7 +118,7 @@ async function prepareTargets(
   context: HubContext,
 ): Promise<PreparedTarget[]> {
   const log = context.logger.child('sync')
-  const skills = await findHubSkills(config.sources.local, sources, context)
+  const skills = await findHubSkills(config.sources.local, config.sources.builtin, sources, context)
   const workspaces = new Map<string, ResolvedWorkspace>()
   const configuredAgents = config.targets.map((target) => target.agent)
   const prepared: PreparedTarget[] = []
