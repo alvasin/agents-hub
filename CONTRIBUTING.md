@@ -16,6 +16,10 @@ pnpm build
 
 Install the git hooks once with `pnpm hooks` (lefthook): before a commit Biome checks and fixes the staged files and `pnpm typecheck` runs, the commit message is checked by commitlint, and `pnpm test` runs before a push. CI runs the full set of checks, including `pnpm build`.
 
+### The agents-hub skill
+
+`skills/agents-hub/SKILL.md` is shipped with the package and teaches AI agents to use the CLI. When a change adds, renames or removes a command or option, or changes behavior the skill describes, update the skill in the same pull request. `src/cli/agents-hub-skill.test.ts` checks that every command and option the skill mentions exists, and that every command is either described there or listed in `LEFT_OUT_COMMANDS` on purpose.
+
 ## Branches and pull requests
 
 `main` is protected: every change lands through a pull request, and only after CI passes on all operating systems and Node.js versions.
