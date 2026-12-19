@@ -139,3 +139,28 @@ describe('importAgents', () => {
     expect(plan.items).toEqual([])
   })
 })
+
+describe.each([
+  ['gemini-cli', 'GEMINI.md'],
+  ['copilot-cli', 'copilot-instructions.md'],
+  ['opencode', 'AGENTS.md'],
+])('%s import and sync', (agent, instructionsFile) => {
+  it('imports existing files and connects them to the hub', async () => {
+    const home = join(tempDir(), agent)
+    mkdirSync(home)
+    writeFileSync(join(home, instructionsFile), '# new rules\n')
+    writeSkill(join(home, 'skills', 'review'), '# review')
+    writeFileSync(
+      join(hubDir, LOCAL_CONFIG_FILE),
+      `targets:\n  - { agent: ${agent}, workspace: personal, home: ${JSON.stringify(home)} }\n`,
+    )
+    await importAgents(context, { dryRun: false, targetIds: [] })
+    expect(readFileSync(join(hubDir, 'instructions', `${agent}.md`), 'utf8')).toBe('# new rules\n')
+    expect(readFileSync(join(hubDir, 'skills', 'review', 'SKILL.md'), 'utf8')).toBe('# review')
+
+    const outcomes = await syncHub(context, { dryRun: false, targetIds: [], now: new Date() })
+    expect(outcomes.map((outcome) => outcome.kind)).toEqual(['applied'])
+    expect(readFileSync(join(home, instructionsFile), 'utf8')).toContain('# new rules')
+    expect((await inspectPath(join(home, 'skills', 'review'))).kind).toBe('link')
+  })
+})

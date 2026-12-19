@@ -1,0 +1,22 @@
+import { join } from 'node:path'
+import type { AgentAdapter } from './agent-adapter'
+import {
+  composeInstructions,
+  instructionEntries,
+  sharedSkillsNotices,
+  skillLinkEntries,
+} from './agent-files'
+import { agentsSharedAdapter } from './agents-shared'
+
+export const copilotCliAdapter: AgentAdapter = {
+  id: 'copilot-cli',
+  defaultHome: '~/.copilot',
+  homeEnv: 'COPILOT_HOME',
+  importLayout: { instructionsFile: 'copilot-instructions.md', skillsDir: 'skills' },
+  desiredState: (context) => [
+    ...instructionEntries(context, 'copilot-instructions.md', composeInstructions),
+    ...skillLinkEntries(context, join(context.home, 'skills')),
+  ],
+  notices: (context) =>
+    sharedSkillsNotices(context, 'COPILOT_SKILLS_DUPLICATED', 'Copilot CLI', [agentsSharedAdapter]),
+}

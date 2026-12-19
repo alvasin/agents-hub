@@ -23,7 +23,7 @@ Claude Code reads `CLAUDE.md` and `~/.claude/skills`. Codex reads `AGENTS.md` an
 agents-hub keeps one copy in a folder you own, usually a git repository, and links it into each agent. Edit a skill in the hub and every agent sees the change right away.
 
 > [!NOTE]
-> agents-hub is in beta. It supports Claude Code and Codex today. More agents are on the [roadmap](#roadmap).
+> agents-hub is in beta. It supports Claude Code, Codex, Gemini CLI, GitHub Copilot CLI and OpenCode today. More agents are on the [roadmap](#roadmap).
 
 ## Highlights
 
@@ -203,7 +203,7 @@ agents-hub eject
 ## Roadmap
 
 - Workspaces you can launch an agent into, and switching between accounts
-- More agents: Gemini CLI, Cursor, GitHub Copilot and others
+- More agents: Cursor and others
 - Per-project instructions and skills
 
 ## Contributing

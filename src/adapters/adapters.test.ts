@@ -131,3 +131,64 @@ describe('getAdapter', () => {
     )
   })
 })
+
+describe.each([
+  ['gemini-cli', '~/.gemini', 'GEMINI.md', 'GEMINI_SKILLS_DUPLICATED'],
+  ['copilot-cli', '~/.copilot', 'copilot-instructions.md', 'COPILOT_SKILLS_DUPLICATED'],
+  ['opencode', '~/.config/opencode', 'AGENTS.md', 'OPENCODE_SKILLS_DUPLICATED'],
+])('%s adapter', (id, defaultHome, instructionsFile, noticeCode) => {
+  it('composes instructions and links skills in its own home', () => {
+    const adapter = getAdapter(id)
+    expect(adapter.defaultHome).toBe(defaultHome)
+    expect(adapter.importLayout).toEqual({ instructionsFile, skillsDir: 'skills' })
+    expect(adapter.desiredState(contextWith())).toEqual([
+      {
+        kind: 'file',
+        path: join(home, instructionsFile),
+        content: expect.stringContaining('# base\n\n# work'),
+      },
+      { kind: 'link', path: join(home, 'skills', 'seo'), target: '/hub/skills/seo' },
+    ])
+    expect(adapter.desiredState(contextWith({ instructions: [], skills: [] }))).toEqual([])
+  })
+
+  it('warns about shared skills only when both locations are configured', () => {
+    const adapter = getAdapter(id)
+    const configuredAgents = [id, 'agents-shared']
+    expect(adapter.notices?.(contextWith({ configuredAgents }))).toMatchObject([
+      { code: noticeCode },
+    ])
+    expect(adapter.notices?.(contextWith())).toEqual([])
+    expect(adapter.notices?.(contextWith({ configuredAgents, skills: [] }))).toEqual([])
+  })
+})
+
+describe('shared skill sources', () => {
+  it('warns OpenCode about Claude Code alone and lists both sources when configured', () => {
+    const adapter = getAdapter('opencode')
+    const claudeOnly = contextWith({ configuredAgents: ['opencode', 'claude-code'] })
+    const both = contextWith({ configuredAgents: ['opencode', 'claude-code', 'agents-shared'] })
+    const onlyOpenCode = contextWith({ configuredAgents: ['opencode'] })
+
+    expect(adapter.notices?.(claudeOnly)).toEqual([
+      {
+        code: 'OPENCODE_SKILLS_DUPLICATED',
+        message: expect.stringContaining('claude-code (~/.claude/skills)'),
+      },
+    ])
+    expect(adapter.notices?.(claudeOnly)?.[0]?.message).not.toContain('agents-shared')
+    expect(adapter.notices?.(both)?.[0]?.message).toContain('agents-shared (~/.agents/skills)')
+    expect(adapter.notices?.(both)?.[0]?.message).toContain('claude-code (~/.claude/skills)')
+    expect(adapter.notices?.(both)?.[0]?.message).toContain('skills: []')
+    expect(adapter.notices?.(onlyOpenCode)).toEqual([])
+  })
+
+  it.each(['gemini-cli', 'copilot-cli'])(
+    '%s does not discover global Claude Code skills by default',
+    (id) => {
+      expect(
+        getAdapter(id).notices?.(contextWith({ configuredAgents: [id, 'claude-code'] })),
+      ).toEqual([])
+    },
+  )
+})
