@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useTempDir } from '../../testing/temp-dir'
 import { createTestContext, createTestLogger } from '../../testing/test-context'
+import { setBuiltinSkills } from '../config/edit-config'
+import { SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
 import { BUILTIN_SKILLS_DIR, findBuiltinSkills, restoreBuiltinSkills } from './builtin-skills'
 
@@ -51,5 +53,16 @@ describe('builtin skills', () => {
 
     expect(readFileSync(copyFile, 'utf8')).toBe(shipped)
     expect(shipped).toContain('name: agents-hub')
+  })
+
+  it('drops the builtin key from the config when the last skill goes', async () => {
+    const configFile = join(context.hubDir, SHARED_CONFIG_FILE)
+    writeFileSync(configFile, 'version: 1\nworkspaces: {}\n')
+
+    await setBuiltinSkills(context, ['agents-hub'])
+    expect(readFileSync(configFile, 'utf8')).toContain('builtin: [ agents-hub ]')
+
+    await setBuiltinSkills(context, [])
+    expect(readFileSync(configFile, 'utf8')).not.toContain('builtin')
   })
 })

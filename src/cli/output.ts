@@ -68,6 +68,10 @@ export function renderStatus(
   manifest: Manifest,
   theme: Theme,
 ): string[] {
+  if (outcomes.length === 0) {
+    return [theme.muted('No agents are connected. Run "agents-hub" to set them up.')]
+  }
+
   const lines: string[] = []
 
   for (const outcome of outcomes) {

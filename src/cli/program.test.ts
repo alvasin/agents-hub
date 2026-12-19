@@ -375,6 +375,14 @@ describe('status command', () => {
 
     expect(result.stdout).toEqual([`codex (${codexHome})`, '  1 up to date', '  update AGENTS.md'])
   })
+
+  it('says that no agents are connected instead of printing nothing', async () => {
+    writeFileSync(join(hubDir, LOCAL_CONFIG_FILE), 'targets: []\n')
+
+    const result = await run(['--hub', hubDir, 'status'])
+
+    expect(result.stdout).toEqual(['No agents are connected. Run "agents-hub" to set them up.'])
+  })
 })
 
 describe('import command', () => {

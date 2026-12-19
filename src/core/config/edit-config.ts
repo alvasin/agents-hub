@@ -145,6 +145,11 @@ export async function setBuiltinSkills(context: HubContext, names: string[]): Pr
       return false
     }
 
+    // The last one removed takes the key with it, so the config does not keep "builtin: []".
+    if (names.length === 0) {
+      return document.deleteIn(['sources', 'builtin'])
+    }
+
     const node = document.createNode(names)
     if (isCollection(node)) {
       node.flow = true
