@@ -5,7 +5,8 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: read
+  # Write access lets the job create the GitHub release page for the tag.
+  contents: write
   # Trusted publishing: npm exchanges the GitHub OIDC token, so no npm token is stored.
   id-token: write
 
@@ -34,3 +35,15 @@ jobs:
       # Trusted publishing needs a recent npm.
       - run: npm install -g npm@latest
       - run: npm publish --provenance
+      # The release page takes its notes from this version's CHANGELOG section.
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v heading="## [${version}]" 'index($0, heading) == 1 { found = 1; next } found && /^## \[/ { exit } found' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "CHANGELOG.md has no section for ${version}"
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file release-notes.md
