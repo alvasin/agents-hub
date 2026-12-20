@@ -8,6 +8,7 @@ import type { CliIo } from './cli-io'
 import { createCliContext, type GlobalOptions } from './create-context'
 import { globalCommandOptions } from './prompts'
 import { reportError } from './run-command'
+import { AGENT_SKILL_PREFIX, buildSkillMenuOptions } from './skill-menu-options'
 
 const MENU_OPTIONS = [
   {
@@ -108,9 +109,6 @@ function overrideExits(command: Command): void {
   }
 }
 
-// Hub skill names never contain a colon, so the prefix cannot clash with one.
-const AGENT_SKILL_PREFIX = 'agent-skill:'
-
 async function selectAgentSkillAction(io: CliIo, skill: AgentSkill): Promise<string[] | undefined> {
   const action = await io.prompts.select(`What to do with ${skill.name}?`, [
     {
@@ -137,17 +135,8 @@ async function selectSkillAction(io: CliIo, options: GlobalOptions): Promise<str
       return undefined
     }
 
-    const hubOptions = skills.map((skill) => ({
-      value: skill.name,
-      label: isSkillEnabled(selector, skill.name) ? skill.name : `${skill.name}  (disabled)`,
-      hint: skill.origin.kind === 'remote' ? skill.origin.source : skill.origin.kind,
-    }))
-    const agentOptions = agentSkills.map((skill, index) => ({
-      value: `${AGENT_SKILL_PREFIX}${index}`,
-      label: `${skill.name}  ${io.theme.agent(skill.agent, `(${skill.targetId})`)}`,
-      hint: 'belongs to the agent; can be shared with every agent',
-    }))
-    const name = await io.prompts.select('Choose a skill', [...hubOptions, ...agentOptions])
+    const skillOptions = buildSkillMenuOptions({ skills, selector, agentSkills, theme: io.theme })
+    const name = await io.prompts.select('Choose a skill', skillOptions)
     if (name === undefined) {
       return undefined
     }

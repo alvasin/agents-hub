@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 ## [Unreleased]
 
+### Changed
+
+- The Manage skills menu groups skills under headings: integrated skills such as `agents-hub` come first in the accent color, then the hub's skills, then each agent's own skills under a heading in the agent's color instead of a marker next to every skill.
+
 ## [0.3.0] - 2026-12-19
 
 ### Added
