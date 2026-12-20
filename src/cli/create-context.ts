@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import type { HubContext } from '../core/context'
 import { findHubDir } from '../core/hub-location'
+import { loadMachineSettings, type SettingsLookup } from '../core/machine-settings'
 import { createFileSink, removeOldLogFiles } from '../platform/log/file-sink'
 import { createLogger, type LogLevel, type LogSink } from '../platform/log/logger'
 import { getOsAdapter } from '../platform/os/os-adapter'
@@ -27,10 +28,15 @@ const LEVEL_ROLE = {
   error: 'error',
 } satisfies Record<LogLevel, ColorRole>
 
+// Machine settings and the hub path live in the tool's config folder, found the same way.
+export function getMachineLookup(io: CliIo): SettingsLookup {
+  return { environment: { homeDir: io.homeDir, env: io.env }, os: getOsAdapter() }
+}
+
 export async function createCliContext(options: GlobalOptions, io: CliIo): Promise<HubContext> {
-  const environment = { homeDir: io.homeDir, env: io.env }
-  const os = getOsAdapter()
-  const terminalSink = createTerminalSink(io, getTerminalLevel(options))
+  const { environment, os } = getMachineLookup(io)
+  const settings = await loadMachineSettings({ environment, os })
+  const terminalSink = createTerminalSink(io, getTerminalLevel(options, settings.isDebug))
 
   let hubDir: string
   try {
@@ -53,8 +59,9 @@ export async function createCliContext(options: GlobalOptions, io: CliIo): Promi
 }
 
 // The full story always goes to the log file; the terminal shows only what needs attention.
-function getTerminalLevel(options: GlobalOptions): LogLevel {
-  if (options.verbose === true) {
+function getTerminalLevel(options: GlobalOptions, isDebug: boolean): LogLevel {
+  const isDetailed = options.verbose === true || isDebug
+  if (isDetailed) {
     return 'debug'
   }
 

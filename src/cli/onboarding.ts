@@ -6,7 +6,6 @@ import type { ImportItem, ImportMode } from '../core/import/plan-import'
 import { hasGitRepository } from '../core/init/git-hooks'
 import { createGitRepository } from '../core/init/git-repository'
 import { findInstalledAgents, hasHubConfig, initHub } from '../core/init/init-hub'
-import { findAgentSkills } from '../core/skills/agent-skills'
 import { AGENTS_HUB_SKILL } from '../core/skills/builtin-skills'
 import { syncHub } from '../core/sync/sync-hub'
 import { HubError } from '../platform/errors'
@@ -138,7 +137,6 @@ async function setupGit(io: CliIo, hubDir: string): Promise<'cancelled' | 'done'
 }
 
 async function importExisting(io: CliIo, context: HubContext): Promise<'cancelled' | 'done'> {
-  await reportAgentSkills(io, context)
   const preview = await importAgents(context, { dryRun: true, targetIds: [] })
   // An agent whose skills all clash by name still has something to choose between.
   const findings = [...preview.items, ...preview.skipped]
@@ -162,22 +160,6 @@ async function importExisting(io: CliIo, context: HubContext): Promise<'cancelle
   }
 
   return 'done'
-}
-
-// Import leaves them out, so the user should know they exist and how to share one.
-async function reportAgentSkills(io: CliIo, context: HubContext): Promise<void> {
-  const skills = await findAgentSkills(context, await loadHubConfig(context))
-
-  const targetIds = [...new Set(skills.map((skill) => skill.targetId))]
-  for (const targetId of targetIds) {
-    const count = skills.filter((skill) => skill.targetId === targetId).length
-    io.stdout(
-      `${targetId} has ${formatCount(count, 'built-in skill')}; they stay with it and are not imported.`,
-    )
-  }
-  if (targetIds.length > 0) {
-    io.stdout('To give one to every agent: agents-hub skills share <name> --from <target>')
-  }
 }
 
 // Declining is a cancel: connecting without importing would replace the agents' files.

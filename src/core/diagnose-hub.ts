@@ -1,7 +1,7 @@
 import { HubError } from '../platform/errors'
 import type { HubContext } from './context'
 import { readManifest } from './sync/manifest'
-import { syncHub, type TargetOutcome } from './sync/sync-hub'
+import { SKILL_BUILT_INTO_AGENT, syncHub, type TargetOutcome } from './sync/sync-hub'
 
 export type DiagnosticLevel = 'ok' | 'warn' | 'error'
 
@@ -53,7 +53,8 @@ function diagnoseOutcome(outcome: TargetOutcome): Diagnostic[] {
 
   const { targetId, home, operations } = outcome.plan
   const diagnostics: Diagnostic[] = outcome.notices.map((notice) => ({
-    level: 'warn',
+    // Leaving a skill to the agent that ships it is by design, not a problem.
+    level: notice.code === SKILL_BUILT_INTO_AGENT ? 'ok' : 'warn',
     code: notice.code,
     message: notice.message,
     targetId,

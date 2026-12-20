@@ -4,23 +4,14 @@ import { createTheme } from './theme'
 
 const theme = createTheme(false)
 
-function agentSkill(name: string, targetId: string, agent: string) {
-  return { name, dir: `/home/${targetId}/${name}`, targetId, agent }
-}
-
 describe('skill menu options', () => {
-  it('puts built-in skills first and groups the rest under headings', () => {
+  it('puts built-in skills first, then the hub skills, each under a heading', () => {
     const options = buildSkillMenuOptions({
       skills: [
         { name: 'seo', dir: '/hub/seo', origin: { kind: 'local' } },
         { name: 'agents-hub', dir: '/hub/agents-hub', origin: { kind: 'builtin' } },
       ],
       selector: '*',
-      agentSkills: [
-        agentSkill('docs', 'claude-code', 'claude-code'),
-        agentSkill('docx', 'claude-code', 'claude-code'),
-        agentSkill('imagegen', 'codex', 'codex'),
-      ],
       theme,
     })
 
@@ -29,11 +20,6 @@ describe('skill menu options', () => {
       ['agents-hub', false],
       ['Hub skills', true],
       ['seo', false],
-      ['claude-code skills', true],
-      ['docs', false],
-      ['docx', false],
-      ['codex skills', true],
-      ['imagegen', false],
     ])
   })
 
@@ -41,7 +27,6 @@ describe('skill menu options', () => {
     const options = buildSkillMenuOptions({
       skills: [{ name: 'agents-hub', dir: '/hub/agents-hub', origin: { kind: 'builtin' } }],
       selector: '*',
-      agentSkills: [],
       theme: createTheme(true),
     })
 
@@ -52,7 +37,6 @@ describe('skill menu options', () => {
     const options = buildSkillMenuOptions({
       skills: [{ name: 'seo', dir: '/hub/seo', origin: { kind: 'local' } }],
       selector: [],
-      agentSkills: [],
       theme,
     })
 

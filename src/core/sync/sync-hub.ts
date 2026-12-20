@@ -5,6 +5,7 @@ import { HubError } from '../../platform/errors'
 import type { CreateLink } from '../../platform/links/link-directory'
 import { type HubConfig, loadHubConfig, type Target } from '../config/load-config'
 import type { HubContext } from '../context'
+import { findAgentSkillFolders } from '../skills/agent-skills'
 import { restoreBuiltinSkills } from '../skills/builtin-skills'
 import { findHubSkills } from '../skills/hub-skills'
 import type { Skill } from '../skills/skill'
@@ -135,21 +136,39 @@ async function prepareTargets(
     }
 
     const workspace = await getWorkspace(target.workspace, config, skills, workspaces, context)
+    // A skill the agent already ships would show up twice, so that agent keeps its own.
+    const agentSkillNames = new Set(
+      (await findAgentSkillFolders(home, adapter, log)).map((folder) => folder.name),
+    )
+    const shippedSkills = workspace.skills.filter((skill) => agentSkillNames.has(skill.name))
+    const placedSkills = workspace.skills.filter((skill) => !agentSkillNames.has(skill.name))
     const targetContext = {
       targetId: target.id,
       home,
       instructions: workspace.instructions,
-      skills: workspace.skills.map((skill) => ({ name: skill.name, dir: skill.dir })),
+      skills: placedSkills.map((skill) => ({ name: skill.name, dir: skill.dir })),
       options: target.options,
       configuredAgents,
       isAutoSync: config.sync.auto,
     }
     const desired = adapter.desiredState(targetContext)
-    const notices = adapter.notices?.(targetContext) ?? []
+    const notices = [
+      ...(adapter.notices?.(targetContext) ?? []),
+      ...shippedSkills.map((skill) => createShippedSkillNotice(skill.name, target.id)),
+    ]
     prepared.push({ kind: 'ready', targetId: target.id, home, desired, notices })
   }
 
   return prepared
+}
+
+export const SKILL_BUILT_INTO_AGENT = 'SKILL_BUILT_INTO_AGENT'
+
+function createShippedSkillNotice(name: string, targetId: string): AdapterNotice {
+  return {
+    code: SKILL_BUILT_INTO_AGENT,
+    message: `skill "${name}" is not linked into ${targetId}: the agent ships its own`,
+  }
 }
 
 // Several targets often share a workspace, so it is resolved once.

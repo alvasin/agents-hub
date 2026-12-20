@@ -1,4 +1,5 @@
 import { relative } from 'node:path'
+import type { AdapterNotice } from '../adapters/agent-adapter'
 import type { Diagnostic, DiagnosticLevel } from '../core/diagnose-hub'
 import type { EjectPlan } from '../core/eject/eject-agents'
 import type { EjectChange } from '../core/eject/plan-eject'
@@ -15,7 +16,7 @@ import type { ConflictKind } from '../core/sync/entry-state'
 import type { Manifest } from '../core/sync/manifest'
 import type { Operation } from '../core/sync/operation'
 import type { TargetPlan } from '../core/sync/plan-target'
-import type { TargetOutcome } from '../core/sync/sync-hub'
+import { SKILL_BUILT_INTO_AGENT, type TargetOutcome } from '../core/sync/sync-hub'
 import type { ColorRole, Theme } from './theme'
 
 export interface CopyWarning {
@@ -87,6 +88,7 @@ export function renderStatus(
       theme.muted(`  ${upToDateCount} up to date`),
     )
     lines.push(...renderPending(plan, theme))
+    lines.push(...renderShippedSkills(outcome.notices, theme))
 
     const copies = manifest.targets[plan.targetId]?.entries.filter((entry) => entry.kind === 'copy')
     for (const copy of copies ?? []) {
@@ -95,6 +97,13 @@ export function renderStatus(
   }
 
   return lines
+}
+
+// A hub skill the agent ships itself stays with the agent's copy; status says why it is missing.
+function renderShippedSkills(notices: AdapterNotice[], theme: Theme): string[] {
+  return notices
+    .filter((notice) => notice.code === SKILL_BUILT_INTO_AGENT)
+    .map((notice) => theme.muted(`  ${notice.message}`))
 }
 
 const DIAGNOSTIC_ROLE = {

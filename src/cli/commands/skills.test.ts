@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
+import { saveMachineSettings } from '../../core/machine-settings'
+import { getOsAdapter } from '../../platform/os/os-adapter'
 import { useTempDir } from '../../testing/temp-dir'
 import type { CliIo } from '../cli-io'
 import { createProgram } from '../program'
@@ -79,7 +81,7 @@ it('shortens long descriptions to one line', () => {
   expect(shortened.endsWith('…')).toBe(true)
 })
 
-it('lists agent skills in their own group', async () => {
+it('lists skills agents ship themselves only in debug mode', async () => {
   const hub = tempDir()
   const codexHome = join(hub, 'codex')
   mkdirSync(join(hub, 'skills', 'seo'), { recursive: true })
@@ -97,22 +99,26 @@ it('lists agent skills in their own group', async () => {
     homeDir: hub,
     env: {},
     stdout: (line) => output.push(line),
-    stderr: (line) => output.push(line),
+    // Debug mode also prints the detailed log to stderr.
+    stderr: () => {},
     now: () => new Date(),
     prompts,
     isInteractive: false,
     theme: createTheme(false),
   }
 
-  await createProgram(io, () => {}).parseAsync([
-    'node',
-    'agents-hub',
-    '--hub',
-    hub,
-    'skills',
-    'list',
-  ])
+  const listSkills = () =>
+    createProgram(io, () => {}).parseAsync(['node', 'agents-hub', '--hub', hub, 'skills', 'list'])
 
+  await listSkills()
+  expect(output).toEqual(['seo  local  enabled'])
+
+  output.length = 0
+  await saveMachineSettings(
+    { isDebug: true },
+    { environment: { homeDir: hub, env: {} }, os: getOsAdapter() },
+  )
+  await listSkills()
   expect(output).toEqual([
     'seo  local  enabled',
     '',

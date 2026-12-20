@@ -5,9 +5,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 ## [Unreleased]
 
+### Added
+
+- Settings of this computer, kept outside the hub in the tool's config folder: `agents-hub settings` shows them, `agents-hub settings debug on|off` switches debug mode, and the menu has a Settings entry. Debug mode lists the skills agents ship themselves in `skills list` and prints the detailed log.
+
 ### Changed
 
-- The Manage skills menu groups skills under headings: integrated skills such as `agents-hub` come first in the accent color, then the hub's skills, then each agent's own skills under a heading in the agent's color instead of a marker next to every skill.
+- Skills agents ship themselves (Codex `.system`, Claude `synced`) are left entirely to the agent: the Manage skills menu, `skills list` and the setup wizard no longer show them.
+- Sync does not link a hub skill into an agent that ships a skill with the same name, so the agent does not show it twice; `status` and `doctor` say so.
+- The Manage skills menu groups skills under headings: integrated skills such as `agents-hub` come first in the accent color, then the hub's skills, each under a heading.
+
+### Removed
+
+- `skills share` and the menu's "Share with all agents": the agent rewrites its own skills, so a copy in the hub went stale and the agent showed the skill twice. To share one anyway, copy it into the hub's `skills/` folder; it then becomes your own skill.
 
 ## [0.3.0] - 2026-12-19
 

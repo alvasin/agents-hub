@@ -1,25 +1,22 @@
 import type { SkillSelector } from '../core/config/config-schema'
-import type { AgentSkill } from '../core/skills/agent-skills'
 import { isSkillEnabled } from '../core/skills/manage-skills'
 import type { Skill } from '../core/skills/skill'
 import type { SelectOption } from './prompts'
 import type { Theme } from './theme'
 
-// Hub skill names never contain a colon, so the prefixes cannot clash with one.
-export const AGENT_SKILL_PREFIX = 'agent-skill:'
+// Hub skill names never contain a colon, so the prefix cannot clash with one.
 const HEADING_PREFIX = 'heading:'
 
 export interface SkillMenuInput {
   skills: Skill[]
   selector: SkillSelector
-  agentSkills: AgentSkill[]
   theme: Theme
 }
 
-// Groups the skills under headings: the hub's built-in skills first, then the hub's own
-// skills, then each agent's skills under that agent's name.
+// Groups the skills the hub manages under headings: its built-in skills first, then its own.
+// Skills agents ship themselves are not listed: the hub cannot manage them.
 export function buildSkillMenuOptions(input: SkillMenuInput): SelectOption[] {
-  const { skills, selector, agentSkills, theme } = input
+  const { skills, selector, theme } = input
   const builtinSkills = skills.filter((skill) => skill.origin.kind === 'builtin')
   const hubSkills = skills.filter((skill) => skill.origin.kind !== 'builtin')
   const options: SelectOption[] = []
@@ -37,20 +34,6 @@ export function buildSkillMenuOptions(input: SkillMenuInput): SelectOption[] {
       options.push(createHubOption(skill, selector, (text) => text))
     }
   }
-
-  let currentTargetId: string | undefined
-  agentSkills.forEach((skill, index) => {
-    if (skill.targetId !== currentTargetId) {
-      currentTargetId = skill.targetId
-      options.push(createHeading(theme.agent(skill.agent, `${skill.targetId} skills`)))
-    }
-
-    options.push({
-      value: `${AGENT_SKILL_PREFIX}${index}`,
-      label: skill.name,
-      hint: 'belongs to the agent; can be shared with every agent',
-    })
-  })
 
   return options
 }
