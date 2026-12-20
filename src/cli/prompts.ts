@@ -12,6 +12,8 @@ export interface SelectOption {
   label: string
   // Shown next to the focused option only.
   hint?: string
+  // Shown but never focused, e.g. a group heading.
+  isDisabled?: boolean
 }
 
 export interface Prompts {
@@ -67,7 +69,11 @@ export const prompts: Prompts = {
     return clack.isCancel(answer) ? undefined : answer
   },
   async select(message, options) {
-    const answer = await clack.select({ message, options })
+    const clackOptions = options.map(({ isDisabled, ...option }) => ({
+      ...option,
+      disabled: isDisabled,
+    }))
+    const answer = await clack.select({ message, options: clackOptions })
     return clack.isCancel(answer) ? undefined : answer
   },
   async multiselect(message, options, initialValues) {
