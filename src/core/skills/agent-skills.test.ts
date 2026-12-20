@@ -1,13 +1,13 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, expect, it } from 'vitest'
-import { inspectPath } from '../../platform/links/inspect'
 import { useTempDir } from '../../testing/temp-dir'
 import { createTestContext } from '../../testing/test-context'
 import { LOCAL_CONFIG_FILE, loadHubConfig, SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
 import { importAgents } from '../import/import-agents'
-import { findAgentSkills, shareAgentSkill } from './agent-skills'
+import { SKILL_BUILT_INTO_AGENT, syncHub } from '../sync/sync-hub'
+import { findAgentSkills } from './agent-skills'
 
 const tempDir = useTempDir('agent-skills')
 let hubDir: string
@@ -60,38 +60,17 @@ it('leaves agent skills out of import', async () => {
   expect(names).toEqual(['notes'])
 })
 
-it('copies a shared agent skill into the hub and links it into every agent', async () => {
-  const result = await shareAgentSkill(context, { name: 'imagegen', now: new Date() })
+it('leaves a hub skill out of the agent that ships one with the same name', async () => {
+  writeSkill(join(hubDir, 'skills', 'imagegen'), '# my imagegen')
 
-  expect(result.from).toBe('codex')
-  expect(readFileSync(join(hubDir, 'skills', 'imagegen', 'SKILL.md'), 'utf8')).toContain('Images')
-  expect((await inspectPath(join(claudeHome, 'skills', 'imagegen'))).kind).toBe('link')
-  // The agent's own copy is not touched.
-  expect(existsSync(join(codexHome, 'skills', '.system', 'imagegen', 'SKILL.md'))).toBe(true)
-})
+  const outcomes = await syncHub(context, { dryRun: false, targetIds: [], now: new Date() })
 
-it('refuses to share over a hub skill or an unknown name', async () => {
-  writeSkill(join(hubDir, 'skills', 'pdf'), '# my pdf')
-
-  await expect(shareAgentSkill(context, { name: 'pdf', now: new Date() })).rejects.toMatchObject({
-    code: 'SKILL_EXISTS',
-  })
-  await expect(
-    shareAgentSkill(context, { name: 'pdf', from: 'codex', now: new Date() }),
-  ).rejects.toMatchObject({ code: 'AGENT_SKILL_UNKNOWN' })
-})
-
-it('asks for --from when several agents have the skill', async () => {
-  writeSkill(join(claudeHome, 'skills', 'synced', 'account-1', 'imagegen'), '# other')
-
-  await expect(
-    shareAgentSkill(context, { name: 'imagegen', now: new Date() }),
-  ).rejects.toMatchObject({ code: 'AGENT_SKILL_AMBIGUOUS' })
-
-  const result = await shareAgentSkill(context, {
-    name: 'imagegen',
-    from: 'claude-code',
-    now: new Date(),
-  })
-  expect(result.from).toBe('claude-code')
+  expect(existsSync(join(claudeHome, 'skills', 'imagegen', 'SKILL.md'))).toBe(true)
+  expect(existsSync(join(codexHome, 'skills', 'imagegen'))).toBe(false)
+  const codex = outcomes.find(
+    (outcome) => outcome.kind === 'applied' && outcome.plan.targetId === 'codex',
+  )
+  expect(codex?.kind === 'applied' ? codex.notices.map((notice) => notice.code) : []).toContain(
+    SKILL_BUILT_INTO_AGENT,
+  )
 })

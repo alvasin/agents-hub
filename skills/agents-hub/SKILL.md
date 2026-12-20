@@ -42,10 +42,11 @@ from remote sources and are kept up to date by the CLI.
 - Update remote sources: `agents-hub update --dry-run`, then `agents-hub update`
 - Turn skills off or on: `agents-hub skills disable <name...>`, `agents-hub skills enable <name...>`
 - Remove a skill: `agents-hub skills remove <name>` (`--yes` for a skill the user wrote)
-- Give an agent's own skill to every agent: `agents-hub skills share <name> --from <target>` (copies it into the hub)
 - Remove a whole remote source: `agents-hub remove owner/repo`
 - Create a skill: write `skills/<name>/SKILL.md` in the hub, then sync
 - Connect changes to the agents: `agents-hub sync --dry-run`, then `agents-hub sync`
 - Check for problems: `agents-hub doctor`
 
 Add `--workspace <name>` when the hub has more than one workspace.
+
+Skills an agent ships itself (Codex `skills/.system`, Claude `skills/synced`) belong to that agent: the agent rewrites them on its own, so the hub does not list, share or disable them. If the hub has a skill with the same name, sync leaves that agent its own copy.

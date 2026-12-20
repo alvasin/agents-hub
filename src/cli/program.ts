@@ -11,6 +11,7 @@ import { registerImportCommand } from './commands/import'
 import { registerInitCommand } from './commands/init'
 import { registerRemoveCommand } from './commands/remove'
 import { registerSearchCommand } from './commands/search'
+import { registerSettingsCommand } from './commands/settings'
 import { registerSkillsCommand } from './commands/skills'
 import { registerStatusCommand } from './commands/status'
 import { registerSyncCommand } from './commands/sync'
@@ -48,6 +49,7 @@ export function createProgram(
   registerSkillsCommand(program, io, setExitCode)
   registerStatusCommand(program, io, setExitCode)
   registerDoctorCommand(program, io, setExitCode)
+  registerSettingsCommand(program, io, setExitCode)
 
   program.allowExcessArguments().action(async () => {
     if (program.args.length > 0) {

@@ -1,5 +1,6 @@
 import type { Command } from 'commander'
-import { type AgentSkill, findAgentSkills, shareAgentSkill } from '../../core/skills/agent-skills'
+import { loadMachineSettings } from '../../core/machine-settings'
+import { type AgentSkill, findAgentSkills } from '../../core/skills/agent-skills'
 import {
   getSkills,
   isSkillEnabled,
@@ -8,7 +9,7 @@ import {
 } from '../../core/skills/manage-skills'
 import { skillUnknown } from '../../core/skills/skill-errors'
 import type { CliIo } from '../cli-io'
-import { createCliContext } from '../create-context'
+import { createCliContext, getMachineLookup } from '../create-context'
 import { hasFailures, renderSync } from '../output'
 import { isInteractive } from '../prompts'
 import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
@@ -16,7 +17,7 @@ import type { Theme } from '../theme'
 
 const DESCRIPTION_WIDTH = 60
 
-type Options = { workspace?: string; yes?: boolean; from?: string }
+type Options = { workspace?: string; yes?: boolean }
 
 export function registerSkillsCommand(
   program: Command,
@@ -39,7 +40,13 @@ export function registerSkillsCommand(
           isEnabled: isSkillEnabled(state.selector, skill.name),
           ...(skill.description === undefined ? {} : { description: skill.description }),
         }))
-        const agentSkills = await findAgentSkills(context, state.config)
+        // Agent skills are the agent's business; debug mode shows them for troubleshooting.
+        const { isDebug } = await loadMachineSettings(getMachineLookup(io))
+        let agentSkills: AgentSkill[] = []
+        if (isDebug) {
+          agentSkills = await findAgentSkills(context, state.config)
+        }
+
         if (options.json) {
           const agentEntries = agentSkills.map((skill) => ({
             name: skill.name,
@@ -101,34 +108,6 @@ export function registerSkillsCommand(
       )
   }
   group
-    .command('share')
-    .argument('<name>')
-    .option('--from <target>', 'target whose built-in skill to copy')
-    .option('--workspace <name>', 'workspace name')
-    .description("copy an agent's built-in skill into the hub, so every agent gets it")
-    .action(
-      runCommand<Options>(io, setExitCode, async (options, args) => {
-        const context = await createCliContext(options, io)
-        const result = await shareAgentSkill(context, {
-          name: args[0] as string,
-          from: options.from,
-          workspace: options.workspace,
-          now: io.now(),
-        })
-        if (options.json) {
-          io.stdout(JSON.stringify(result, null, 2))
-          return hasFailures(result.outcomes) ? EXIT_ERROR : EXIT_OK
-        }
-
-        io.stdout(`copied ${result.name} from ${result.from} to ${result.destination}`)
-        for (const line of renderSync(result.outcomes, io.theme)) {
-          io.stdout(line)
-        }
-
-        return hasFailures(result.outcomes) ? EXIT_ERROR : EXIT_OK
-      }),
-    )
-  group
     .command('remove')
     .argument('<name>')
     .option('--workspace <name>', 'workspace name')
@@ -189,7 +168,7 @@ function formatSkillLine(skill: {
   return line
 }
 
-// Agent skills come last, one group per target: they are the agent's, not the hub's.
+// Agent skills (debug mode only) come last, one group per target: they are the agent's.
 function formatAgentSkills(skills: AgentSkill[], hubNames: Set<string>, theme: Theme): string[] {
   const lines: string[] = []
   const targetIds = [...new Set(skills.map((skill) => skill.targetId))]

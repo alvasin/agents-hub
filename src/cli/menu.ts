@@ -1,14 +1,14 @@
 import { type Command, CommanderError } from 'commander'
 import { loadHubConfig } from '../core/config/load-config'
-import { type AgentSkill, findAgentSkills } from '../core/skills/agent-skills'
+import { loadMachineSettings, type MachineSettings } from '../core/machine-settings'
 import { getSkills, isSkillEnabled } from '../core/skills/manage-skills'
 import { describeSource } from '../core/sources/restore-sources'
 import { HubError } from '../platform/errors'
 import type { CliIo } from './cli-io'
-import { createCliContext, type GlobalOptions } from './create-context'
+import { createCliContext, type GlobalOptions, getMachineLookup } from './create-context'
 import { globalCommandOptions } from './prompts'
 import { reportError } from './run-command'
-import { AGENT_SKILL_PREFIX, buildSkillMenuOptions } from './skill-menu-options'
+import { buildSkillMenuOptions } from './skill-menu-options'
 
 const MENU_OPTIONS = [
   {
@@ -29,6 +29,11 @@ const MENU_OPTIONS = [
     value: 'remove',
     label: 'Remove a source',
     hint: 'stop using a remote source and unlink its skills',
+  },
+  {
+    value: 'settings',
+    label: 'Settings',
+    hint: 'debug mode and other preferences of this computer',
   },
   { value: 'quit', label: 'Quit' },
 ]
@@ -65,6 +70,15 @@ export async function showMenu(
       args = skillArgs
     }
 
+    if (choice === 'settings') {
+      const settingsArgs = await selectSettingsAction(io, options)
+      if (settingsArgs === undefined) {
+        continue
+      }
+
+      args = settingsArgs
+    }
+
     const program = createProgram(io, () => {})
     overrideExits(program)
     try {
@@ -75,6 +89,37 @@ export async function showMenu(
       }
     }
   }
+}
+
+async function selectSettingsAction(
+  io: CliIo,
+  options: GlobalOptions,
+): Promise<string[] | undefined> {
+  let settings: MachineSettings
+  try {
+    settings = await loadMachineSettings(getMachineLookup(io))
+  } catch (error) {
+    if (!(error instanceof HubError)) {
+      throw error
+    }
+
+    reportError(io, error, options)
+    return undefined
+  }
+
+  const action = await io.prompts.select('Settings', [
+    {
+      value: 'debug',
+      label: `Debug mode: ${settings.isDebug ? 'on' : 'off'}`,
+      hint: 'show skills agents ship themselves and the detailed log',
+    },
+    { value: 'back', label: 'Back' },
+  ])
+  if (action !== 'debug') {
+    return undefined
+  }
+
+  return ['settings', 'debug', settings.isDebug ? 'off' : 'on']
 }
 
 async function selectSource(io: CliIo, options: GlobalOptions): Promise<string | undefined> {
@@ -109,45 +154,19 @@ function overrideExits(command: Command): void {
   }
 }
 
-async function selectAgentSkillAction(io: CliIo, skill: AgentSkill): Promise<string[] | undefined> {
-  const action = await io.prompts.select(`What to do with ${skill.name}?`, [
-    {
-      value: 'share',
-      label: 'Share with all agents',
-      hint: `copy it from ${skill.targetId} into the hub; the agent keeps its own copy`,
-    },
-    { value: 'back', label: 'Back' },
-  ])
-  if (action !== 'share') {
-    return undefined
-  }
-
-  return ['skills', 'share', skill.name, '--from', skill.targetId]
-}
-
 async function selectSkillAction(io: CliIo, options: GlobalOptions): Promise<string[] | undefined> {
   try {
     const context = await createCliContext(options, io)
-    const { skills, selector, config } = await getSkills(context)
-    const agentSkills = await findAgentSkills(context, config)
-    if (skills.length === 0 && agentSkills.length === 0) {
+    const { skills, selector } = await getSkills(context)
+    if (skills.length === 0) {
       io.stdout('No skills in the hub.')
       return undefined
     }
 
-    const skillOptions = buildSkillMenuOptions({ skills, selector, agentSkills, theme: io.theme })
+    const skillOptions = buildSkillMenuOptions({ skills, selector, theme: io.theme })
     const name = await io.prompts.select('Choose a skill', skillOptions)
     if (name === undefined) {
       return undefined
-    }
-
-    if (name.startsWith(AGENT_SKILL_PREFIX)) {
-      const agentSkill = agentSkills[Number(name.slice(AGENT_SKILL_PREFIX.length))]
-      if (agentSkill === undefined) {
-        return undefined
-      }
-
-      return selectAgentSkillAction(io, agentSkill)
     }
 
     const toggle = isSkillEnabled(selector, name) ? 'disable' : 'enable'

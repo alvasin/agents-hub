@@ -113,7 +113,8 @@ agents-hub/
 | `add <source>`    | Add a skill repository and connect its skills                        |
 | `update [source]` | Move skill repositories to their newest commit and show what changed |
 | `remove <source>` | Remove a skill repository and disconnect its skills                  |
-| `skills <action>` | List, enable, disable, remove or share skills in a workspace         |
+| `skills <action>` | List, enable, disable or remove skills in a workspace                |
+| `settings`        | Show or change this computer's settings, such as debug mode          |
 | `eject`           | Make agents independent of the hub                                   |
 
 `sync`, `import`, `update` and `eject` take `--dry-run`, and every command takes `--json` for scripts. Run `agents-hub <command> --help` for all options.
@@ -131,15 +132,18 @@ agents-hub add addyosmani/web-quality-skills --skills seo
 
 ### Skills that come with an agent
 
-Agents ship skills of their own: Codex keeps them in `~/.codex/skills/.system`, and the Claude desktop app syncs claude.ai skills into `~/.claude/skills/synced`. The hub leaves them to the agent: `import` skips them, sync never touches them, and `skills list` shows them in a separate "built into <target>" group, each marked with its agent in that agent's color.
+Agents ship skills of their own: Codex keeps them in `~/.codex/skills/.system`, and the Claude desktop app syncs claude.ai skills into `~/.claude/skills/synced`. They belong to the agent, which rewrites them on its own (Codex does it on every start), so the hub leaves them alone: `import` skips them, the Manage skills menu and `skills list` do not show them, and nothing can share or disable them. If the hub has a skill with the same name, sync leaves that agent its own copy and `status` says so.
 
-To give one of them to every agent, copy it into the hub:
+Skills you install through an agent's own installer (for example Codex `skill-installer`, which writes to `~/.codex/skills/<name>`) are ordinary skills: `import` takes them into the hub.
+
+### Settings
+
+Preferences of this computer live outside the hub, in `settings.json` in the tool's config folder (`%APPDATA%\agents-hub` on Windows, `~/.config/agents-hub` elsewhere), so they do not travel with the hub's git repository. Change them in the menu under Settings or with a command:
 
 ```sh
-agents-hub skills share pdf --from claude-code
+agents-hub settings            # show them
+agents-hub settings debug on   # skills list shows agent skills; the detailed log goes to the terminal
 ```
-
-The copy becomes an ordinary local skill in `skills/`. The agent keeps its own copy, so that agent may show the skill twice.
 
 ## Config
 
