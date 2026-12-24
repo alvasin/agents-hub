@@ -46,6 +46,7 @@ from remote sources and are kept up to date by the CLI.
 - Remove a whole remote source: `agents-hub remove owner/repo`
 - Create a skill: write `skills/<name>/SKILL.md` in the hub, then sync
 - Connect changes to the agents: `agents-hub sync --dry-run`, then `agents-hub sync`
+- Sync on every change: `agents-hub watch`. It keeps running until it is stopped, so do not start it yourself: suggest that the user runs it in a terminal
 - Check for problems: `agents-hub doctor`
 
 Add `--workspace <name>` when the hub has more than one workspace.

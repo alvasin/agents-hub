@@ -37,3 +37,32 @@ export function runProcess(
     })
   })
 }
+
+export interface FinishedProcess {
+  stdout: string
+  stderr: string
+  isTimedOut: boolean
+}
+
+const MAX_OUTPUT_BYTES = 64 * 1024 * 1024
+
+// Resolves whatever the exit code is, for programs that explain a failure in their output.
+export function runToExit(
+  command: string,
+  args: string[],
+  timeLimitMs: number,
+): Promise<FinishedProcess> {
+  const options = {
+    windowsHide: true,
+    timeout: timeLimitMs,
+    killSignal: 'SIGKILL',
+    maxBuffer: MAX_OUTPUT_BYTES,
+  } as const
+
+  return new Promise((resolve) => {
+    execFile(command, args, options, (error, stdout, stderr) => {
+      const isTimedOut = error?.killed === true
+      resolve({ stdout, stderr: stderr || (error?.message ?? ''), isTimedOut })
+    })
+  })
+}

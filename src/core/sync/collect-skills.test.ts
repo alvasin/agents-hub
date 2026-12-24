@@ -174,7 +174,13 @@ describe('collecting skills', () => {
     const automatic = { ...options, isAutomatic: true }
     const minuteLater = new Date(Date.now() + 60_000)
 
-    expect(getCollected(await syncHub(context, { ...automatic, now: new Date() }))).toEqual([])
+    const tooEarly = await syncHub(context, { ...automatic, now: new Date() })
+    expect(getCollected(tooEarly)).toEqual([])
+    const waiting = tooEarly.flatMap((outcome) =>
+      outcome.kind === 'applied' ? outcome.waiting : [],
+    )
+    expect(waiting).toEqual([{ name: 'pdf', targetId: 'codex' }])
+
     expect(getCollected(await syncHub(context, { ...automatic, now: minuteLater }))).toEqual([
       'codex: pdf',
     ])

@@ -194,7 +194,7 @@ describe('ejectAgents', () => {
     writeFileSync(lock, String(process.pid))
     await expect(ejectAgents(context, writeOptions)).rejects.toMatchObject({ code: 'LOCK_BUSY' })
     expect(readFileSync(lock, 'utf8')).toBe(String(process.pid))
-  })
+  }, 15_000)
 
   it('rejects a manifest path outside the recorded home before applying changes', async () => {
     await writeManifest(hub, {

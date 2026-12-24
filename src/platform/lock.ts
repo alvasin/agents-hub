@@ -11,22 +11,44 @@ type LockState =
 // A new lock is empty until its owner writes the PID. One that stays empty was left by a crash.
 const PID_WRITE_TIME_MS = 10_000
 
+const BUSY_RETRY_DELAY_MS = 100
+
 const DENIED_RETRY_COUNT = 10
 const DENIED_RETRY_DELAY_MS = 20
 
 // Runs the action while holding a lock file with our PID. The lock is always released,
-// and a lock left by a process that no longer runs is taken over.
+// and a lock left by a process that no longer runs is taken over. With waitMs a busy lock is
+// tried again for that long before it becomes an error.
 export async function withLock<T>(
   lockPath: string,
   logger: Logger,
   action: () => Promise<T>,
+  waitMs = 0,
 ): Promise<T> {
-  await acquireLock(lockPath, logger)
+  await waitForLock(lockPath, logger, waitMs)
 
   try {
     return await action()
   } finally {
     await removeLock(lockPath)
+  }
+}
+
+async function waitForLock(lockPath: string, logger: Logger, waitMs: number): Promise<void> {
+  const deadline = performance.now() + waitMs
+
+  while (true) {
+    try {
+      await acquireLock(lockPath, logger)
+      return
+    } catch (error) {
+      const isBusy = error instanceof HubError && error.code === 'LOCK_BUSY'
+      if (!isBusy || performance.now() >= deadline) {
+        throw error
+      }
+    }
+
+    await delay(BUSY_RETRY_DELAY_MS)
   }
 }
 

@@ -28,6 +28,17 @@ export interface CollectedSkill {
   destination: string
 }
 
+// A new skill an installer may still be writing, left for a later run.
+export interface WaitingSkill {
+  name: string
+  targetId: string
+}
+
+export interface NewSkills {
+  collected: CollectedSkill[]
+  waiting: WaitingSkill[]
+}
+
 export interface CollectInput {
   config: HubConfig
   targets: Target[]
@@ -40,14 +51,11 @@ export interface CollectInput {
 // Reads only. A name the hub already has is never collected: the hub's version stays, and
 // planning reports the agent's folder when the two differ. All agents are compared, also those
 // outside this run: when their folders differ, the user chooses and nothing is collected.
-export async function findNewSkills(
-  input: CollectInput,
-  context: HubContext,
-): Promise<CollectedSkill[]> {
+export async function findNewSkills(input: CollectInput, context: HubContext): Promise<NewSkills> {
   const { config, targets, hubSkills, manifest, settledBefore } = input
   const [localDir] = config.sources.local
   if (!config.sync.collect || localDir === undefined) {
-    return []
+    return { collected: [], waiting: [] }
   }
 
   const log = context.logger.child('collect')
@@ -56,6 +64,7 @@ export async function findNewSkills(
   const targetIds = new Set(targets.map((target) => target.id))
   const newFolders = groupNewFolders(await scanAgents(config, manifest, context), config)
   const collected: CollectedSkill[] = []
+  const waiting: WaitingSkill[] = []
 
   for (const [name, folders] of newFolders) {
     const destination = join(hubSkillsDir, name)
@@ -67,6 +76,7 @@ export async function findNewSkills(
 
     if (await isAnyStillChanging(folders, settledBefore, log)) {
       log.debug(`skill "${name}" changed a moment ago, left for the next sync`)
+      waiting.push({ name, targetId: source.targetId })
       continue
     }
 
@@ -85,7 +95,7 @@ export async function findNewSkills(
     })
   }
 
-  return collected
+  return { collected, waiting }
 }
 
 // Copies the skills into the hub and returns those that made it. One unreadable folder must

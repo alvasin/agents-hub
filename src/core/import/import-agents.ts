@@ -39,11 +39,11 @@ export async function importAgents(
   context: HubContext,
   options: ImportOptions,
 ): Promise<ImportPlan> {
-  const config = await loadHubConfig(context)
-  const targets = selectTargets(config.targets, options.targetIds)
   const keptVersions = options.keptVersions ?? new Map()
 
   return withSyncLock(context, async () => {
+    const config = await loadHubConfig(context)
+    const targets = selectTargets(config.targets, options.targetIds)
     const manifest = await readManifest(context.hubDir)
     const hubSkills = await loadHubSkills(config, context, { canDownload: !options.dryRun })
     const fullPlan = await planImport(context, config, hubSkills, targets, manifest, keptVersions)
