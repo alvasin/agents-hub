@@ -12,6 +12,7 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm build
+pnpm test:e2e           # run the built CLI in a temporary home (needs pnpm build)
 ```
 
 Install the git hooks once with `pnpm hooks` (lefthook): before a commit Biome checks and fixes the staged files and `pnpm typecheck` runs, the commit message is checked by commitlint, and `pnpm test` runs before a push. CI runs the full set of checks, including `pnpm build`.
