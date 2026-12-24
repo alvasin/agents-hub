@@ -52,7 +52,7 @@ Run it once to set up:
 agents-hub
 ```
 
-The setup wizard asks where to keep the hub and which agents it manages. Then it collects what your agents already have: it can merge all of them, or follow one agent as the reference. It can also add the `agents-hub` skill, so your agents can find and add skills for you. Before anything changes, it shows the plan and waits for your yes, and your current files are backed up.
+The setup wizard asks where to keep the hub and which agents it manages. Then it puts the skills and instructions of all these agents together, so every agent gets everything. If a skill differs between agents, it asks which version to keep; the others go to backups. It can also add the `agents-hub` skill, so your agents can find and add skills for you. Before anything changes, it shows the plan and waits for your yes, and your current files are backed up.
 
 For scripts, or to skip the wizard, create the hub directly and apply it yourself:
 
@@ -139,8 +139,8 @@ Agents ship skills of their own: Codex keeps them in `~/.codex/skills/.system`, 
 Install a skill the way you are used to, for example with Codex `skill-installer`, which writes to `~/.codex/skills/<name>`. The next `sync` copies it into the hub's `skills/` folder, backs up the original and links the skill into every agent. `sync --dry-run` and `status` show what would be collected.
 
 - If the hub already has a different skill with this name, both stay as they are and `sync` says so.
-- Links, git clones and folders with a `.env` file are not collected: another tool updates them, or they hold secrets that should not get into the hub's git repository. Only `.env` is checked, so review new skills before you push the hub. `import` still takes them when you run it yourself.
-- A skill the workspace excludes stays in its agent, and so do the skills you left to other agents by choosing a reference agent in the setup wizard.
+- Links, git clones and folders with a `.env` file are not collected: another tool updates them, or they hold secrets that should not get into the hub's git repository. Only `.env` is checked, so review new skills before you push the hub. `import` and the setup wizard skip them too and say why.
+- A skill the workspace excludes stays in its agent.
 - An automatic run skips a folder that changed in the last few seconds, because it may still be copying; a later run takes it.
 
 Set `sync.collect: false` in the config to turn this off.

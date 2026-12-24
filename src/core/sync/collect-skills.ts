@@ -1,5 +1,5 @@
-import { cp, mkdir, readdir, rename, rm, stat } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { readdir, stat } from 'node:fs/promises'
+import { join } from 'node:path'
 import { getAdapter } from '../../adapters/registry'
 import { ignoreMissing } from '../../platform/ignore-missing'
 import { inspectPath } from '../../platform/links/inspect'
@@ -10,9 +10,11 @@ import type { HubConfig, Target } from '../config/load-config'
 import type { HubContext } from '../context'
 import { findAgentSkillFolders } from '../skills/agent-skills'
 import { SKILL_FILE } from '../skills/find-skills'
+import { findKeptOutReason } from '../skills/kept-out'
 import type { Skill } from '../skills/skill'
+import { copyFolder } from './copy-folder'
 import type { Manifest } from './manifest'
-import { isLeftToAgent, isRecorded } from './manifest-updates'
+import { isRecorded } from './manifest-updates'
 import { isStoredInHub, resolveTargetHome } from './target-home'
 
 // A skill the user installed into one agent, on its way to the hub.
@@ -39,10 +41,6 @@ interface SkillCandidate {
   name: string
   source: string
 }
-
-// Another tool updates these folders in place, or they hold secrets that must not get into
-// the hub's git repository.
-const LEFT_TO_USER = ['.git', '.env']
 
 // Reads only. A name the hub already has is never collected: the hub's version stays, and
 // planning reports the agent's folder when the two differ.
@@ -93,7 +91,7 @@ export async function takeSkills(
 
   for (const skill of skills) {
     try {
-      await copyIntoHub(skill)
+      await copyFolder(skill.source, skill.destination)
     } catch (error) {
       log.warn(`skill ${skill.source} was not collected: ${String(error)}`)
       continue
@@ -165,7 +163,8 @@ async function findCandidates(
   }
 }
 
-// Tells whether a folder already has an owner: the hub, the agent itself or the user's choice.
+// Tells whether a folder is not ours to take: the hub or the agent owns it, or the workspace
+// excludes it.
 async function createOwnershipCheck(
   target: Target,
   home: string,
@@ -185,9 +184,8 @@ async function createOwnershipCheck(
     const isShipped =
       shippedNames.has(name) || shippedDirs.some((shippedDir) => isSamePath(shippedDir, path))
     const isManaged = isRecorded(manifest, target.id, home, path, isSamePath)
-    const isLeft = isLeftToAgent(manifest, target.id, path, isSamePath)
 
-    return isIgnored || isShipped || isManaged || isLeft || isExcluded(selector, name)
+    return isIgnored || isShipped || isManaged || isExcluded(selector, name)
   }
 }
 
@@ -199,16 +197,14 @@ function isExcluded(selector: SkillSelector | undefined, name: string): boolean 
   return selector.exclude.includes(name)
 }
 
-// A link belongs to whoever made it, for example to the skills installer that keeps updating
-// its target, so only real folders are taken.
 async function isUserSkill(path: string): Promise<boolean> {
   if ((await inspectPath(path)).kind !== 'directory') {
     return false
   }
 
-  const names = await readdir(path)
+  const hasSkillFile = (await readdir(path)).includes(SKILL_FILE)
 
-  return names.includes(SKILL_FILE) && !LEFT_TO_USER.some((name) => names.includes(name))
+  return hasSkillFile && (await findKeptOutReason(path)) === undefined
 }
 
 async function isStillChanging(dir: string, settledBefore: Date | undefined): Promise<boolean> {
@@ -230,21 +226,4 @@ async function getLastChange(dir: string): Promise<number> {
   }
 
   return lastChange
-}
-
-// An interrupted copy must not look like a skill of the hub, so the folder gets its name last.
-async function copyIntoHub(skill: CollectedSkill): Promise<void> {
-  const hubSkillsDir = dirname(skill.destination)
-  const partialDir = join(hubSkillsDir, `.collecting-${skill.name}`)
-
-  await mkdir(hubSkillsDir, { recursive: true })
-  await rm(partialDir, { recursive: true, force: true })
-
-  try {
-    await cp(skill.source, partialDir, { recursive: true, dereference: true })
-    await rename(partialDir, skill.destination)
-  } catch (error) {
-    await rm(partialDir, { recursive: true, force: true })
-    throw error
-  }
 }

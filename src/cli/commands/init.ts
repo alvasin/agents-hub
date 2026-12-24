@@ -48,7 +48,7 @@ export function registerInitCommand(
         const result = await initHub(context)
         let imported: ImportPlan | undefined
         if (options.import !== false) {
-          imported = await importAgents(context, { dryRun: false, targetIds: [] })
+          imported = await importAgents(context, { dryRun: false, targetIds: [], now: io.now() })
         }
 
         if (options.json === true) {

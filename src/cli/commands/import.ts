@@ -26,6 +26,7 @@ export function registerImportCommand(
         const plan = await importAgents(context, {
           dryRun: options.dryRun === true,
           targetIds: options.target ?? [],
+          now: io.now(),
         })
 
         if (options.json === true) {

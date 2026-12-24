@@ -241,6 +241,9 @@ const IMPORT_SKIP_TEXT = {
   'name-conflict': 'the hub already has a different skill with this name, kept the hub one',
   'file-exists': 'the hub already has a different file with this name, not imported',
   'broken-link': 'the link points nowhere, not imported',
+  link: 'a link to a folder managed elsewhere, not imported',
+  'git-clone': 'a git clone, not imported; share it with "agents-hub add <owner/repo>"',
+  secrets: 'has a .env file, not imported to keep secrets out of the hub',
 } satisfies Record<ImportSkipReason, string>
 
 export function renderImportWarnings(skipped: ImportSkip[], theme: Theme): string[] {
@@ -253,8 +256,40 @@ export function renderImportItems(items: ImportItem[], theme: Theme): string[] {
   return items.map((item) => {
     const what = item.kind === 'instructions' ? item.destination : `skill ${item.name}`
     const mark = item.isNew ? theme.success('+') : theme.muted('=')
-    return `${item.targetId}: ${mark} ${what} ${theme.muted(`(from ${item.original})`)}`
+    const note = describeImportItem(item)
+    return `${item.targetId}: ${mark} ${what} ${theme.muted(`(from ${item.original}${note})`)}`
   })
+}
+
+function describeImportItem(item: ImportItem): string {
+  if (item.kind === 'skill') {
+    return item.replacesHubVersion ? ', replaces the hub version' : ''
+  }
+
+  const count = item.repeatedSections
+  if (count === 0) {
+    return ''
+  }
+
+  return `, without ${count} ${count === 1 ? 'section' : 'sections'} the hub already has`
+}
+
+// The same heading with two texts may give agents rules that contradict each other.
+export function renderSectionConflicts(items: ImportItem[], theme: Theme): string[] {
+  const lines: string[] = []
+
+  for (const item of items) {
+    if (item.kind !== 'instructions') {
+      continue
+    }
+
+    for (const { heading, file } of item.sectionConflicts) {
+      const text = `"${heading}" differs in ${file} and ${item.destination}, agents read both`
+      lines.push(theme.warning(`${item.targetId}: ! ${text}`))
+    }
+  }
+
+  return lines
 }
 
 export function renderImport(plan: ImportPlan, theme: Theme): string[] {
@@ -265,6 +300,7 @@ export function renderImport(plan: ImportPlan, theme: Theme): string[] {
   const lines = [
     ...renderImportItems(plan.items, theme),
     ...renderImportWarnings(plan.skipped, theme),
+    ...renderSectionConflicts(plan.items, theme),
   ]
 
   if (plan.items.length > 0) {

@@ -8,9 +8,18 @@ import { inspectPath } from '../../platform/links/inspect'
 import { isInsideDir, resolvePath } from '../../platform/paths'
 import type { HubConfig, Target } from '../config/load-config'
 import type { HubContext } from '../context'
+import { findKeptOutReason, type KeptOutReason } from '../skills/kept-out'
+import type { Skill } from '../skills/skill'
 import type { Manifest } from '../sync/manifest'
 import { isRecorded } from '../sync/manifest-updates'
 import { hasHome, isStoredInHub, resolveTargetHome } from '../sync/target-home'
+import {
+  createKnownSections,
+  type KnownSections,
+  pickNewSections,
+  rememberSections,
+  type SectionConflict,
+} from './instruction-sections'
 
 export const INSTRUCTIONS_DIR = 'instructions'
 
@@ -26,7 +35,11 @@ interface ItemBase {
 
 export interface InstructionsItem extends ItemBase {
   kind: 'instructions'
+  // Without the sections the hub already has.
   text: string
+  repeatedSections: number
+  // Sections whose heading is in the hub with a different text; both texts stay.
+  sectionConflicts: SectionConflict[]
   // Relative to the hub, with forward slashes, as written in the config.
   destination: string
 }
@@ -34,14 +47,14 @@ export interface InstructionsItem extends ItemBase {
 export interface SkillItem extends ItemBase {
   kind: 'skill'
   name: string
-  // A link is followed, so the hub gets the real files.
-  source: string
   destination: string
+  // The user chose this version over the hub's: the hub's goes to backups first.
+  replacesHubVersion: boolean
 }
 
 export type ImportItem = InstructionsItem | SkillItem
 
-export type ImportSkipReason = 'name-conflict' | 'file-exists' | 'broken-link'
+export type ImportSkipReason = 'name-conflict' | 'file-exists' | 'broken-link' | KeptOutReason
 
 export interface ImportSkip {
   targetId: string
@@ -49,45 +62,57 @@ export interface ImportSkip {
   reason: ImportSkipReason
 }
 
-export interface LeftSkill {
-  targetId: string
-  home: string
+// Whose version of a skill every agent gets when the versions differ.
+export type KeptVersion = { kind: 'hub' } | { kind: 'agent'; targetId: string }
+
+export interface SkillVersion {
+  kept: KeptVersion
   path: string
+  // Agents with exactly this content; empty when only the hub has it.
+  targetIds: string[]
+}
+
+export interface VersionConflict {
+  name: string
+  versions: SkillVersion[]
 }
 
 export interface ImportPlan {
   items: ImportItem[]
   skipped: ImportSkip[]
-  // Reference mode: skills only other agents have. They stay where they are.
-  leftToAgents: LeftSkill[]
+  // Skills with different content under one name and no version chosen yet.
+  conflicts: VersionConflict[]
 }
 
-// Shared state of one import run. Content already met is remembered, so two agents with
-// the same skill or text share one copy.
+interface FoundSkill extends Omit<ItemBase, 'isNew'> {
+  name: string
+  hash: string
+}
+
+// Shared state of one import run. Texts already met are remembered, so two agents with
+// the same instructions share one copy.
 interface ImportScan {
   context: HubContext
   hubSkillsDir: string
   seenInstructions: Map<string, string>
-  seenSkills: Map<string, string>
-  // Where the first agent's instructions went. In reference mode that agent is the reference,
-  // and the other agents' instructions are replaced by these.
-  firstInstructions?: string
+  knownSections: Map<string, KnownSections>
+  // Every skill of the hub, also those of connected repositories: name -> folder.
+  hubSkillDirs: Map<string, string>
+  foundSkills: FoundSkill[]
   plan: ImportPlan
 }
 
-// Merge: every agent adds what the hub does not have yet.
-// Reference: only that agent adds content; the others give up what the hub already holds.
-export type ImportMode = { kind: 'merge' } | { kind: 'reference'; targetId: string }
-
 type SkillSource =
-  { kind: 'skill'; dir: string } | { kind: 'broken-link' } | { kind: 'not-a-skill' }
+  { kind: 'skill' } | { kind: 'not-a-skill' } | { kind: 'skipped'; reason: ImportSkipReason }
 
 export async function planImport(
   context: HubContext,
   config: HubConfig,
+  hubSkills: Skill[],
   targets: Target[],
   manifest: Manifest,
-  mode: ImportMode = { kind: 'merge' },
+  // Skill name -> the version the user chose.
+  keptVersions: ReadonlyMap<string, KeptVersion>,
 ): Promise<ImportPlan> {
   const scan: ImportScan = {
     context,
@@ -97,12 +122,13 @@ export async function planImport(
       context.environment,
     ),
     seenInstructions: await readHubInstructions(context.hubDir),
-    seenSkills: new Map(),
-    plan: { items: [], skipped: [], leftToAgents: [] },
+    knownSections: await readKnownSections(config, context),
+    hubSkillDirs: new Map(hubSkills.map((skill) => [skill.name, skill.dir])),
+    foundSkills: [],
+    plan: { items: [], skipped: [], conflicts: [] },
   }
 
-  for (const target of orderReferenceFirst(targets, mode)) {
-    const canAddContent = mode.kind === 'merge' || mode.targetId === target.id
+  for (const target of targets) {
     const adapter = getAdapter(target.agent)
     const home = resolveTargetHome(target.home, adapter, context)
     if (!(await hasHome(home))) {
@@ -117,35 +143,22 @@ export async function planImport(
     if (instructionsFile !== undefined) {
       const path = join(home, instructionsFile)
       if (!recorded(path)) {
-        await planInstructions({ ...base, original: path }, canAddContent, scan)
+        await planInstructions({ ...base, original: path }, scan)
       }
     }
 
     const agentOwnDirs = (agentSkillsDirs ?? []).map((dir) => join(home, dir))
     const isAgentOwn = (path: string) => agentOwnDirs.some((dir) => isSamePath(dir, path))
     const isSkipped = (path: string) => recorded(path) || isAgentOwn(path)
-    await planSkills(base, join(home, agentSkillsDir), isSkipped, canAddContent, scan)
+    await findSkills(base, join(home, agentSkillsDir), isSkipped, scan)
   }
+
+  await planSkills(scan, keptVersions)
 
   return scan.plan
 }
 
-function orderReferenceFirst(targets: Target[], mode: ImportMode): Target[] {
-  if (mode.kind === 'merge') {
-    return targets
-  }
-
-  const reference = targets.filter((target) => target.id === mode.targetId)
-  const others = targets.filter((target) => target.id !== mode.targetId)
-
-  return [...reference, ...others]
-}
-
-async function planInstructions(
-  base: Omit<ItemBase, 'isNew'>,
-  canAddContent: boolean,
-  scan: ImportScan,
-): Promise<void> {
+async function planInstructions(base: Omit<ItemBase, 'isNew'>, scan: ImportScan): Promise<void> {
   const { context, plan } = scan
   const state = await inspectPath(base.original)
   if (state.kind !== 'file') {
@@ -162,15 +175,19 @@ async function planInstructions(
     return
   }
 
-  if (!canAddContent) {
-    planReplacedInstructions(base, text, scan)
+  // Agents of one workspace read the same files, so only there a section can be left out.
+  const known = scan.knownSections.get(base.workspace) ?? createKnownSections()
+  scan.knownSections.set(base.workspace, known)
+  const existing = scan.seenInstructions.get(hashText(text))
+  if (existing !== undefined) {
+    rememberSections(known, text, existing)
+    plan.items.push(createKnownInstructions(base, text, existing))
     return
   }
 
-  const existing = scan.seenInstructions.get(hashText(text))
-  if (existing !== undefined) {
-    scan.firstInstructions ??= existing
-    plan.items.push({ ...base, kind: 'instructions', text, destination: existing, isNew: false })
+  const added = pickNewSections(text, known)
+  if (added.text === '' && added.repeatedFile !== undefined) {
+    plan.items.push(createKnownInstructions(base, text, added.repeatedFile))
     return
   }
 
@@ -181,23 +198,33 @@ async function planInstructions(
     return
   }
 
-  scan.seenInstructions.set(hashText(text), destination)
-  scan.firstInstructions ??= destination
-  plan.items.push({ ...base, kind: 'instructions', text, destination, isNew: true })
+  scan.seenInstructions.set(hashText(added.text), destination)
+  rememberSections(known, added.text, destination)
+  plan.items.push({
+    ...base,
+    kind: 'instructions',
+    text: added.text,
+    repeatedSections: added.repeatedCount,
+    sectionConflicts: added.conflicts,
+    destination,
+    isNew: true,
+  })
 }
 
-// The agent will read the reference instructions instead; its own file goes to the backup.
-function planReplacedInstructions(
+function createKnownInstructions(
   base: Omit<ItemBase, 'isNew'>,
   text: string,
-  scan: ImportScan,
-): void {
-  const destination = scan.firstInstructions
-  if (destination === undefined) {
-    return
+  destination: string,
+): InstructionsItem {
+  return {
+    ...base,
+    kind: 'instructions',
+    text,
+    repeatedSections: 0,
+    sectionConflicts: [],
+    destination,
+    isNew: false,
   }
-
-  scan.plan.items.push({ ...base, kind: 'instructions', text, destination, isNew: false })
 }
 
 // Claude Code files often hold only `@path` lines. Lines pointing into the hub are already
@@ -224,11 +251,10 @@ async function expandImports(text: string, file: string, context: HubContext): P
   return lines.join('\n').trim()
 }
 
-async function planSkills(
+async function findSkills(
   base: Omit<ItemBase, 'isNew' | 'original'>,
   agentSkillsDir: string,
   isSkipped: (path: string) => boolean,
-  canAddContent: boolean,
   scan: ImportScan,
 ): Promise<void> {
   const { context, plan } = scan
@@ -243,68 +269,121 @@ async function planSkills(
     }
 
     const found = await findSkillSource(original, context)
-    if (found.kind === 'broken-link') {
-      plan.skipped.push({ targetId: base.targetId, path: original, reason: 'broken-link' })
+    if (found.kind === 'skipped') {
+      plan.skipped.push({ targetId: base.targetId, path: original, reason: found.reason })
       continue
     }
     if (found.kind === 'not-a-skill') {
       continue
     }
 
-    const source = found.dir
-    const destination = join(scan.hubSkillsDir, name)
-    const hash = await hashDirectory(source)
-    const seenHash = scan.seenSkills.get(name) ?? (await hashExisting(destination))
-    const isUnknownToHub = seenHash === undefined
-    // Outside the reference, a skill the hub lacks stays the agent's own.
-    const isLeftToAgent = !canAddContent && isUnknownToHub
-    if (isLeftToAgent) {
-      plan.leftToAgents.push({ targetId: base.targetId, home: base.home, path: original })
-      continue
-    }
-
-    const isNameConflict = canAddContent && !isUnknownToHub && seenHash !== hash
-    if (isNameConflict) {
-      plan.skipped.push({ targetId: base.targetId, path: original, reason: 'name-conflict' })
-      continue
-    }
-
-    scan.seenSkills.set(name, seenHash ?? hash)
-    const isNew = isUnknownToHub
-    plan.items.push({ ...base, kind: 'skill', name, original, source, destination, isNew })
+    const hash = await hashDirectory(original)
+    scan.foundSkills.push({ ...base, name, original, hash })
   }
+}
+
+async function planSkills(
+  scan: ImportScan,
+  keptVersions: ReadonlyMap<string, KeptVersion>,
+): Promise<void> {
+  const names = new Set(scan.foundSkills.map((skill) => skill.name))
+
+  for (const name of names) {
+    const copies = scan.foundSkills.filter((skill) => skill.name === name)
+    await planSkill(name, copies, keptVersions.get(name), scan)
+  }
+}
+
+// One version of a skill goes to the hub. Copies with other content give way to it only when
+// the user chose the version; otherwise they stay with their agents as a conflict.
+async function planSkill(
+  name: string,
+  copies: FoundSkill[],
+  kept: KeptVersion | undefined,
+  scan: ImportScan,
+): Promise<void> {
+  const { plan } = scan
+  const ownDir = join(scan.hubSkillsDir, name)
+  const hubDir = scan.hubSkillDirs.get(name) ?? ownDir
+  // The user may keep the skill in a subfolder: a second copy beside it could lose to it.
+  const destination = isInsideDir(scan.hubSkillsDir, hubDir) ? hubDir : ownDir
+  const hubHash = await hashExisting(hubDir)
+  const isInHub = hubHash !== undefined
+  // A skill of a connected repository is not replaced: the user's own folder wins over it.
+  const isDestinationTaken = (await inspectPath(destination)).kind !== 'missing'
+
+  const chosenCopy =
+    kept?.kind === 'agent' ? copies.find((copy) => copy.targetId === kept.targetId) : undefined
+  const isChosen = chosenCopy !== undefined || (kept?.kind === 'hub' && isInHub)
+  const winner = chosenCopy ?? copies[0]
+  const winnerHash = chosenCopy?.hash ?? hubHash ?? winner?.hash
+
+  for (const copy of copies) {
+    const { hash, ...found } = copy
+    const givesWay = isChosen || hash === winnerHash
+    if (!givesWay) {
+      plan.skipped.push({
+        targetId: copy.targetId,
+        path: copy.original,
+        reason: 'name-conflict',
+      })
+      continue
+    }
+
+    const isNew = copy === winner && winnerHash !== hubHash
+    const replacesHubVersion = isNew && isDestinationTaken
+    plan.items.push({ ...found, kind: 'skill', destination, isNew, replacesHubVersion })
+  }
+
+  const versions = listVersions(copies, hubDir, hubHash)
+  if (!isChosen && versions.length > 1) {
+    plan.conflicts.push({ name, versions })
+  }
+}
+
+function listVersions(
+  copies: FoundSkill[],
+  hubDir: string,
+  hubHash: string | undefined,
+): SkillVersion[] {
+  const byHash = new Map<string, SkillVersion>()
+  if (hubHash !== undefined) {
+    byHash.set(hubHash, { kept: { kind: 'hub' }, path: hubDir, targetIds: [] })
+  }
+
+  for (const { hash, targetId, original } of copies) {
+    const known = byHash.get(hash)
+    if (known !== undefined) {
+      known.targetIds.push(targetId)
+      continue
+    }
+
+    byHash.set(hash, { kept: { kind: 'agent', targetId }, path: original, targetIds: [targetId] })
+  }
+
+  return [...byHash.values()]
 }
 
 // A stray file, a folder without SKILL.md or anything stored in the hub is not a skill to import.
 async function findSkillSource(path: string, context: HubContext): Promise<SkillSource> {
   const state = await inspectPath(path)
-
-  let dir: string
-  switch (state.kind) {
-    case 'missing':
-    case 'file':
-      return { kind: 'not-a-skill' }
-    case 'directory':
-      dir = path
-      break
-    case 'link':
-      if (state.isBroken) {
-        return { kind: 'broken-link' }
-      }
-      dir = state.target
-      break
+  if (state.kind === 'missing' || state.kind === 'file') {
+    return { kind: 'not-a-skill' }
   }
-
+  if (state.kind === 'link' && state.isBroken) {
+    return { kind: 'skipped', reason: 'broken-link' }
+  }
   if (await isStoredInHub(path, context)) {
     return { kind: 'not-a-skill' }
   }
 
-  const skillFile = await stat(join(dir, 'SKILL.md')).catch(ignoreMissing)
+  const skillFile = await stat(join(path, 'SKILL.md')).catch(ignoreMissing)
   if (skillFile === undefined) {
     return { kind: 'not-a-skill' }
   }
 
-  return { kind: 'skill', dir }
+  const reason = await findKeptOutReason(path)
+  return reason === undefined ? { kind: 'skill' } : { kind: 'skipped', reason }
 }
 
 async function hashExisting(dir: string): Promise<string | undefined> {
@@ -329,4 +408,25 @@ async function readHubInstructions(hubDir: string): Promise<Map<string, string>>
   }
 
   return byHash
+}
+
+async function readKnownSections(
+  config: HubConfig,
+  context: HubContext,
+): Promise<Map<string, KnownSections>> {
+  const byWorkspace = new Map<string, KnownSections>()
+
+  for (const [name, workspace] of Object.entries(config.workspaces)) {
+    const known = createKnownSections()
+    byWorkspace.set(name, known)
+    for (const file of workspace.instructions) {
+      const path = resolvePath(file, context.hubDir, context.environment)
+      const text = await readFile(path, 'utf8').catch(ignoreMissing)
+      if (text !== undefined) {
+        rememberSections(known, text, file)
+      }
+    }
+  }
+
+  return byWorkspace
 }

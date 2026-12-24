@@ -176,71 +176,16 @@ describe('onboarding', () => {
     expect((await loadHubConfig(await createCliContext({}, io))).targets).toEqual([])
   })
 
-  it('imports the only agent with findings after asking, and keeps it untouched until applied', async () => {
-    const codexHome = join(io.homeDir, '.codex')
-    writeSkill(codexHome, 'notes', '# notes')
-    writeFileSync(join(codexHome, 'AGENTS.md'), '# my rules\n')
-    vi.mocked(io.prompts.multiselect).mockResolvedValueOnce(['codex'])
-    vi.mocked(io.prompts.confirm).mockResolvedValueOnce(false).mockResolvedValueOnce(true)
-
-    await run()
-
-    expect(io.prompts.confirm).toHaveBeenNthCalledWith(
-      2,
-      'Import what codex has into the hub? 1 instructions file, 1 skill',
-    )
-    expect(readFileSync(join(hubDir, 'skills', 'notes', 'SKILL.md'), 'utf8')).toBe('# notes')
-    expect(readFileSync(join(hubDir, 'instructions', 'codex.md'), 'utf8')).toBe('# my rules\n')
-    expect(await inspectPath(join(codexHome, 'skills', 'notes'))).toEqual({ kind: 'directory' })
-    expect(io.stdout).toHaveBeenCalledWith('Run agents-hub sync when you are ready.')
-  })
-
-  it('stops before the plan when the only agent is not imported', async () => {
-    writeSkill(join(io.homeDir, '.codex'), 'notes', '# notes')
-    vi.mocked(io.prompts.multiselect).mockResolvedValueOnce(['codex'])
-    vi.mocked(io.prompts.confirm).mockResolvedValueOnce(false).mockResolvedValueOnce(false)
-
-    await run()
-
-    expect(existsSync(join(hubDir, SHARED_CONFIG_FILE))).toBe(true)
-    expect(existsSync(join(hubDir, 'skills', 'notes'))).toBe(false)
-    expect(io.prompts.note).not.toHaveBeenCalledWith(expect.any(Array), 'Plan')
-    expect(io.stdout).toHaveBeenCalledWith('Run agents-hub sync when you are ready.')
-  })
-
-  it('offers to merge all agents or follow one, and merges every distinct skill', async () => {
+  it('puts the skills and instructions of all agents together without asking', async () => {
     const claudeHome = join(io.homeDir, '.claude')
     const codexHome = join(io.homeDir, '.codex')
     writeSkill(claudeHome, 'shared', '# shared')
     writeSkill(claudeHome, 'claude-only', '# claude')
+    writeFileSync(join(claudeHome, 'CLAUDE.md'), '# claude rules\n')
     writeSkill(codexHome, 'shared', '# shared')
     writeSkill(codexHome, 'codex-only', '# codex')
-    vi.mocked(io.prompts.select).mockResolvedValueOnce('merge')
-
-    await run()
-
-    const [message, options] = vi.mocked(io.prompts.select).mock.calls[0] ?? []
-    expect(message).toBe('How should the hub start?')
-    expect(options?.map((option) => [option.value, option.label])).toEqual([
-      ['merge', 'Merge all agents'],
-      [
-        'reference:claude-code',
-        'Use claude-code as the reference (0 instructions files, 2 skills)',
-      ],
-      ['reference:codex', 'Use codex as the reference (0 instructions files, 2 skills)'],
-    ])
-    for (const name of ['shared', 'claude-only', 'codex-only']) {
-      expect(existsSync(join(hubDir, 'skills', name, 'SKILL.md'))).toBe(true)
-    }
-  })
-
-  it('follows the reference agent: shared skills take its version, others stay the agent own', async () => {
-    const claudeHome = join(io.homeDir, '.claude')
-    const codexHome = join(io.homeDir, '.codex')
-    writeSkill(claudeHome, 'notes', '# claude notes')
-    writeSkill(codexHome, 'notes', '# codex notes')
-    writeSkill(codexHome, 'codex-only', '# codex')
-    vi.mocked(io.prompts.select).mockResolvedValueOnce('reference:claude-code')
+    writeFileSync(join(codexHome, 'AGENTS.md'), '# codex rules\n')
+    // Git, the agents-hub skill, applying the plan.
     vi.mocked(io.prompts.confirm)
       .mockResolvedValueOnce(false)
       .mockResolvedValueOnce(false)
@@ -248,22 +193,76 @@ describe('onboarding', () => {
 
     await run()
 
-    expect(existsSync(join(hubDir, 'skills', 'codex-only'))).toBe(false)
-    expect(await inspectPath(join(codexHome, 'skills', 'notes'))).toMatchObject({
-      kind: 'link',
-      target: join(hubDir, 'skills', 'notes'),
-    })
-    expect(readFileSync(join(codexHome, 'skills', 'notes', 'SKILL.md'), 'utf8')).toBe(
-      '# claude notes',
+    // The only select is the menu after the setup.
+    expect(io.prompts.select).toHaveBeenCalledOnce()
+    expect(io.stdout).toHaveBeenCalledWith(
+      'Every agent will read all of these instructions: instructions/claude-code.md, instructions/codex.md',
     )
-    expect(await inspectPath(join(codexHome, 'skills', 'codex-only'))).toEqual({
-      kind: 'directory',
-    })
+    for (const home of [claudeHome, codexHome]) {
+      for (const name of ['shared', 'claude-only', 'codex-only']) {
+        expect(await inspectPath(join(home, 'skills', name))).toMatchObject({ kind: 'link' })
+      }
+    }
+    const codexRules = readFileSync(join(codexHome, 'AGENTS.md'), 'utf8')
+    expect(codexRules).toContain('# claude rules')
+    expect(codexRules).toContain('# codex rules')
+  })
 
-    writeSkill(codexHome, 'installed-later', '# later')
-    await run(['sync'])
-    expect(existsSync(join(hubDir, 'skills', 'installed-later'))).toBe(true)
-    expect(existsSync(join(hubDir, 'skills', 'codex-only'))).toBe(false)
+  it('keeps agents untouched until the plan is applied', async () => {
+    const codexHome = join(io.homeDir, '.codex')
+    writeSkill(codexHome, 'notes', '# notes')
+    writeFileSync(join(codexHome, 'AGENTS.md'), '# my rules\n')
+
+    await run()
+
+    expect(readFileSync(join(hubDir, 'skills', 'notes', 'SKILL.md'), 'utf8')).toBe('# notes')
+    expect(readFileSync(join(hubDir, 'instructions', 'codex.md'), 'utf8')).toBe('# my rules\n')
+    expect(await inspectPath(join(codexHome, 'skills', 'notes'))).toEqual({ kind: 'directory' })
+    expect(readFileSync(join(codexHome, 'AGENTS.md'), 'utf8')).toBe('# my rules\n')
+    expect(io.stdout).toHaveBeenCalledWith('Run agents-hub sync when you are ready.')
+  })
+
+  it('asks which version to keep when a skill differs and gives it to every agent', async () => {
+    const claudeHome = join(io.homeDir, '.claude')
+    const codexHome = join(io.homeDir, '.codex')
+    writeSkill(claudeHome, 'notes', '# claude notes')
+    writeSkill(codexHome, 'notes', '# codex notes')
+    vi.mocked(io.prompts.select).mockResolvedValueOnce('1')
+    vi.mocked(io.prompts.confirm)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true)
+
+    await run()
+
+    expect(io.prompts.select).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining('Skill "notes" has different versions'),
+      [
+        {
+          value: '0',
+          label: 'Version from claude-code',
+          hint: join(claudeHome, 'skills', 'notes'),
+        },
+        { value: '1', label: 'Version from codex', hint: join(codexHome, 'skills', 'notes') },
+      ],
+    )
+    for (const home of [claudeHome, codexHome]) {
+      const text = readFileSync(join(home, 'skills', 'notes', 'SKILL.md'), 'utf8')
+      expect(text).toBe('# codex notes')
+    }
+  })
+
+  it('imports nothing when the version question is cancelled', async () => {
+    writeSkill(join(io.homeDir, '.claude'), 'notes', '# claude notes')
+    writeSkill(join(io.homeDir, '.codex'), 'notes', '# codex notes')
+    vi.mocked(io.prompts.select).mockResolvedValueOnce(undefined)
+
+    await run()
+
+    expect(existsSync(join(hubDir, 'skills', 'notes'))).toBe(false)
+    expect(io.prompts.note).not.toHaveBeenCalledWith(expect.any(Array), 'Plan')
+    expect(io.stdout).toHaveBeenCalledWith('Run agents-hub sync when you are ready.')
   })
 
   it('connects imported skills and leaves status clean when confirmed', async () => {
@@ -273,7 +272,6 @@ describe('onboarding', () => {
     vi.mocked(io.prompts.multiselect).mockResolvedValueOnce(['codex'])
     vi.mocked(io.prompts.confirm)
       .mockResolvedValueOnce(false)
-      .mockResolvedValueOnce(true)
       .mockResolvedValueOnce(false)
       .mockResolvedValueOnce(true)
 
@@ -303,7 +301,7 @@ describe('onboarding', () => {
     vi.mocked(io.prompts.multiselect).mockResolvedValueOnce(['codex'])
     vi.mocked(io.prompts.confirm)
       .mockResolvedValueOnce(false)
-      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false)
       .mockResolvedValueOnce(undefined)
 
     await run()
@@ -320,7 +318,6 @@ describe('onboarding', () => {
     vi.mocked(io.prompts.multiselect).mockResolvedValueOnce(['codex'])
     vi.mocked(io.prompts.confirm)
       .mockResolvedValueOnce(false)
-      .mockResolvedValueOnce(true)
       .mockResolvedValueOnce(false)
       .mockImplementationOnce(async () => {
         writeFileSync(join(hubDir, '.hub', 'backups'), 'blocks backup directory creation')
@@ -339,22 +336,6 @@ describe('onboarding', () => {
     expect(await inspectPath(join(codexHome, 'skills', 'notes'))).toEqual({ kind: 'directory' })
     expect(io.stdout).not.toHaveBeenCalledWith('Run agents-hub sync when you are ready.')
     expect(io.prompts.select).not.toHaveBeenCalled()
-  })
-
-  it('warns once about a skill name conflict when merging', async () => {
-    writeSkill(join(io.homeDir, '.claude'), 'notes', '# claude notes')
-    writeSkill(join(io.homeDir, '.codex'), 'notes', '# codex notes')
-    vi.mocked(io.prompts.select).mockResolvedValueOnce('merge')
-
-    await run()
-
-    const warnings = vi
-      .mocked(io.stdout)
-      .mock.calls.filter(([line]) =>
-        line.includes('the hub already has a different skill with this name'),
-      )
-    expect(warnings).toHaveLength(1)
-    expect(readFileSync(join(hubDir, 'skills', 'notes', 'SKILL.md'), 'utf8')).toBe('# claude notes')
   })
 
   it('adds the agents-hub skill to every agent when accepted', async () => {
