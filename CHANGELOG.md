@@ -21,6 +21,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 - `skills share` and the menu's "Share with all agents": the agent rewrites its own skills, so a copy in the hub went stale and the agent showed the skill twice. To share one anyway, copy it into the hub's `skills/` folder; it then becomes your own skill.
 
+### Fixed
+
+- `import` no longer takes the hub's own skills for the agent's when the agent's whole `skills` folder is a link into the hub. The next sync used to replace such a skill in the hub with a link to itself, leaving it only in backups.
+
 ## [0.3.0] - 2026-12-19
 
 ### Added
