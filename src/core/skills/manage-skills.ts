@@ -1,25 +1,12 @@
-import { realpath, rm } from 'node:fs/promises'
-import { isInsideDir } from '../../platform/paths'
 import type { SkillSelector } from '../config/config-schema'
-import {
-  forgetSkill,
-  setBuiltinSkills,
-  setSourceSkills,
-  setWorkspaceSkills,
-} from '../config/edit-config'
+import { setWorkspaceSkills } from '../config/edit-config'
 import { type HubConfig, loadHubConfig } from '../config/load-config'
 import type { HubContext } from '../context'
-import { describeSource, type RestoredSource, restoreSources } from '../sources/restore-sources'
+import { type RestoredSource, restoreSources } from '../sources/restore-sources'
 import { syncHub, type TargetOutcome } from '../sync/sync-hub'
-import { findHubSkills, findSourceSkills } from './hub-skills'
+import { findHubSkills } from './hub-skills'
 import type { Skill } from './skill'
-import {
-  localRemovalNotConfirmed,
-  skillOutsideHub,
-  skillUnknown,
-  sourceWouldBeEmpty,
-  workspaceRequired,
-} from './skill-errors'
+import { skillUnknown, workspaceRequired } from './skill-errors'
 
 export interface HubSkills {
   config: HubConfig
@@ -110,83 +97,4 @@ export async function setSkillsEnabled(
   const outcomes = await syncHub(context, { dryRun: false, targetIds: [], now })
 
   return { changed, outcomes }
-}
-
-export async function removeSkill(
-  context: HubContext,
-  workspace: string | undefined,
-  name: string,
-  now: Date,
-  options: { isConfirmed: boolean },
-): Promise<TargetOutcome[]> {
-  const state = await getSkills(context, workspace)
-  const skill = state.skills.find((item) => item.name === name)
-  if (skill === undefined) {
-    throw skillUnknown(name)
-  }
-
-  switch (skill.origin.kind) {
-    case 'local':
-      await removeLocalSkill(context, skill, options)
-      break
-    case 'builtin':
-      await setBuiltinSkills(
-        context,
-        state.config.sources.builtin.filter((item) => item !== name),
-      )
-      break
-    case 'remote':
-      await removeSourceSkill(context, state, skill.origin.source, name)
-      break
-  }
-
-  await forgetSkill(context, name)
-  const outcomes = await syncHub(context, { dryRun: false, targetIds: [], now })
-
-  return outcomes
-}
-
-async function removeLocalSkill(
-  context: HubContext,
-  skill: Skill,
-  options: { isConfirmed: boolean },
-): Promise<void> {
-  const { name } = skill
-
-  if (!options.isConfirmed) {
-    throw localRemovalNotConfirmed(name)
-  }
-
-  const hub = await realpath(context.hubDir)
-  const dir = await realpath(skill.dir)
-  if (!isInsideDir(hub, dir)) {
-    throw skillOutsideHub(name)
-  }
-
-  await rm(dir, { recursive: true })
-}
-
-async function removeSourceSkill(
-  context: HubContext,
-  state: HubSkills,
-  sourceId: string,
-  name: string,
-): Promise<void> {
-  const index = state.config.sources.remote.findIndex(
-    (source) => describeSource(source).id === sourceId,
-  )
-  const source = state.sources.find((item) => item.id === sourceId)
-  if (source === undefined || index < 0) {
-    throw skillUnknown(name)
-  }
-
-  const available =
-    source.source.skills ??
-    (await findSourceSkills(source, context.logger.child('skills'))).map((item) => item.name)
-  const remaining = available.filter((item) => item !== name)
-  if (remaining.length === 0) {
-    throw sourceWouldBeEmpty(sourceId)
-  }
-
-  await setSourceSkills(context, index, remaining)
 }

@@ -61,13 +61,23 @@ export function isRecorded(
   path: string,
   isSamePath: IsSamePath,
 ): boolean {
+  return findRecordedEntry(manifest, targetId, home, path, isSamePath) !== undefined
+}
+
+export function findRecordedEntry(
+  manifest: Manifest,
+  targetId: string,
+  home: string,
+  path: string,
+  isSamePath: IsSamePath,
+): ManifestEntry | undefined {
   const target = manifest.targets[targetId]
   const isCurrentHome = target !== undefined && isSamePath(target.home, home)
   if (!isCurrentHome) {
-    return false
+    return undefined
   }
 
-  return target.entries.some((entry) => isSamePath(entry.path, path))
+  return target.entries.find((entry) => isSamePath(entry.path, path))
 }
 
 function getTarget(manifest: Manifest, targetId: string): ManifestTarget {

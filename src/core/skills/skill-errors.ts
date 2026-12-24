@@ -11,12 +11,13 @@ export function workspaceRequired(names: string[], requested?: string): HubError
   })
 }
 
-export function localRemovalNotConfirmed(name: string): HubError {
-  return new HubError(
-    'SKILL_CONFIRM',
-    'Removing a local skill requires --yes in non-interactive mode',
-    { name },
-  )
+export function removalNotConfirmed(name: string, targetIds: string[]): HubError {
+  let message = `Removing "${name}" needs a confirmation, pass --yes`
+  if (targetIds.length > 0) {
+    message += `. Folders with this name in ${targetIds.join(', ')} go to backups too`
+  }
+
+  return new HubError('SKILL_CONFIRM', message, { name, targetIds })
 }
 
 export function skillOutsideHub(name: string): HubError {

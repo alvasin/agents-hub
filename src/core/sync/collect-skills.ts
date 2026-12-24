@@ -1,21 +1,21 @@
 import { readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { getAdapter } from '../../adapters/registry'
 import { ignoreMissing } from '../../platform/ignore-missing'
 import { inspectPath } from '../../platform/links/inspect'
+import type { Logger } from '../../platform/log/logger'
 import { resolvePath } from '../../platform/paths'
-import type { SkillSelector } from '../config/config-schema'
 import { addToWorkspace } from '../config/edit-config'
 import type { HubConfig, Target } from '../config/load-config'
 import type { HubContext } from '../context'
-import { findAgentSkillFolders } from '../skills/agent-skills'
-import { SKILL_FILE } from '../skills/find-skills'
-import { findKeptOutReason } from '../skills/kept-out'
+import {
+  type AgentSkillFolder,
+  groupNewFolders,
+  haveSameContent,
+  scanAgents,
+} from '../skills/agent-folders'
 import type { Skill } from '../skills/skill'
 import { copyFolder } from './copy-folder'
 import type { Manifest } from './manifest'
-import { isRecorded } from './manifest-updates'
-import { isStoredInHub, resolveTargetHome } from './target-home'
 
 // A skill the user installed into one agent, on its way to the hub.
 export interface CollectedSkill {
@@ -37,44 +37,52 @@ export interface CollectInput {
   settledBefore?: Date
 }
 
-interface SkillCandidate {
-  name: string
-  source: string
-}
-
 // Reads only. A name the hub already has is never collected: the hub's version stays, and
-// planning reports the agent's folder when the two differ.
+// planning reports the agent's folder when the two differ. All agents are compared, also those
+// outside this run: when their folders differ, the user chooses and nothing is collected.
 export async function findNewSkills(
   input: CollectInput,
   context: HubContext,
 ): Promise<CollectedSkill[]> {
-  const { config, targets, hubSkills } = input
+  const { config, targets, hubSkills, manifest, settledBefore } = input
   const [localDir] = config.sources.local
   if (!config.sync.collect || localDir === undefined) {
     return []
   }
 
+  const log = context.logger.child('collect')
   const hubSkillsDir = resolvePath(localDir, context.hubDir, context.environment)
-  const takenNames = new Set(hubSkills.map((skill) => skill.name))
+  const hubNames = new Set(hubSkills.map((skill) => skill.name))
+  const targetIds = new Set(targets.map((target) => target.id))
+  const newFolders = groupNewFolders(await scanAgents(config, manifest, context), config)
   const collected: CollectedSkill[] = []
 
-  for (const target of targets) {
-    for (const { name, source } of await findCandidates(target, input, context)) {
-      const destination = join(hubSkillsDir, name)
-      const isTaken = takenNames.has(name) || (await inspectPath(destination)).kind !== 'missing'
-      if (isTaken) {
-        continue
-      }
-
-      takenNames.add(name)
-      collected.push({
-        name,
-        targetId: target.id,
-        workspace: target.workspace,
-        source,
-        destination,
-      })
+  for (const [name, folders] of newFolders) {
+    const destination = join(hubSkillsDir, name)
+    const isTaken = hubNames.has(name) || (await inspectPath(destination)).kind !== 'missing'
+    const source = folders.find((folder) => targetIds.has(folder.targetId))
+    if (isTaken || source === undefined) {
+      continue
     }
+
+    if (await isAnyStillChanging(folders, settledBefore, log)) {
+      log.debug(`skill "${name}" changed a moment ago, left for the next sync`)
+      continue
+    }
+
+    if (!(await haveSameContent(folders, log))) {
+      const owners = folders.map((folder) => folder.targetId).join(', ')
+      log.warn(`skill "${name}" differs between ${owners}: not collected, each keeps its own`)
+      continue
+    }
+
+    collected.push({
+      name,
+      targetId: source.targetId,
+      workspace: source.workspace,
+      source: source.path,
+      destination,
+    })
   }
 
   return collected
@@ -123,96 +131,28 @@ export function enableCollected(config: HubConfig, collected: CollectedSkill[]):
   return { ...config, workspaces }
 }
 
-// Collecting is an extra: a home that cannot be read must not stop the sync.
-async function findCandidates(
-  target: Target,
-  input: CollectInput,
-  context: HubContext,
-): Promise<SkillCandidate[]> {
-  const log = context.logger.child('collect')
-  const adapter = getAdapter(target.agent)
-  const home = resolveTargetHome(target.home, adapter, context)
-  const skillsDir = join(home, adapter.importLayout.skillsDir)
-
-  try {
-    const hasSkillsDir = (await inspectPath(skillsDir)).kind !== 'missing'
-    if (!hasSkillsDir || (await isStoredInHub(skillsDir, context))) {
-      return []
-    }
-
-    const isOwned = await createOwnershipCheck(target, home, input, context)
-    const candidates: SkillCandidate[] = []
-    for (const name of await readdir(skillsDir)) {
-      const source = join(skillsDir, name)
-      if (isOwned(name, source) || !(await isUserSkill(source))) {
-        continue
-      }
-
-      if (await isStillChanging(source, input.settledBefore)) {
-        log.debug(`${source} changed a moment ago, left for the next sync`)
-        continue
-      }
-
-      candidates.push({ name, source })
-    }
-
-    return candidates
-  } catch (error) {
-    log.warn(`skills in ${skillsDir} were not collected: ${String(error)}`)
-    return []
-  }
-}
-
-// Tells whether a folder is not ours to take: the hub or the agent owns it, or the workspace
-// excludes it.
-async function createOwnershipCheck(
-  target: Target,
-  home: string,
-  { config, manifest }: CollectInput,
-  context: HubContext,
-): Promise<(name: string, path: string) => boolean> {
-  const { isSamePath } = context.os
-  const adapter = getAdapter(target.agent)
-  const shippedDirs = (adapter.importLayout.agentSkillsDirs ?? []).map((dir) => join(home, dir))
-  const shippedSkills = await findAgentSkillFolders(home, adapter, context.logger.child('collect'))
-  const shippedNames = new Set(shippedSkills.map((skill) => skill.name))
-  const selector = config.workspaces[target.workspace]?.skills
-
-  return (name, path) => {
-    // The hub does not look for skills in such folders either.
-    const isIgnored = name.startsWith('.') || name.startsWith('_')
-    const isShipped =
-      shippedNames.has(name) || shippedDirs.some((shippedDir) => isSamePath(shippedDir, path))
-    const isManaged = isRecorded(manifest, target.id, home, path, isSamePath)
-
-    return isIgnored || isShipped || isManaged || isExcluded(selector, name)
-  }
-}
-
-function isExcluded(selector: SkillSelector | undefined, name: string): boolean {
-  if (selector === undefined || selector === '*' || Array.isArray(selector)) {
-    return false
-  }
-
-  return selector.exclude.includes(name)
-}
-
-async function isUserSkill(path: string): Promise<boolean> {
-  if ((await inspectPath(path)).kind !== 'directory') {
-    return false
-  }
-
-  const hasSkillFile = (await readdir(path)).includes(SKILL_FILE)
-
-  return hasSkillFile && (await findKeptOutReason(path)) === undefined
-}
-
-async function isStillChanging(dir: string, settledBefore: Date | undefined): Promise<boolean> {
+async function isAnyStillChanging(
+  folders: AgentSkillFolder[],
+  settledBefore: Date | undefined,
+  log: Logger,
+): Promise<boolean> {
   if (settledBefore === undefined) {
     return false
   }
 
-  return (await getLastChange(dir)) > settledBefore.getTime()
+  try {
+    for (const folder of folders) {
+      if ((await getLastChange(folder.path)) > settledBefore.getTime()) {
+        return true
+      }
+    }
+  } catch (error) {
+    // Collecting is an extra: a folder that cannot be read must not stop the sync.
+    log.warn(`cannot tell whether a skill is still changing: ${String(error)}`)
+    return true
+  }
+
+  return false
 }
 
 // Copying a file keeps its modification time, but always sets the change time.

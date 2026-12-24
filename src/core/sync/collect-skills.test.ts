@@ -11,7 +11,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { inspectPath } from '../../platform/links/inspect'
 import { useTempDir } from '../../testing/temp-dir'
 import { createTestContext } from '../../testing/test-context'
-import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE } from '../config/load-config'
+import { createTwoAgentHub, writeHubConfig, writeSkill } from '../../testing/two-agent-hub'
+import { SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
 import { BACKUPS_DIR, getBackupRunName } from './backup'
 import { type SyncOptions, syncHub, type TargetOutcome } from './sync-hub'
@@ -24,20 +25,7 @@ let codexHome: string
 let context: HubContext
 
 beforeEach(() => {
-  hubDir = join(tempDir(), 'hub')
-  claudeHome = join(tempDir(), 'claude')
-  codexHome = join(tempDir(), 'codex')
-  mkdirSync(claudeHome)
-  mkdirSync(codexHome)
-  writeSkill(join(hubDir, 'skills', 'seo'), '# seo')
-  writeConfig('personal: {}')
-  writeFileSync(
-    join(hubDir, LOCAL_CONFIG_FILE),
-    `targets:
-  - { agent: claude-code, workspace: personal, home: ${JSON.stringify(claudeHome)} }
-  - { agent: codex, workspace: personal, home: ${JSON.stringify(codexHome)} }
-`,
-  )
+  ;({ hubDir, claudeHome, codexHome } = createTwoAgentHub(tempDir()))
   context = createTestContext(hubDir)
 })
 
@@ -104,6 +92,21 @@ describe('collecting skills', () => {
 
     expect(getCollected(outcomes)).toEqual(['claude-code: pdf'])
     expect((await inspectPath(join(codexHome, 'skills', 'pdf'))).kind).toBe('link')
+  })
+
+  it('takes neither copy when two agents have different skills with one name', async () => {
+    writeSkill(join(claudeHome, 'skills', 'pdf'), '# pdf from claude')
+    writeSkill(join(codexHome, 'skills', 'pdf'), '# pdf from codex')
+
+    const all = await syncHub(context, options)
+    const codexOnly = await syncHub(context, { ...options, targetIds: ['codex'] })
+
+    expect(getCollected(all)).toEqual([])
+    expect(getCollected(codexOnly)).toEqual([])
+    expect(readdirSync(join(hubDir, 'skills'))).toEqual(['seo'])
+    expect(readFileSync(join(codexHome, 'skills', 'pdf', 'SKILL.md'), 'utf8')).toBe(
+      '# pdf from codex',
+    )
   })
 
   it('never overwrites a different skill with the same name', async () => {
@@ -191,16 +194,8 @@ describe('collecting skills', () => {
   })
 })
 
-function writeSkill(dir: string, text: string): void {
-  mkdirSync(dir, { recursive: true })
-  writeFileSync(join(dir, 'SKILL.md'), text)
-}
-
 function writeConfig(workspace: string, sync = ''): void {
-  writeFileSync(
-    join(hubDir, SHARED_CONFIG_FILE),
-    `version: 1\nworkspaces:\n  ${workspace}\n${sync}\n`,
-  )
+  writeHubConfig(hubDir, workspace, sync)
 }
 
 function getCollected(outcomes: TargetOutcome[]): string[] {

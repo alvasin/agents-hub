@@ -179,7 +179,7 @@ async function selectSkillAction(io: CliIo, options: GlobalOptions): Promise<str
       {
         value: 'remove',
         label: 'Remove',
-        hint: 'delete a local skill, or drop it from its source',
+        hint: 'take it away from the hub and all agents, own files go to backups',
       },
       { value: 'back', label: 'Back' },
     ])

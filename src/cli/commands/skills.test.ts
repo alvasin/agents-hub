@@ -7,8 +7,8 @@ import { useTempDir } from '../../testing/temp-dir'
 import type { CliIo } from '../cli-io'
 import { createProgram } from '../program'
 import { prompts } from '../prompts'
+import { renderLibrary, shortenDescription } from '../skill-library-output'
 import { createTheme } from '../theme'
-import { shortenDescription } from './skills'
 
 const tempDir = useTempDir('skills-cli')
 
@@ -33,7 +33,9 @@ it('lists skills as JSON and reports unknown skills', async () => {
   await createProgram(io, (code) => {
     exit = code
   }).parseAsync(['node', 'agents-hub', '--hub', hub, '--json', 'skills', 'list'])
-  expect(JSON.parse(output[0] ?? '')).toEqual([{ name: 'seo', origin: 'local', isEnabled: true }])
+  expect(JSON.parse(output[0] ?? '')).toEqual([
+    { name: 'seo', origin: 'local', isEnabled: true, group: 'shared' },
+  ])
   output.length = 0
   await createProgram(io, (code) => {
     exit = code
@@ -71,6 +73,35 @@ it('requires --yes for non-interactive local removal', async () => {
   }).parseAsync(['node', 'agents-hub', '--hub', hub, 'skills', 'remove', 'seo', '--yes'])
   expect(exit).toBe(0)
   expect(existsSync(join(hub, 'skills', 'seo'))).toBe(false)
+})
+
+it('groups skills and tells why one is not shared', () => {
+  const lines = renderLibrary(
+    [
+      {
+        name: 'notes',
+        group: 'agent-only',
+        copies: [{ targetId: 'codex', path: 'notes', reason: 'new' }],
+      },
+      {
+        name: 'review',
+        group: 'different-content',
+        copies: [
+          { targetId: 'claude-code', path: 'review', reason: 'different-content' },
+          { targetId: 'codex', path: 'review', reason: 'different-content' },
+        ],
+      },
+    ],
+    createTheme(false),
+  )
+
+  expect(lines).toEqual([
+    'Only in codex (1)',
+    '  notes  new, shared with every agent after the next sync',
+    '',
+    'Same name, different content (1)',
+    '  review  not in the hub, differs between claude-code, codex',
+  ])
 })
 
 it('shortens long descriptions to one line', () => {
@@ -111,7 +142,7 @@ it('lists skills agents ship themselves only in debug mode', async () => {
     createProgram(io, () => {}).parseAsync(['node', 'agents-hub', '--hub', hub, 'skills', 'list'])
 
   await listSkills()
-  expect(output).toEqual(['seo  local  enabled'])
+  expect(output).toEqual(['Shared by all agents (1)', '  seo  local'])
 
   output.length = 0
   await saveMachineSettings(
@@ -120,7 +151,8 @@ it('lists skills agents ship themselves only in debug mode', async () => {
   )
   await listSkills()
   expect(output).toEqual([
-    'seo  local  enabled',
+    'Shared by all agents (1)',
+    '  seo  local',
     '',
     'built into codex (the hub leaves them to the agent):',
     '  imagegen (codex)',

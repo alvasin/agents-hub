@@ -15,8 +15,8 @@ the next sync would replace or back up such edits.
 
 Read the live state first; do not rely on memory:
 
-- `agents-hub status --json` — the hub folder, every agent, and what waits for sync.
-- `agents-hub skills list --json` — every skill, where it comes from, whether it is enabled. Entries with `origin: agent` belong to an agent (`target`): the hub does not manage them.
+- `agents-hub status --json` — the hub folder, every agent, what waits for sync, and the skills of each workspace.
+- `agents-hub skills list --json` — every skill, where it comes from, whether it is enabled, and its `group`: `shared`, `agent-only`, `different-content` or `disabled`. Entries with `origin: agent` are only in the agent named in `target`, and `reason` says why: `new` is shared by the next sync, `link`, `git-clone`, `secrets`, `excluded` and others stay there. `copies` of a hub skill are the agents that use something else than the hub's skill.
 - The config is `agents-hub.yaml` in the hub folder: workspaces, their instructions and skill selection, remote sources.
 
 ## How a skill works
@@ -41,7 +41,7 @@ from remote sources and are kept up to date by the CLI.
 - Add skills from GitHub: `agents-hub add owner/repo [--skills name...] [--path dir]`
 - Update remote sources: `agents-hub update --dry-run`, then `agents-hub update`
 - Turn skills off or on: `agents-hub skills disable <name...>`, `agents-hub skills enable <name...>`
-- Remove a skill: `agents-hub skills remove <name>` (`--yes` for a skill the user wrote)
+- Remove a skill: `agents-hub skills remove <name>` (`--yes` for a skill the user wrote, or when an agent has its own folder with this name). The folders go to backups; tell the user about the ones in `left`, which stay with the agent
 - Remove a whole remote source: `agents-hub remove owner/repo`
 - Create a skill: write `skills/<name>/SKILL.md` in the hub, then sync
 - Connect changes to the agents: `agents-hub sync --dry-run`, then `agents-hub sync`
@@ -49,6 +49,6 @@ from remote sources and are kept up to date by the CLI.
 
 Add `--workspace <name>` when the hub has more than one workspace.
 
-`sync` also collects skills: a new skill folder found in one agent (for example `~/.codex/skills/<name>`) is copied into the hub and linked into every agent; the original goes to backups. The dry run lists such skills as `collect skill <name>`. If the hub has a different skill with that name, neither is changed: ask the user which one to keep. `sync.collect: false` in the config turns this off.
+`sync` also collects skills: a new skill folder found in one agent (for example `~/.codex/skills/<name>`) is copied into the hub and linked into every agent; the original goes to backups. The dry run lists such skills as `collect skill <name>`. If the hub has a different skill with that name, or two agents have different ones, nothing is changed: ask the user which one to keep. `sync.collect: false` in the config turns this off.
 
 Skills an agent ships itself (Codex `skills/.system`, Claude `skills/synced`) belong to that agent: the agent rewrites them on its own, so the hub does not list, share or disable them. If the hub has a skill with the same name, sync leaves that agent its own copy.
