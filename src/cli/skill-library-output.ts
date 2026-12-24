@@ -1,13 +1,15 @@
 import type { SkillRemoval } from '../core/skills/remove-skill'
+import type { BackedUpFolder } from '../core/skills/skill-backups'
 import type { AgentCopy, AgentCopyReason, LibrarySkill } from '../core/skills/skill-library'
 import type { Theme } from './theme'
 
 const DESCRIPTION_WIDTH = 60
+const MENU_DESCRIPTION_WIDTH = 200
 
 const COPY_REASON_TEXT = {
   new: 'new, shared with every agent after the next sync',
   'different-content': 'has its own folder with different content',
-  'user-modified': 'changed after the hub wrote it, sync leaves it as is',
+  'user-modified': 'has a folder in place of the hub link, choose which one to keep',
   'own-copy': 'still has its own folder',
   excluded: 'excluded in the workspace, so not shared',
   'collect-off': 'not shared: collecting skills is turned off in the config',
@@ -107,11 +109,8 @@ export function toLibraryJson(library: LibrarySkill[]): unknown[] {
 }
 
 export function renderRemoval(name: string, removal: SkillRemoval, theme: Theme): string[] {
-  const lines = [`removed ${name}`]
+  const lines = [`removed ${name}`, ...renderBackups(removal.backups, theme)]
 
-  for (const { path, backupPath } of removal.backups) {
-    lines.push(theme.muted(`  ${path} -> ${backupPath}`))
-  }
   for (const { targetId, path, handsOff } of removal.leftFolders) {
     const reason = handsOff === undefined ? '' : `: ${COPY_REASON_TEXT[handsOff]}`
     lines.push(theme.warning(`  left in ${targetId}: ${path}${reason}`))
@@ -120,17 +119,52 @@ export function renderRemoval(name: string, removal: SkillRemoval, theme: Theme)
   return lines
 }
 
+export function renderBackups(backups: BackedUpFolder[], theme: Theme): string[] {
+  return backups.map(({ path, backupPath }) => theme.muted(`  ${path} -> ${backupPath}`))
+}
+
 // Full descriptions run to several lines; the list shows a one-line preview.
-export function shortenDescription(description: string): string {
+export function shortenDescription(description: string, width = DESCRIPTION_WIDTH): string {
   const text = description.replaceAll(/\s+/g, ' ').trim()
-  if (text.length <= DESCRIPTION_WIDTH) {
+  if (text.length <= width) {
     return text
   }
 
-  return `${text.slice(0, DESCRIPTION_WIDTH - 1).trimEnd()}…`
+  return `${text.slice(0, width - 1).trimEnd()}…`
 }
 
-function renderSkill({ name, group, hubSkill, copies }: LibrarySkill, theme: Theme): string[] {
+// Why a skill is not in the hub, in one line for all its owners.
+export function describeOwnReason({ group, copies }: LibrarySkill): string {
+  if (group === 'different-content') {
+    return `not in the hub, differs between ${listOwners(copies)}`
+  }
+
+  const reasons = new Set(copies.map((copy) => COPY_REASON_TEXT[copy.reason]))
+  if (reasons.size === 1) {
+    return [...reasons].join()
+  }
+
+  return copies.map(describeCopy).join('; ')
+}
+
+// Details for the menu, where one skill is on the screen.
+export function describeSkill(skill: LibrarySkill): string[] {
+  const { hubSkill, copies } = skill
+  if (hubSkill === undefined) {
+    return [describeOwnReason(skill), ...copies.flatMap((copy) => copy.path ?? [])]
+  }
+
+  const { origin, description } = hubSkill
+  const lines = [`Source: ${origin.kind === 'remote' ? origin.source : origin.kind}`]
+  if (description !== undefined) {
+    lines.unshift(shortenDescription(description, MENU_DESCRIPTION_WIDTH))
+  }
+
+  return [...lines, ...copies.map(describeCopy)]
+}
+
+function renderSkill(skill: LibrarySkill, theme: Theme): string[] {
+  const { name, hubSkill, copies } = skill
   if (hubSkill !== undefined) {
     const { origin, description } = hubSkill
     let line = `  ${name}  ${theme.muted(origin.kind === 'remote' ? origin.source : origin.kind)}`
@@ -138,24 +172,14 @@ function renderSkill({ name, group, hubSkill, copies }: LibrarySkill, theme: The
       line += `  ${shortenDescription(description)}`
     }
 
-    return [line, ...copies.map((copy) => renderCopy(copy, theme))]
+    return [line, ...copies.map((copy) => theme.muted(`    ${describeCopy(copy)}`))]
   }
 
-  if (group === 'different-content') {
-    return [`  ${name}  ${theme.muted(`not in the hub, differs between ${listOwners(copies)}`)}`]
-  }
-
-  const [first] = copies
-  const hasOneReason = copies.every((copy) => copy.reason === first?.reason)
-  if (first !== undefined && hasOneReason) {
-    return [`  ${name}  ${theme.muted(COPY_REASON_TEXT[first.reason])}`]
-  }
-
-  return [`  ${name}`, ...copies.map((copy) => renderCopy(copy, theme))]
+  return [`  ${name}  ${theme.muted(describeOwnReason(skill))}`]
 }
 
-function renderCopy({ targetId, reason }: AgentCopy, theme: Theme): string {
-  return theme.muted(`    ${targetId}: ${COPY_REASON_TEXT[reason]}`)
+function describeCopy({ targetId, reason }: AgentCopy): string {
+  return `${targetId}: ${COPY_REASON_TEXT[reason]}`
 }
 
 function listOwners(copies: AgentCopy[]): string {

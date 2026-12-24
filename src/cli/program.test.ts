@@ -206,9 +206,76 @@ describe('main menu', () => {
     expect(choices).toEqual([])
   })
 
+  it('shows why a skill is not shared and shares it from the library', async () => {
+    const skillDir = join(codexHome, 'skills', 'notes')
+    mkdirSync(skillDir, { recursive: true })
+    writeFileSync(join(skillDir, 'SKILL.md'), '# notes')
+    const choices = ['skills', 'only in codex', 'notes', 'sync', 'quit']
+    const { fake, events } = fakePrompts({ select: async () => choices.shift() })
+
+    await run(['--hub', hubDir], {}, fake)
+
+    expect(events[0]).toBe(
+      `note: notes: new, shared with every agent after the next sync | ${skillDir}`,
+    )
+    expect(existsSync(join(hubDir, 'skills', 'notes', 'SKILL.md'))).toBe(true)
+    expect(choices).toEqual([])
+  })
+
+  it('chooses the content of a skill that differs from the library', async () => {
+    const skillDir = join(codexHome, 'skills', 'seo')
+    mkdirSync(skillDir, { recursive: true })
+    writeFileSync(join(skillDir, 'SKILL.md'), '# my seo')
+    const choices = ['skills', 'with different content', 'seo', 'keep', 'codex', 'quit']
+    const { fake } = fakePrompts({ select: async () => choices.shift() })
+
+    const result = await run(['--hub', hubDir], {}, fake)
+
+    expect(result.stdout).toContain('kept seo from codex')
+    expect(readFileSync(join(hubDir, 'skills', 'seo', 'SKILL.md'), 'utf8')).toBe('# my seo')
+    expect(choices).toEqual([])
+  })
+
+  it('goes back through the library level by level', async () => {
+    const choices = ['skills', 'shared', 'seo', 'back', 'back', 'back', 'quit']
+    const questions: string[] = []
+    const { fake } = fakePrompts({
+      select: async (message) => {
+        questions.push(message)
+        return choices.shift()
+      },
+    })
+
+    await run(['--hub', hubDir], {}, fake)
+
+    expect(questions).toEqual([
+      'What would you like to do?',
+      'Skills library',
+      'Shared by all agents',
+      'What to do with seo?',
+      'Shared by all agents',
+      'Skills library',
+      'What would you like to do?',
+    ])
+  })
+
+  it('names the choices when --from is missing without a terminal', async () => {
+    mkdirSync(join(codexHome, 'skills', 'seo'), { recursive: true })
+    writeFileSync(join(codexHome, 'skills', 'seo', 'SKILL.md'), '# my seo')
+
+    const result = await run(['--hub', hubDir, '--no-interactive', 'skills', 'keep', 'seo'])
+
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).toEqual(["error: missing option '--from', one of: hub, codex"])
+  })
+
   it('disables then enables a skill from the skills menu', async () => {
     const sharedPath = join(hubDir, SHARED_CONFIG_FILE)
-    const choices = ['skills', 'seo', 'disable', 'skills', 'seo', 'enable', 'quit']
+    const choices = [
+      ...['skills', 'shared', 'seo', 'disable'],
+      ...['skills', 'disabled', 'seo', 'enable'],
+      'quit',
+    ]
     const { fake } = fakePrompts({ select: async () => choices.shift() })
 
     const result = await run(['--hub', hubDir], {}, fake)

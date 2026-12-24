@@ -1,14 +1,13 @@
 import { type Command, CommanderError } from 'commander'
 import { loadHubConfig } from '../core/config/load-config'
 import { loadMachineSettings, type MachineSettings } from '../core/machine-settings'
-import { getSkills, isSkillEnabled } from '../core/skills/manage-skills'
 import { describeSource } from '../core/sources/restore-sources'
 import { HubError } from '../platform/errors'
 import type { CliIo } from './cli-io'
 import { createCliContext, type GlobalOptions, getMachineLookup } from './create-context'
 import { globalCommandOptions } from './prompts'
 import { reportError } from './run-command'
-import { buildSkillMenuOptions } from './skill-menu-options'
+import { browseSkillLibrary } from './skills-library-menu'
 
 const MENU_OPTIONS = [
   {
@@ -23,7 +22,11 @@ const MENU_OPTIONS = [
     label: 'Find and add skills',
     hint: 'search the skills catalog and install one',
   },
-  { value: 'skills', label: 'Manage skills', hint: 'disable, enable or remove an installed skill' },
+  {
+    value: 'skills',
+    label: 'Skills library',
+    hint: 'which skills are shared, which are not and why',
+  },
   { value: 'update', label: 'Update sources', hint: 'pull the latest skills from remote sources' },
   {
     value: 'remove',
@@ -157,37 +160,8 @@ function overrideExits(command: Command): void {
 async function selectSkillAction(io: CliIo, options: GlobalOptions): Promise<string[] | undefined> {
   try {
     const context = await createCliContext(options, io)
-    const { skills, selector } = await getSkills(context)
-    if (skills.length === 0) {
-      io.stdout('No skills in the hub.')
-      return undefined
-    }
 
-    const skillOptions = buildSkillMenuOptions({ skills, selector, theme: io.theme })
-    const name = await io.prompts.select('Choose a skill', skillOptions)
-    if (name === undefined) {
-      return undefined
-    }
-
-    const toggle = isSkillEnabled(selector, name) ? 'disable' : 'enable'
-    const action = await io.prompts.select(`What to do with ${name}?`, [
-      {
-        value: toggle,
-        label: toggle === 'disable' ? 'Disable' : 'Enable',
-        hint: 'keep its files, change only whether agents get it',
-      },
-      {
-        value: 'remove',
-        label: 'Remove',
-        hint: 'take it away from the hub and all agents, own files go to backups',
-      },
-      { value: 'back', label: 'Back' },
-    ])
-    if (action === undefined || action === 'back') {
-      return undefined
-    }
-
-    return ['skills', action, name]
+    return await browseSkillLibrary(io, context)
   } catch (error) {
     if (!(error instanceof HubError)) {
       throw error

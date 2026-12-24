@@ -41,6 +41,7 @@ from remote sources and are kept up to date by the CLI.
 - Add skills from GitHub: `agents-hub add owner/repo [--skills name...] [--path dir]`
 - Update remote sources: `agents-hub update --dry-run`, then `agents-hub update`
 - Turn skills off or on: `agents-hub skills disable <name...>`, `agents-hub skills enable <name...>`
+- Choose the content of a skill that differs (`different-content`): `agents-hub skills keep <name> --from <hub|agent>`. Ask the user whose to keep; the rest goes to backups
 - Remove a skill: `agents-hub skills remove <name>` (`--yes` for a skill the user wrote, or when an agent has its own folder with this name). The folders go to backups; tell the user about the ones in `left`, which stay with the agent
 - Remove a whole remote source: `agents-hub remove owner/repo`
 - Create a skill: write `skills/<name>/SKILL.md` in the hub, then sync
@@ -49,6 +50,6 @@ from remote sources and are kept up to date by the CLI.
 
 Add `--workspace <name>` when the hub has more than one workspace.
 
-`sync` also collects skills: a new skill folder found in one agent (for example `~/.codex/skills/<name>`) is copied into the hub and linked into every agent; the original goes to backups. The dry run lists such skills as `collect skill <name>`. If the hub has a different skill with that name, or two agents have different ones, nothing is changed: ask the user which one to keep. `sync.collect: false` in the config turns this off.
+`sync` also collects skills: a new skill folder found in one agent (for example `~/.codex/skills/<name>`) is copied into the hub and linked into every agent; the original goes to backups. The dry run lists such skills as `collect skill <name>`. If the hub has a different skill with that name, or two agents have different ones, nothing is changed: ask the user which one to keep, then run `agents-hub skills keep`. `sync.collect: false` in the config turns this off.
 
 Skills an agent ships itself (Codex `skills/.system`, Claude `skills/synced`) belong to that agent: the agent rewrites them on its own, so the hub does not list, share or disable them. If the hub has a skill with the same name, sync leaves that agent its own copy.

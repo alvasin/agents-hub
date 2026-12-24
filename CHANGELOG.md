@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 - `sync` collects skills you install into one agent: it copies a new skill folder into the hub and links it into every agent, with the original kept in backups. A different skill with the same name is never overwritten; links, git clones and folders with a `.env` file stay where they are. Turn it off with `sync.collect: false`.
 - `skills list` shows where every skill lives and why: shared by all agents, only in one agent, same name with different content, or disabled. Skills only an agent has are listed with the reason, for example that the next sync will share them or that they are links. `skills list --json` has the same in `group`, `reason` and `copies`.
+- `skills keep <name> --from <hub|agent>` settles a skill with different content: every agent gets the chosen one, the rest goes to backups.
 - `status` ends with a one-line count of these groups, and `status --json` lists the skills in `workspaces`.
 - Settings of this computer, kept outside the hub in the tool's config folder: `agents-hub settings` shows them, `agents-hub settings debug on|off` switches debug mode, and the menu has a Settings entry. Debug mode lists the skills agents ship themselves in `skills list` and prints the detailed log.
 
@@ -20,9 +21,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 - `import` and the setup wizard leave out instruction sections the hub already has word for word under the same heading. A section with the same heading and a different text is kept and reported, because agents will read both.
 - `import` and the setup wizard no longer take skill folders that are links, git clones or hold a `.env` file, and say why. Collection during `sync` already worked this way.
 - A skill folder in an agent that is identical to the hub's is replaced with a link after a backup, instead of being reported as a foreign folder.
-- Skills agents ship themselves (Codex `.system`, Claude `synced`) are left entirely to the agent: the Manage skills menu, `skills list` and the setup wizard no longer show them.
+- Skills agents ship themselves (Codex `.system`, Claude `synced`) are left entirely to the agent: the skills library, `skills list` and the setup wizard no longer show them.
 - Sync does not link a hub skill into an agent that ships a skill with the same name, so the agent does not show it twice; `status` and `doctor` say so.
-- The Manage skills menu groups skills under headings: integrated skills such as `agents-hub` come first in the accent color, then the hub's skills, each under a heading.
+- The menu entry Manage skills is now Skills library. It has the same groups as `skills list`, tells why a skill is not shared, and offers what can be done with it: sync, choose which content to keep, disable, enable or remove. Integrated skills such as `agents-hub` come first in the accent color.
 
 ### Removed
 

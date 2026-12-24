@@ -44,6 +44,15 @@ export interface LibrarySkill {
   copies: AgentCopy[]
 }
 
+// Whether the user can pick one content for every agent. A disabled skill has to be enabled first.
+export function canChooseContent({ group, copies }: LibrarySkill): boolean {
+  const hasOwnContent = copies.some(
+    (copy) => copy.reason === 'different-content' || copy.reason === 'user-modified',
+  )
+
+  return group !== 'disabled' && hasOwnContent
+}
+
 // The one place that decides where a skill belongs and why. Covers the hub's skills and the
 // agents of one workspace; reads only.
 export async function findSkillLibrary(
