@@ -10,7 +10,7 @@ import type { HubConfig, Target } from '../config/load-config'
 import type { HubContext } from '../context'
 import type { Manifest } from '../sync/manifest'
 import { isRecorded } from '../sync/manifest-updates'
-import { hasHome, resolveTargetHome } from '../sync/target-home'
+import { hasHome, isStoredInHub, resolveTargetHome } from '../sync/target-home'
 
 export const INSTRUCTIONS_DIR = 'instructions'
 
@@ -275,7 +275,7 @@ async function planSkills(
   }
 }
 
-// A stray file, a folder without SKILL.md or a link into the hub is not a skill to import.
+// A stray file, a folder without SKILL.md or anything stored in the hub is not a skill to import.
 async function findSkillSource(path: string, context: HubContext): Promise<SkillSource> {
   const state = await inspectPath(path)
 
@@ -291,11 +291,12 @@ async function findSkillSource(path: string, context: HubContext): Promise<Skill
       if (state.isBroken) {
         return { kind: 'broken-link' }
       }
-      if (isInsideDir(context.hubDir, state.target)) {
-        return { kind: 'not-a-skill' }
-      }
       dir = state.target
       break
+  }
+
+  if (await isStoredInHub(path, context)) {
+    return { kind: 'not-a-skill' }
   }
 
   const skillFile = await stat(join(dir, 'SKILL.md')).catch(ignoreMissing)

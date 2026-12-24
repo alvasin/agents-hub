@@ -131,6 +131,24 @@ describe('importAgents', () => {
     expect((await readManifest(hubDir)).targets).toEqual({})
   })
 
+  it('does not adopt hub folders when the agent reads skills straight from the hub', async () => {
+    const home = join(tempDir(), 'linked-codex')
+    mkdirSync(home)
+    writeSkill(join(hubDir, 'skills', 'seo'), '# hub seo')
+    symlinkSync(join(hubDir, 'skills'), join(home, 'skills'), 'junction')
+    writeFileSync(
+      join(hubDir, LOCAL_CONFIG_FILE),
+      `targets:\n  - { agent: codex, workspace: personal, home: ${JSON.stringify(home)} }\n`,
+    )
+
+    const plan = await importAgents(context, { dryRun: false, targetIds: [] })
+    await syncHub(context, { dryRun: false, targetIds: [], now: new Date() })
+
+    expect(plan.items).toEqual([])
+    expect(await inspectPath(join(hubDir, 'skills', 'seo'))).toEqual({ kind: 'directory' })
+    expect(readFileSync(join(hubDir, 'skills', 'seo', 'SKILL.md'), 'utf8')).toBe('# hub seo')
+  })
+
   it('imports nothing twice', async () => {
     await importAgents(context, { dryRun: false, targetIds: ['codex'] })
 
