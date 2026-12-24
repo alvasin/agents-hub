@@ -51,8 +51,9 @@ describe('built CLI: watch', () => {
     const watcher = await startWatch()
 
     writeSkill(codexSkills, 'notes')
-    await vi.waitFor(() => expect(isLink(join(claudeSkills, 'notes'))).toBe(true), SYNC_TIMEOUT)
-    expect(isLink(join(codexSkills, 'notes'))).toBe(true)
+    for (const skillsDir of [claudeSkills, codexSkills]) {
+      await vi.waitFor(() => expect(isLink(join(skillsDir, 'notes'))).toBe(true), SYNC_TIMEOUT)
+    }
     await vi.waitFor(
       () => expect(watcher.readOutput()).toContain('new in the hub: notes'),
       SYNC_TIMEOUT,
