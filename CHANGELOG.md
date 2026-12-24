@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 - `sync` collects skills you install into one agent: it copies a new skill folder into the hub and links it into every agent, with the original kept in backups. A different skill with the same name is never overwritten; links, git clones and folders with a `.env` file stay where they are. Turn it off with `sync.collect: false`.
 - `skills list` shows where every skill lives and why: shared by all agents, only in one agent, same name with different content, or disabled. Skills only an agent has are listed with the reason, for example that the next sync will share them or that they are links. `skills list --json` has the same in `group`, `reason` and `copies`.
 - `skills keep <name> --from <hub|agent>` settles a skill with different content: every agent gets the chosen one, the rest goes to backups.
+- The menu has an Agents entry: it shows which agents the hub manages and which it found but does not manage, connects one after showing the plan, and disconnects one, leaving it working copies.
 - `status` ends with a one-line count of these groups, and `status --json` lists the skills in `workspaces`.
 - Settings of this computer, kept outside the hub in the tool's config folder: `agents-hub settings` shows them, `agents-hub settings debug on|off` switches debug mode, and the menu has a Settings entry. Debug mode lists the skills agents ship themselves in `skills list` and prints the detailed log.
 

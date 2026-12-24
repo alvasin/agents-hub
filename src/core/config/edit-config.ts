@@ -106,6 +106,21 @@ export async function removeRemoteSource(context: HubContext, index: number): Pr
   await editSharedConfig(context, (document) => document.deleteIn(['sources', 'remote', index]))
 }
 
+export async function addTarget(
+  context: HubContext,
+  target: { agent: string; workspace: string },
+): Promise<void> {
+  await editSharedConfig(context, (document) => {
+    const node = document.createNode(target)
+    if (isCollection(node)) {
+      node.flow = true
+    }
+    appendToList(document, ['targets'], node)
+
+    return true
+  })
+}
+
 export async function removeTargets(context: HubContext, targetIds: string[]): Promise<void> {
   const ids = new Set(targetIds)
   const remove = (document: Document, config: { targets: LocalTarget[] }): boolean => {

@@ -6,7 +6,7 @@ import type { Theme } from './theme'
 const DESCRIPTION_WIDTH = 60
 const MENU_DESCRIPTION_WIDTH = 200
 
-const COPY_REASON_TEXT = {
+export const COPY_REASON_TEXT = {
   new: 'new, shared with every agent after the next sync',
   'different-content': 'has its own folder with different content',
   'user-modified': 'has a folder in place of the hub link, choose which one to keep',

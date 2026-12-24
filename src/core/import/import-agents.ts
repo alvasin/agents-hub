@@ -17,6 +17,7 @@ import {
   type ImportItem,
   type ImportPlan,
   type KeptVersion,
+  pickInstructions,
   planImport,
   type SkillItem,
 } from './plan-import'
@@ -27,6 +28,8 @@ export interface ImportOptions {
   targetIds: string[]
   // Skill name -> the version to keep where versions differ. Without a choice both stay.
   keptVersions?: ReadonlyMap<string, KeptVersion>
+  // Skills stay where they are; sync collects them by its own rules.
+  isInstructionsOnly?: boolean
   now: Date
 }
 
@@ -43,7 +46,8 @@ export async function importAgents(
   return withSyncLock(context, async () => {
     const manifest = await readManifest(context.hubDir)
     const hubSkills = await loadHubSkills(config, context, { canDownload: !options.dryRun })
-    const plan = await planImport(context, config, hubSkills, targets, manifest, keptVersions)
+    const fullPlan = await planImport(context, config, hubSkills, targets, manifest, keptVersions)
+    const plan = options.isInstructionsOnly === true ? pickInstructions(fullPlan) : fullPlan
     if (options.dryRun) {
       return plan
     }

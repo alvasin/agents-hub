@@ -1,8 +1,10 @@
 import { type Command, CommanderError } from 'commander'
 import { loadHubConfig } from '../core/config/load-config'
+import type { HubContext } from '../core/context'
 import { loadMachineSettings, type MachineSettings } from '../core/machine-settings'
 import { describeSource } from '../core/sources/restore-sources'
 import { HubError } from '../platform/errors'
+import { browseAgents } from './agents-menu'
 import type { CliIo } from './cli-io'
 import { createCliContext, type GlobalOptions, getMachineLookup } from './create-context'
 import { globalCommandOptions } from './prompts'
@@ -26,6 +28,11 @@ const MENU_OPTIONS = [
     value: 'skills',
     label: 'Skills library',
     hint: 'which skills are shared, which are not and why',
+  },
+  {
+    value: 'agents',
+    label: 'Agents',
+    hint: 'which agents the hub manages; connect or disconnect one',
   },
   { value: 'update', label: 'Update sources', hint: 'pull the latest skills from remote sources' },
   {
@@ -65,12 +72,21 @@ export async function showMenu(
     }
 
     if (choice === 'skills') {
-      const skillArgs = await selectSkillAction(io, options)
+      const skillArgs = await openScreen(io, options, browseSkillLibrary)
       if (skillArgs === undefined) {
         continue
       }
 
       args = skillArgs
+    }
+
+    if (choice === 'agents') {
+      const agentArgs = await openScreen(io, options, browseAgents)
+      if (agentArgs === undefined) {
+        continue
+      }
+
+      args = agentArgs
     }
 
     if (choice === 'settings') {
@@ -157,11 +173,22 @@ function overrideExits(command: Command): void {
   }
 }
 
-async function selectSkillAction(io: CliIo, options: GlobalOptions): Promise<string[] | undefined> {
+type Screen = (
+  io: CliIo,
+  context: HubContext,
+  options: GlobalOptions,
+) => Promise<string[] | undefined>
+
+// A screen returns the command to run, or undefined to stay in the menu.
+async function openScreen(
+  io: CliIo,
+  options: GlobalOptions,
+  screen: Screen,
+): Promise<string[] | undefined> {
   try {
     const context = await createCliContext(options, io)
 
-    return await browseSkillLibrary(io, context)
+    return await screen(io, context, options)
   } catch (error) {
     if (!(error instanceof HubError)) {
       throw error

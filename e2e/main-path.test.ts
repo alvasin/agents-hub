@@ -182,6 +182,18 @@ describe('built CLI', () => {
     expect(readSettings()).toEqual({ theme: 'dark' })
   })
 
+  it('disconnects one agent, which keeps working copies and gets no later changes', () => {
+    connectAgents()
+
+    run('eject', '--target', 'codex')
+    writeText(join(hubDir, 'skills', 'seo', 'SKILL.md'), skillText('seo changed'))
+    run('sync')
+
+    const readSeo = (home: string) => readFileSync(join(home, 'skills', 'seo', 'SKILL.md'), 'utf8')
+    expect(readSeo(codexHome)).toBe(skillText('seo'))
+    expect(readSeo(claudeHome)).toBe(skillText('seo changed'))
+  })
+
   it('reports a missing hub with a stable code and a failing exit code', () => {
     const result = runBuiltCli(homeDir(), ['sync', '--json'])
 

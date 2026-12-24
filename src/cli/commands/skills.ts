@@ -16,6 +16,7 @@ import { createCliContext, type GlobalOptions, getMachineLookup } from '../creat
 import { hasFailures, renderSync } from '../output'
 import { isInteractive } from '../prompts'
 import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
+import { selectSkillChoice } from '../select-skill-choice'
 import {
   renderBackups,
   renderLibrary,
@@ -208,14 +209,7 @@ async function askWhichToKeep(
     throw new HubError('CLI_MISSING_ARGUMENT', `missing option '--from', one of: ${known}`)
   }
 
-  return io.prompts.select(
-    `Which "${name}" should every agent use? The rest go to backups.`,
-    choices.map(({ from, owners, path }) => ({
-      value: from,
-      label: `From ${owners.join(', ')}`,
-      hint: path,
-    })),
-  )
+  return selectSkillChoice(io, name, choices)
 }
 
 function describeRemoval({ skill, ownFolders }: SkillRemovalPlan): string {
