@@ -23,7 +23,7 @@ Install the git hooks once with `pnpm hooks` (lefthook): before a commit Biome c
 
 ## Branches and pull requests
 
-`main` is protected: every change lands through a pull request, and only after CI passes on all operating systems and Node.js versions.
+`main` is protected: every change lands through a pull request, and only after CI passes.
 
 1. Create a branch from `main` named after the change type: `feat/core-skills`, `fix/broken-links`, `docs/pr-workflow`.
 2. Commit in the format below; keep each commit one logical change.
