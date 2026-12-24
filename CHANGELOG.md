@@ -7,10 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 ### Added
 
+- `sync` collects skills you install into one agent: it copies a new skill folder into the hub and links it into every agent, with the original kept in backups. A different skill with the same name is never overwritten; links, git clones and folders with a `.env` file stay where they are. Turn it off with `sync.collect: false`.
 - Settings of this computer, kept outside the hub in the tool's config folder: `agents-hub settings` shows them, `agents-hub settings debug on|off` switches debug mode, and the menu has a Settings entry. Debug mode lists the skills agents ship themselves in `skills list` and prints the detailed log.
 
 ### Changed
 
+- A skill folder in an agent that is identical to the hub's is replaced with a link after a backup, instead of being reported as a foreign folder.
 - Skills agents ship themselves (Codex `.system`, Claude `synced`) are left entirely to the agent: the Manage skills menu, `skills list` and the setup wizard no longer show them.
 - Sync does not link a hub skill into an agent that ships a skill with the same name, so the agent does not show it twice; `status` and `doctor` say so.
 - The Manage skills menu groups skills under headings: integrated skills such as `agents-hub` come first in the accent color, then the hub's skills, each under a heading.

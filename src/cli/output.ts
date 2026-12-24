@@ -12,6 +12,7 @@ import type {
 import type { SearchOutcome } from '../core/search/search-skills'
 import type { SourceUpdate } from '../core/sources/manage-sources'
 import type { ApplyResult } from '../core/sync/apply-plan'
+import type { CollectedSkill } from '../core/sync/collect-skills'
 import type { ConflictKind } from '../core/sync/entry-state'
 import type { Manifest } from '../core/sync/manifest'
 import type { Operation } from '../core/sync/operation'
@@ -44,11 +45,15 @@ export function renderSync(outcomes: TargetOutcome[], theme: Theme): string[] {
       case 'planned':
         lines.push(
           `${theme.accent(outcome.plan.targetId)} ${theme.muted(`(${outcome.plan.home})`)}`,
+          ...renderCollected(outcome.collected, 'collect', theme),
           ...renderPending(outcome.plan, theme),
         )
         break
       case 'applied':
-        lines.push(...renderApplied(outcome.plan, outcome.result, theme))
+        lines.push(
+          ...renderApplied(outcome.plan, outcome.result, theme),
+          ...renderCollected(outcome.collected, 'collected', theme),
+        )
         break
     }
   }
@@ -87,6 +92,7 @@ export function renderStatus(
       `${theme.accent(plan.targetId)} ${theme.muted(`(${plan.home})`)}`,
       theme.muted(`  ${upToDateCount} up to date`),
     )
+    lines.push(...renderCollected(outcome.collected, 'collect', theme))
     lines.push(...renderPending(plan, theme))
     lines.push(...renderShippedSkills(outcome.notices, theme))
 
@@ -97,6 +103,17 @@ export function renderStatus(
   }
 
   return lines
+}
+
+// Skills found only in this agent: they move to the hub, and every agent gets them from there.
+function renderCollected(
+  collected: CollectedSkill[],
+  verb: 'collect' | 'collected',
+  theme: Theme,
+): string[] {
+  return collected.map(
+    ({ name }) => `  ${theme.success(verb)} skill ${name} ${theme.muted('(into the hub)')}`,
+  )
 }
 
 // A hub skill the agent ships itself stays with the agent's copy; status says why it is missing.

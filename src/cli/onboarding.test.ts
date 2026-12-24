@@ -259,6 +259,11 @@ describe('onboarding', () => {
     expect(await inspectPath(join(codexHome, 'skills', 'codex-only'))).toEqual({
       kind: 'directory',
     })
+
+    writeSkill(codexHome, 'installed-later', '# later')
+    await run(['sync'])
+    expect(existsSync(join(hubDir, 'skills', 'installed-later'))).toBe(true)
+    expect(existsSync(join(hubDir, 'skills', 'codex-only'))).toBe(false)
   })
 
   it('connects imported skills and leaves status clean when confirmed', async () => {

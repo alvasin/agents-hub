@@ -9,6 +9,7 @@ import { isInsideDir, resolvePath } from '../../platform/paths'
 import type { HubConfig, Target } from '../config/load-config'
 import type { HubContext } from '../context'
 import type { Manifest } from '../sync/manifest'
+import { isRecorded } from '../sync/manifest-updates'
 import { hasHome, resolveTargetHome } from '../sync/target-home'
 
 export const INSTRUCTIONS_DIR = 'instructions'
@@ -48,9 +49,17 @@ export interface ImportSkip {
   reason: ImportSkipReason
 }
 
+export interface LeftSkill {
+  targetId: string
+  home: string
+  path: string
+}
+
 export interface ImportPlan {
   items: ImportItem[]
   skipped: ImportSkip[]
+  // Reference mode: skills only other agents have. They stay where they are.
+  leftToAgents: LeftSkill[]
 }
 
 // Shared state of one import run. Content already met is remembered, so two agents with
@@ -89,7 +98,7 @@ export async function planImport(
     ),
     seenInstructions: await readHubInstructions(context.hubDir),
     seenSkills: new Map(),
-    plan: { items: [], skipped: [] },
+    plan: { items: [], skipped: [], leftToAgents: [] },
   }
 
   for (const target of orderReferenceFirst(targets, mode)) {
@@ -100,7 +109,8 @@ export async function planImport(
       continue
     }
 
-    const recorded = recordedPaths(manifest, target.id, home, context)
+    const { isSamePath } = context.os
+    const recorded = (path: string) => isRecorded(manifest, target.id, home, path, isSamePath)
     const base = { targetId: target.id, home, workspace: target.workspace }
     const { instructionsFile, skillsDir: agentSkillsDir, agentSkillsDirs } = adapter.importLayout
 
@@ -112,8 +122,7 @@ export async function planImport(
     }
 
     const agentOwnDirs = (agentSkillsDirs ?? []).map((dir) => join(home, dir))
-    const isAgentOwn = (path: string) =>
-      agentOwnDirs.some((dir) => context.os.isSamePath(dir, path))
+    const isAgentOwn = (path: string) => agentOwnDirs.some((dir) => isSamePath(dir, path))
     const isSkipped = (path: string) => recorded(path) || isAgentOwn(path)
     await planSkills(base, join(home, agentSkillsDir), isSkipped, canAddContent, scan)
   }
@@ -250,6 +259,7 @@ async function planSkills(
     // Outside the reference, a skill the hub lacks stays the agent's own.
     const isLeftToAgent = !canAddContent && isUnknownToHub
     if (isLeftToAgent) {
+      plan.leftToAgents.push({ targetId: base.targetId, home: base.home, path: original })
       continue
     }
 
@@ -318,21 +328,4 @@ async function readHubInstructions(hubDir: string): Promise<Map<string, string>>
   }
 
   return byHash
-}
-
-// Tells whether the hub already manages a path of this target in its current home.
-function recordedPaths(
-  manifest: Manifest,
-  targetId: string,
-  home: string,
-  context: HubContext,
-): (path: string) => boolean {
-  const { isSamePath } = context.os
-  const target = manifest.targets[targetId]
-  const isCurrentHome = target !== undefined && isSamePath(target.home, home)
-  if (!isCurrentHome) {
-    return () => false
-  }
-
-  return (path) => target.entries.some((entry) => isSamePath(entry.path, path))
 }
