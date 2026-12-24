@@ -113,7 +113,7 @@ agents-hub/
 | `add <source>`    | Add a skill repository and connect its skills                        |
 | `update [source]` | Move skill repositories to their newest commit and show what changed |
 | `remove <source>` | Remove a skill repository and disconnect its skills                  |
-| `skills <action>` | List, enable, disable or remove skills in a workspace                |
+| `skills <action>` | List, enable, disable, keep or remove skills in a workspace          |
 | `settings`        | Show or change this computer's settings, such as debug mode          |
 | `eject`           | Make agents independent of the hub                                   |
 
@@ -138,6 +138,10 @@ Same name, different content (1)
     claude-code: has its own folder with different content
 ```
 
+The menu of `agents-hub` has the same groups under Skills library, where you can open a skill, read why it is not shared, and disable, enable or remove it.
+
+When the content differs, choose whose to keep: `agents-hub skills keep review --from claude-code`, or `--from hub`. Every agent gets it, and the rest goes to `.hub/backups`.
+
 Disabled skills get a group of their own, and `status` ends with a one-line count.
 
 `agents-hub skills remove <name>` takes a skill away from the hub and every agent. The hub folder of your own skill goes to `.hub/backups`, and so do agents' own folders with the same name: otherwise the next sync would bring the skill back. Links, git clones and folders with a `.env` file stay with the agent, and the command lists them.
@@ -153,7 +157,7 @@ agents-hub add addyosmani/web-quality-skills --skills seo
 
 ### Skills that come with an agent
 
-Agents ship skills of their own: Codex keeps them in `~/.codex/skills/.system`, and the Claude desktop app syncs claude.ai skills into `~/.claude/skills/synced`. They belong to the agent, which rewrites them on its own (Codex does it on every start), so the hub leaves them alone: `import` skips them, the Manage skills menu and `skills list` do not show them, and nothing can share or disable them. If the hub has a skill with the same name, sync leaves that agent its own copy and `status` says so.
+Agents ship skills of their own: Codex keeps them in `~/.codex/skills/.system`, and the Claude desktop app syncs claude.ai skills into `~/.claude/skills/synced`. They belong to the agent, which rewrites them on its own (Codex does it on every start), so the hub leaves them alone: `import` skips them, the skills library and `skills list` do not show them, and nothing can share or disable them. If the hub has a skill with the same name, sync leaves that agent its own copy and `status` says so.
 
 ### Skills you install into one agent
 

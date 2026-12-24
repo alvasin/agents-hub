@@ -17,13 +17,23 @@ export async function moveToBackup(
   context: HubContext,
   now: Date,
 ): Promise<string> {
-  const log = context.logger.child('sync')
+  const backupPath = await copyToBackup(path, owner, context, now)
+  await removeCopy(path, context.logger.child('sync'))
+
+  return backupPath
+}
+
+export async function copyToBackup(
+  path: string,
+  owner: BackupOwner,
+  context: HubContext,
+  now: Date,
+): Promise<string> {
   checkInsideHome(owner.id, owner.home, [{ path }])
 
   const backupDir = join(context.hubDir, BACKUPS_DIR, getBackupRunName(now), owner.id)
   const backupPath = await backupEntry(path, owner.home, backupDir)
-  await removeCopy(path, log)
-  log.info(`moved ${path} -> ${backupPath}`)
+  context.logger.child('sync').info(`backup ${path} -> ${backupPath}`)
 
   return backupPath
 }

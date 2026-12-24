@@ -1,6 +1,8 @@
 import type { Command } from 'commander'
+import type { HubContext } from '../../core/context'
 import { loadMachineSettings } from '../../core/machine-settings'
 import { type AgentSkill, findAgentSkills } from '../../core/skills/agent-skills'
+import { findSkillChoices, keepSkill } from '../../core/skills/keep-skill'
 import { getSkills, setSkillsEnabled } from '../../core/skills/manage-skills'
 import {
   planSkillRemoval,
@@ -8,12 +10,14 @@ import {
   type SkillRemovalPlan,
 } from '../../core/skills/remove-skill'
 import { findSkillLibrary } from '../../core/skills/skill-library'
+import { HubError } from '../../platform/errors'
 import type { CliIo } from '../cli-io'
-import { createCliContext, getMachineLookup } from '../create-context'
+import { createCliContext, type GlobalOptions, getMachineLookup } from '../create-context'
 import { hasFailures, renderSync } from '../output'
 import { isInteractive } from '../prompts'
 import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
 import {
+  renderBackups,
   renderLibrary,
   renderRemoval,
   shortenDescription,
@@ -21,7 +25,7 @@ import {
 } from '../skill-library-output'
 import type { Theme } from '../theme'
 
-type Options = { workspace?: string; yes?: boolean }
+type Options = { workspace?: string; yes?: boolean; from?: string }
 
 export function registerSkillsCommand(
   program: Command,
@@ -108,6 +112,45 @@ export function registerSkillsCommand(
       )
   }
   group
+    .command('keep')
+    .argument('<name>')
+    .option('--from <owner>', 'whose content to keep: "hub" or an agent')
+    .option('--workspace <name>', 'workspace name')
+    .description('choose the content of a skill that differs, for every agent')
+    .action(
+      runCommand<Options>(io, setExitCode, async (options, args) => {
+        const context = await createCliContext(options, io)
+        const name = args[0] as string
+        const from = options.from ?? (await askWhichToKeep(io, options, context, name))
+        if (from === undefined) {
+          io.stdout('Cancelled.')
+          return EXIT_OK
+        }
+
+        const { backups, outcomes } = await keepSkill(
+          context,
+          options.workspace,
+          name,
+          from,
+          io.now(),
+        )
+        if (options.json) {
+          io.stdout(JSON.stringify({ kept: name, from, backups, targets: outcomes }, null, 2))
+          return hasFailures(outcomes) ? EXIT_ERROR : EXIT_OK
+        }
+
+        io.stdout(`kept ${name} from ${from}`)
+        for (const line of [
+          ...renderBackups(backups, io.theme),
+          ...renderSync(outcomes, io.theme),
+        ]) {
+          io.stdout(line)
+        }
+
+        return hasFailures(outcomes) ? EXIT_ERROR : EXIT_OK
+      }),
+    )
+  group
     .command('remove')
     .argument('<name>')
     .option('--workspace <name>', 'workspace name')
@@ -151,6 +194,28 @@ export function registerSkillsCommand(
         return hasFailures(outcomes) ? EXIT_ERROR : EXIT_OK
       }),
     )
+}
+
+async function askWhichToKeep(
+  io: CliIo,
+  options: Options & GlobalOptions,
+  context: HubContext,
+  name: string,
+): Promise<string | undefined> {
+  const choices = await findSkillChoices(context, options.workspace, name)
+  if (!isInteractive(io, options)) {
+    const known = choices.map((choice) => choice.from).join(', ')
+    throw new HubError('CLI_MISSING_ARGUMENT', `missing option '--from', one of: ${known}`)
+  }
+
+  return io.prompts.select(
+    `Which "${name}" should every agent use? The rest go to backups.`,
+    choices.map(({ from, owners, path }) => ({
+      value: from,
+      label: `From ${owners.join(', ')}`,
+      hint: path,
+    })),
+  )
 }
 
 function describeRemoval({ skill, ownFolders }: SkillRemovalPlan): string {

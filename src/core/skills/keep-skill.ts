@@ -1,0 +1,166 @@
+import { join } from 'node:path'
+import { hashDirectory } from '../../platform/hash'
+import { inspectPath } from '../../platform/links/inspect'
+import { resolvePath } from '../../platform/paths'
+import { addToWorkspace } from '../config/edit-config'
+import type { HubContext } from '../context'
+import { copyFolder } from '../sync/copy-folder'
+import { readManifest } from '../sync/manifest'
+import { copyToBackup } from '../sync/move-to-backup'
+import { syncHub, type TargetOutcome } from '../sync/sync-hub'
+import { withSyncLock } from '../sync/sync-lock'
+import { type AgentSkillFolder, scanAgents } from './agent-folders'
+import { getSkills, type HubSkills } from './manage-skills'
+import type { Skill } from './skill'
+import { type BackedUpFolder, findOwnHubFolder, moveAgentFolders } from './skill-backups'
+import { noLocalFolder, nothingToChoose, skillChoiceUnknown, skillUnknown } from './skill-errors'
+import { canChooseContent, findSkillLibrary } from './skill-library'
+
+export const HUB_CHOICE = 'hub'
+
+// One content of the skill the user can keep.
+export interface SkillChoice {
+  // "hub" or the id of a target that has it.
+  from: string
+  // Everyone with the same content, "hub" first.
+  owners: string[]
+  path: string
+}
+
+export interface KeptSkill {
+  backups: BackedUpFolder[]
+  outcomes: TargetOutcome[]
+}
+
+interface SkillConflict {
+  state: HubSkills
+  hubSkill?: Skill
+  // Agents' own folders in this workspace. Links and the like stay out: the hub never takes them.
+  folders: AgentSkillFolder[]
+}
+
+// Reads only.
+export async function findSkillChoices(
+  context: HubContext,
+  workspace: string | undefined,
+  name: string,
+): Promise<SkillChoice[]> {
+  const { hubSkill, folders } = await findConflict(context, workspace, name)
+  const candidates = folders.map(({ targetId, path }) => ({ from: targetId, path }))
+  if (hubSkill !== undefined) {
+    candidates.unshift({ from: HUB_CHOICE, path: hubSkill.dir })
+  }
+
+  const choices = new Map<string, SkillChoice>()
+  for (const { from, path } of candidates) {
+    const hash = await hashDirectory(path)
+    const known = choices.get(hash)
+    if (known === undefined) {
+      choices.set(hash, { from, owners: [from], path })
+    } else {
+      known.owners.push(from)
+    }
+  }
+
+  return [...choices.values()]
+}
+
+// Every agent of the workspace gets the chosen content; the rest goes to backups.
+export async function keepSkill(
+  context: HubContext,
+  workspace: string | undefined,
+  name: string,
+  from: string,
+  now: Date,
+): Promise<KeptSkill> {
+  const backups = await withSyncLock(context, async () => {
+    const { state, hubSkill, folders } = await findConflict(context, workspace, name)
+    const chosenFolder = folders.find((folder) => folder.targetId === from)
+    const isHubChosen = from === HUB_CHOICE && hubSkill !== undefined
+    if (!isHubChosen && chosenFolder === undefined) {
+      const known = folders.map((folder) => folder.targetId)
+      throw skillChoiceUnknown(name, from, hubSkill === undefined ? known : [HUB_CHOICE, ...known])
+    }
+
+    const moved: BackedUpFolder[] = []
+    if (!isHubChosen && chosenFolder !== undefined) {
+      moved.push(...(await takeIntoHub(chosenFolder, state, hubSkill, context, now)))
+    }
+    moved.push(...(await moveAgentFolders(folders, context, now)))
+
+    return moved
+  })
+  const outcomes = await syncHub(context, { dryRun: false, targetIds: [], now })
+
+  return { backups, outcomes }
+}
+
+async function findConflict(
+  context: HubContext,
+  workspace: string | undefined,
+  name: string,
+): Promise<SkillConflict> {
+  const state = await getSkills(context, workspace)
+  const library = await findSkillLibrary(context, state)
+  const skill = library.find((item) => item.name === name)
+  if (skill === undefined) {
+    throw skillUnknown(name)
+  }
+  if (!canChooseContent(skill)) {
+    throw nothingToChoose(name)
+  }
+
+  const scans = await scanAgents(state.config, await readManifest(context.hubDir), context)
+  const folders = scans
+    .filter((scan) => scan.target.workspace === state.workspace)
+    .flatMap((scan) => scan.folders)
+    .filter((folder) => folder.name === name && folder.handsOff === undefined)
+
+  return { state, hubSkill: skill.hubSkill, folders }
+}
+
+async function takeIntoHub(
+  folder: AgentSkillFolder,
+  state: HubSkills,
+  hubSkill: Skill | undefined,
+  context: HubContext,
+  now: Date,
+): Promise<BackedUpFolder[]> {
+  const { hubDir, dir } = await findDestination(folder.name, state, hubSkill, context)
+  const backups: BackedUpFolder[] = []
+
+  const isTaken = (await inspectPath(dir)).kind !== 'missing'
+  if (isTaken) {
+    const backupPath = await copyToBackup(dir, { id: HUB_CHOICE, home: hubDir }, context, now)
+    backups.push({ path: dir, backupPath })
+  }
+
+  await copyFolder(folder.path, dir)
+  await addToWorkspace(context, {
+    workspace: state.workspace,
+    instructions: [],
+    skills: [folder.name],
+  })
+
+  return backups
+}
+
+// A skill of a connected repository is not replaced: the user's own folder wins over it.
+async function findDestination(
+  name: string,
+  { config }: HubSkills,
+  hubSkill: Skill | undefined,
+  context: HubContext,
+): Promise<{ hubDir: string; dir: string }> {
+  if (hubSkill?.origin.kind === 'local') {
+    return findOwnHubFolder(hubSkill, context)
+  }
+
+  const [localDir] = config.sources.local
+  if (localDir === undefined) {
+    throw noLocalFolder(name)
+  }
+
+  const { hubDir } = context
+  return { hubDir, dir: join(resolvePath(localDir, hubDir, context.environment), name) }
+}

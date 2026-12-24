@@ -1,6 +1,3 @@
-import { realpath } from 'node:fs/promises'
-import { inspectPath } from '../../platform/links/inspect'
-import { isInsideDir } from '../../platform/paths'
 import { forgetSkill, setBuiltinSkills, setSourceSkills } from '../config/edit-config'
 import type { HubContext } from '../context'
 import { describeSource } from '../sources/restore-sources'
@@ -13,15 +10,16 @@ import { findSourceSkills } from './hub-skills'
 import { getSkills, type HubSkills } from './manage-skills'
 import type { Skill } from './skill'
 import {
-  removalNotConfirmed,
-  skillOutsideHub,
-  skillUnknown,
-  sourceWouldBeEmpty,
-} from './skill-errors'
+  type BackedUpFolder,
+  findOwnHubFolder,
+  type HubFolder,
+  moveAgentFolders,
+} from './skill-backups'
+import { removalNotConfirmed, skillUnknown, sourceWouldBeEmpty } from './skill-errors'
 
 // How the skill leaves the hub, checked before anything changes.
 type HubRemoval =
-  | { kind: 'local'; hubDir: string; dir: string }
+  | ({ kind: 'local' } & HubFolder)
   | { kind: 'builtin'; remaining: string[] }
   | { kind: 'remote'; sourceIndex: number; remaining: string[] }
 
@@ -36,15 +34,8 @@ export interface SkillRemovalPlan {
   needsConfirmation: boolean
 }
 
-export interface RemovedFolder {
-  // Missing for the hub's own folder.
-  targetId?: string
-  path: string
-  backupPath: string
-}
-
 export interface SkillRemoval {
-  backups: RemovedFolder[]
+  backups: BackedUpFolder[]
   leftFolders: AgentSkillFolder[]
   outcomes: TargetOutcome[]
 }
@@ -88,7 +79,7 @@ export async function removeSkill(
     }
 
     // The hub goes last: if a folder is locked, the skill is still there for every agent.
-    const moved = await moveOwnFolders(plan.ownFolders, context, now)
+    const moved = await moveAgentFolders(plan.ownFolders, context, now)
     moved.push(...(await removeFromHub(plan.hubRemoval, context, now)))
     await forgetSkill(context, name)
 
@@ -105,15 +96,8 @@ async function planHubRemoval(
   skill: Skill,
 ): Promise<HubRemoval> {
   switch (skill.origin.kind) {
-    case 'local': {
-      const hubDir = await realpath(context.hubDir)
-      const dir = await realpath(skill.dir)
-      if (!isInsideDir(hubDir, dir)) {
-        throw skillOutsideHub(skill.name)
-      }
-
-      return { kind: 'local', hubDir, dir }
-    }
+    case 'local':
+      return { kind: 'local', ...(await findOwnHubFolder(skill, context)) }
     case 'builtin': {
       const { builtin } = state.config.sources
       return { kind: 'builtin', remaining: builtin.filter((name) => name !== skill.name) }
@@ -148,32 +132,11 @@ async function planSourceRemoval(
   return { kind: 'remote', sourceIndex, remaining }
 }
 
-async function moveOwnFolders(
-  folders: AgentSkillFolder[],
-  context: HubContext,
-  now: Date,
-): Promise<RemovedFolder[]> {
-  const moved: RemovedFolder[] = []
-
-  for (const { path, targetId, home } of folders) {
-    // Two agents may share one skills folder through a link.
-    const isAlreadyMoved = (await inspectPath(path)).kind === 'missing'
-    if (isAlreadyMoved) {
-      continue
-    }
-
-    const backupPath = await moveToBackup(path, { id: targetId, home }, context, now)
-    moved.push({ targetId, path, backupPath })
-  }
-
-  return moved
-}
-
 async function removeFromHub(
   removal: HubRemoval,
   context: HubContext,
   now: Date,
-): Promise<RemovedFolder[]> {
+): Promise<BackedUpFolder[]> {
   switch (removal.kind) {
     case 'local': {
       const { dir, hubDir } = removal

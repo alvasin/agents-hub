@@ -120,6 +120,21 @@ describe('built CLI', () => {
     ])
   })
 
+  it('keeps the chosen content of a skill that differs between agents', () => {
+    connectAgents()
+    writeText(join(claudeHome, 'skills', 'review', 'SKILL.md'), skillText('review'))
+    writeText(join(codexHome, 'skills', 'review', 'SKILL.md'), skillText('review by codex'))
+    run('sync')
+    expect(existsSync(join(hubDir, 'skills', 'review'))).toBe(false)
+
+    run('skills', 'keep', 'review', '--from', 'codex')
+
+    for (const dir of [hubDir, claudeHome, codexHome]) {
+      const text = readFileSync(join(dir, 'skills', 'review', 'SKILL.md'), 'utf8')
+      expect(text).toBe(skillText('review by codex'))
+    }
+  })
+
   it('removes a skill together with a different folder of an agent, keeping both in backups', () => {
     connectAgents()
     const ownFolder = join(codexHome, 'skills', 'seo')
