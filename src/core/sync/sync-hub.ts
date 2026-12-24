@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import type { AdapterNotice, DesiredEntry } from '../../adapters/agent-adapter'
+import type { AdapterNotice } from '../../adapters/agent-adapter'
 import { getAdapter } from '../../adapters/registry'
 import { HubError } from '../../platform/errors'
 import type { CreateLink } from '../../platform/links/link-directory'
@@ -11,9 +11,11 @@ import { findHubSkills } from '../skills/hub-skills'
 import type { Skill } from '../skills/skill'
 import { type RestoredSource, restoreSources } from '../sources/restore-sources'
 import { type ResolvedWorkspace, resolveWorkspace } from '../workspaces/resolve-workspace'
+import { type AdoptInput, adoptSameFolders } from './adopt-folders'
 import { type ApplyResult, applyPlan } from './apply-plan'
 import { BACKUPS_DIR, KEPT_BACKUP_RUNS, removeOldBackups } from './backup'
-import { readManifest } from './manifest'
+import { type CollectedSkill, enableCollected, findNewSkills, takeSkills } from './collect-skills'
+import { type Manifest, readManifest } from './manifest'
 import { planTarget, type TargetPlan } from './plan-target'
 import { unknownTarget } from './sync-errors'
 import { withSyncLock } from './sync-lock'
@@ -29,20 +31,28 @@ export interface SyncOptions {
   createLink?: CreateLink
 }
 
+interface OutcomeBase {
+  plan: TargetPlan
+  notices: AdapterNotice[]
+  // Skills this target gave to the hub; on a dry run, skills it would give.
+  collected: CollectedSkill[]
+}
+
 export type TargetOutcome =
-  | { kind: 'planned'; plan: TargetPlan; notices: AdapterNotice[] }
-  | { kind: 'applied'; plan: TargetPlan; result: ApplyResult; notices: AdapterNotice[] }
+  | (OutcomeBase & { kind: 'planned' })
+  | (OutcomeBase & { kind: 'applied'; result: ApplyResult })
   | { kind: 'home-missing'; targetId: string; home: string }
 
-type PreparedTarget =
-  | {
-      kind: 'ready'
-      targetId: string
-      home: string
-      desired: DesiredEntry[]
-      notices: AdapterNotice[]
-    }
-  | { kind: 'home-missing'; targetId: string; home: string }
+interface ReadyTarget extends AdoptInput {
+  kind: 'ready'
+  notices: AdapterNotice[]
+  collected: CollectedSkill[]
+}
+
+type PreparedTarget = ReadyTarget | { kind: 'home-missing'; targetId: string; home: string }
+
+// An installer may still be writing a folder that changed this recently.
+const SETTLE_TIME_MS = 5_000
 
 // A dry run reads only what is on disk. A real run downloads missing sources inside the lock,
 // because it may write the cache and the source lock file.
@@ -58,8 +68,12 @@ export async function syncHub(context: HubContext, options: SyncOptions): Promis
 
   if (options.dryRun) {
     const sources = await restoreSources(context, config.sources.remote, { canDownload: false })
-    const prepared = await prepareTargets(config, sources, targets, context)
-    return planTargets(prepared, context)
+    const hubSkills = await findAllSkills(config, sources, context)
+    const manifest = await readManifest(context.hubDir)
+    const collected = await findNewSkills({ config, targets, hubSkills, manifest }, context)
+    const prepared = await prepareTargets(config, hubSkills, collected, targets, context)
+
+    return planTargets(prepared, manifest, context)
   }
 
   return withSyncLock(context, async () => {
@@ -69,9 +83,35 @@ export async function syncHub(context: HubContext, options: SyncOptions): Promis
     }
 
     await restoreBuiltinSkills(config.sources.builtin, context)
-    const prepared = await prepareTargets(config, sources, targets, context)
-    return applyTargets(prepared, context, options)
+    const hubSkills = await findAllSkills(config, sources, context)
+    const manifest = await readManifest(context.hubDir)
+    const settledBefore = getSettledBefore(options)
+    const found = await findNewSkills(
+      { config, targets, hubSkills, manifest, settledBefore },
+      context,
+    )
+    const collected = await takeSkills(found, context)
+    const prepared = await prepareTargets(config, hubSkills, collected, targets, context)
+
+    return applyTargets(prepared, manifest, context, options)
   })
+}
+
+// The user who runs sync by hand knows that the skill is ready; a hook does not.
+function getSettledBefore(options: SyncOptions): Date | undefined {
+  if (options.isAutomatic !== true) {
+    return undefined
+  }
+
+  return new Date(options.now.getTime() - SETTLE_TIME_MS)
+}
+
+function findAllSkills(
+  config: HubConfig,
+  sources: RestoredSource[],
+  context: HubContext,
+): Promise<Skill[]> {
+  return findHubSkills(config.sources.local, config.sources.builtin, sources, context)
 }
 
 // Hooks never go online: without a downloaded source they skip the run instead of failing.
@@ -113,13 +153,21 @@ export function selectTargets(targets: Target[], targetIds: string[]): Target[] 
 }
 
 async function prepareTargets(
-  config: HubConfig,
-  sources: RestoredSource[],
+  loadedConfig: HubConfig,
+  hubSkills: Skill[],
+  collected: CollectedSkill[],
   targets: Target[],
   context: HubContext,
 ): Promise<PreparedTarget[]> {
   const log = context.logger.child('sync')
-  const skills = await findHubSkills(config.sources.local, config.sources.builtin, sources, context)
+  const config = enableCollected(loadedConfig, collected)
+  const collectedSkills = collected.map(({ name, destination }) => ({
+    name,
+    dir: destination,
+    origin: { kind: 'local' as const },
+  }))
+  const skills = [...hubSkills, ...collectedSkills]
+  const pendingDirs = new Map(collected.map((skill) => [skill.destination, skill.source]))
   const workspaces = new Map<string, ResolvedWorkspace>()
   const configuredAgents = config.targets.map((target) => target.agent)
   const prepared: PreparedTarget[] = []
@@ -156,7 +204,15 @@ async function prepareTargets(
       ...(adapter.notices?.(targetContext) ?? []),
       ...shippedSkills.map((skill) => createShippedSkillNotice(skill.name, target.id)),
     ]
-    prepared.push({ kind: 'ready', targetId: target.id, home, desired, notices })
+    prepared.push({
+      kind: 'ready',
+      targetId: target.id,
+      home,
+      desired,
+      notices,
+      pendingDirs,
+      collected: collected.filter((skill) => skill.targetId === target.id),
+    })
   }
 
   return prepared
@@ -198,9 +254,9 @@ async function getWorkspace(
 
 async function planTargets(
   prepared: PreparedTarget[],
+  manifest: Manifest,
   context: HubContext,
 ): Promise<TargetOutcome[]> {
-  const manifest = await readManifest(context.hubDir)
   const outcomes: TargetOutcome[] = []
 
   for (const target of prepared) {
@@ -209,8 +265,10 @@ async function planTargets(
       continue
     }
 
-    const plan = await planTarget(target.targetId, target.home, target.desired, manifest, context)
-    outcomes.push({ kind: 'planned', plan, notices: target.notices })
+    const { targetId, home, desired, notices, collected } = target
+    const adopted = await adoptSameFolders(target, manifest, context)
+    const plan = await planTarget(targetId, home, desired, adopted, context)
+    outcomes.push({ kind: 'planned', plan, notices, collected })
   }
 
   return outcomes
@@ -218,10 +276,11 @@ async function planTargets(
 
 async function applyTargets(
   prepared: PreparedTarget[],
+  initialManifest: Manifest,
   context: HubContext,
   options: SyncOptions,
 ): Promise<TargetOutcome[]> {
-  let manifest = await readManifest(context.hubDir)
+  let manifest = initialManifest
   const outcomes: TargetOutcome[] = []
 
   for (const target of prepared) {
@@ -230,10 +289,12 @@ async function applyTargets(
       continue
     }
 
-    const plan = await planTarget(target.targetId, target.home, target.desired, manifest, context)
-    const applied = await applyPlan(plan, manifest, context, options)
+    const { targetId, home, desired, notices, collected } = target
+    const adopted = await adoptSameFolders(target, manifest, context)
+    const plan = await planTarget(targetId, home, desired, adopted, context)
+    const applied = await applyPlan(plan, adopted, context, options)
     manifest = applied.manifest
-    outcomes.push({ kind: 'applied', plan, result: applied.result, notices: target.notices })
+    outcomes.push({ kind: 'applied', plan, result: applied.result, notices, collected })
   }
 
   await removeOldBackups(join(context.hubDir, BACKUPS_DIR), KEPT_BACKUP_RUNS)

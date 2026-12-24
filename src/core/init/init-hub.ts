@@ -104,6 +104,7 @@ async function renderInitialConfig(context: HubContext, options?: InitOptions): 
     targets,
     'sync:',
     '  auto: true',
+    '  collect: true',
     '',
   ].join('\n')
 }

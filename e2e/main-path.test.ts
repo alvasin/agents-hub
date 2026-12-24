@@ -81,6 +81,18 @@ describe('built CLI', () => {
     run('doctor')
   })
 
+  it('collects a skill installed into one agent later and gives it to the other', () => {
+    connectAgents()
+    writeText(join(codexHome, 'skills', 'notes', 'SKILL.md'), skillText('notes'))
+
+    expect(run('sync', '--dry-run')).toContain('collect skill notes')
+    expect(existsSync(join(hubDir, 'skills', 'notes'))).toBe(false)
+
+    run('sync')
+    expectLinkToHub(join(codexHome, 'skills', 'notes'), 'notes')
+    expectLinkToHub(join(claudeHome, 'skills', 'notes'), 'notes')
+  })
+
   it('takes a disabled skill away from the agents and brings it back', () => {
     connectAgents()
 

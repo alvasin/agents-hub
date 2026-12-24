@@ -134,7 +134,16 @@ agents-hub add addyosmani/web-quality-skills --skills seo
 
 Agents ship skills of their own: Codex keeps them in `~/.codex/skills/.system`, and the Claude desktop app syncs claude.ai skills into `~/.claude/skills/synced`. They belong to the agent, which rewrites them on its own (Codex does it on every start), so the hub leaves them alone: `import` skips them, the Manage skills menu and `skills list` do not show them, and nothing can share or disable them. If the hub has a skill with the same name, sync leaves that agent its own copy and `status` says so.
 
-Skills you install through an agent's own installer (for example Codex `skill-installer`, which writes to `~/.codex/skills/<name>`) are ordinary skills: `import` takes them into the hub.
+### Skills you install into one agent
+
+Install a skill the way you are used to, for example with Codex `skill-installer`, which writes to `~/.codex/skills/<name>`. The next `sync` copies it into the hub's `skills/` folder, backs up the original and links the skill into every agent. `sync --dry-run` and `status` show what would be collected.
+
+- If the hub already has a different skill with this name, both stay as they are and `sync` says so.
+- Links, git clones and folders with a `.env` file are not collected: another tool updates them, or they hold secrets that should not get into the hub's git repository. Only `.env` is checked, so review new skills before you push the hub. `import` still takes them when you run it yourself.
+- A skill the workspace excludes stays in its agent, and so do the skills you left to other agents by choosing a reference agent in the setup wizard.
+- An automatic run skips a folder that changed in the last few seconds, because it may still be copying; a later run takes it.
+
+Set `sync.collect: false` in the config to turn this off.
 
 ### Settings
 
@@ -159,6 +168,7 @@ targets:
   - { agent: codex, workspace: personal }
 sync:
   auto: true
+  collect: true
 ```
 
 A **workspace** is a set of instructions and skills. A **target** connects one agent to one workspace.
@@ -194,6 +204,7 @@ targets:
 
 sync:
   auto: true # let git hooks and session hooks run sync
+  collect: true # take skills installed into one agent and share them with all
 ```
 
 Settings that differ between machines go to `agents-hub.local.yaml`, which is not committed. For example, a second Codex account with its own home folder:

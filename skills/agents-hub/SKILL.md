@@ -49,4 +49,6 @@ from remote sources and are kept up to date by the CLI.
 
 Add `--workspace <name>` when the hub has more than one workspace.
 
+`sync` also collects skills: a new skill folder found in one agent (for example `~/.codex/skills/<name>`) is copied into the hub and linked into every agent; the original goes to backups. The dry run lists such skills as `collect skill <name>`. If the hub has a different skill with that name, neither is changed: ask the user which one to keep. `sync.collect: false` in the config turns this off.
+
 Skills an agent ships itself (Codex `skills/.system`, Claude `skills/synced`) belong to that agent: the agent rewrites them on its own, so the hub does not list, share or disable them. If the hub has a skill with the same name, sync leaves that agent its own copy.

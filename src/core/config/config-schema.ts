@@ -58,8 +58,14 @@ export const sharedConfigSchema = z.strictObject({
     .default({ local: ['skills'], remote: [], builtin: [] }),
   workspaces: z.record(nameSchema, workspaceSchema),
   targets: z.array(sharedTargetSchema).default([]),
-  // Git hooks and agent hooks call sync on their own unless this is off.
-  sync: z.strictObject({ auto: z.boolean().default(true) }).default({ auto: true }),
+  sync: z
+    .strictObject({
+      // Git hooks and agent hooks call sync on their own unless this is off.
+      auto: z.boolean().default(true),
+      // Skills installed into one agent go to the hub and from there to every agent.
+      collect: z.boolean().default(true),
+    })
+    .default({ auto: true, collect: true }),
 })
 
 export const localConfigSchema = z.strictObject({

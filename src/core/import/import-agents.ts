@@ -5,9 +5,16 @@ import { addToWorkspace } from '../config/edit-config'
 import { loadHubConfig } from '../config/load-config'
 import type { HubContext } from '../context'
 import { type Manifest, readManifest, writeManifest } from '../sync/manifest'
+import { leaveToAgent, setTargetHome } from '../sync/manifest-updates'
 import { selectTargets } from '../sync/sync-hub'
 import { withSyncLock } from '../sync/sync-lock'
-import { type ImportItem, type ImportMode, type ImportPlan, planImport } from './plan-import'
+import {
+  type ImportItem,
+  type ImportMode,
+  type ImportPlan,
+  type LeftSkill,
+  planImport,
+} from './plan-import'
 
 export interface ImportOptions {
   dryRun: boolean
@@ -36,7 +43,8 @@ export async function importAgents(
       await copyItem(item, context)
     }
     await addItemsToConfig(plan.items, context)
-    await writeManifest(context.hubDir, adoptOriginals(manifest, plan.items, context))
+    const adopted = adoptOriginals(manifest, plan.items, context)
+    await writeManifest(context.hubDir, rememberLeftSkills(adopted, plan.leftToAgents, context))
 
     return plan
   })
@@ -77,6 +85,23 @@ async function addItemsToConfig(items: ImportItem[], context: HubContext): Promi
 
     await addToWorkspace(context, { workspace, instructions, skills })
   }
+}
+
+// Without this record the next sync would collect the skills the user chose to leave.
+function rememberLeftSkills(
+  manifest: Manifest,
+  skills: LeftSkill[],
+  context: HubContext,
+): Manifest {
+  const { isSamePath } = context.os
+  let updated = manifest
+
+  for (const { targetId, home, path } of skills) {
+    updated = setTargetHome(updated, targetId, home, isSamePath)
+    updated = leaveToAgent(updated, targetId, path, isSamePath)
+  }
+
+  return updated
 }
 
 // Returns a new manifest. A target recorded under another home keeps its entries: adopting

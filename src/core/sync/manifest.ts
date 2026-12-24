@@ -36,6 +36,8 @@ const manifestHomeSchema = z.strictObject({
 // Entries of homes the target used before. Kept so doctor and eject can clean them up.
 const manifestTargetSchema = manifestHomeSchema.extend({
   previous: z.array(manifestHomeSchema).optional(),
+  // Skill folders the user chose to leave to the agent, so sync does not collect them.
+  leftToAgent: z.array(z.string()).optional(),
 })
 
 const manifestSchema = z.strictObject({

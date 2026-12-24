@@ -31,7 +31,10 @@ export function registerInitCommand(
     .command('init')
     .argument('[dir]', 'hub folder; without it a terminal opens the setup wizard (default: ".")')
     .description('create a hub (or register an existing one) and remember its folder')
-    .option('--no-import', 'do not copy what the agents already have into the hub')
+    .option(
+      '--no-import',
+      'do not import now; sync still collects skills unless sync.collect is off',
+    )
     .action(
       runCommand<InitCommandOptions>(io, setExitCode, async (options, args) => {
         const dirArgument = args[0]
