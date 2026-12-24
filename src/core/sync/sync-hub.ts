@@ -14,7 +14,14 @@ import { type ResolvedWorkspace, resolveWorkspace } from '../workspaces/resolve-
 import { type AdoptInput, adoptSameFolders } from './adopt-folders'
 import { type ApplyResult, applyPlan } from './apply-plan'
 import { BACKUPS_DIR, KEPT_BACKUP_RUNS, removeOldBackups } from './backup'
-import { type CollectedSkill, enableCollected, findNewSkills, takeSkills } from './collect-skills'
+import {
+  type CollectedSkill,
+  enableCollected,
+  findNewSkills,
+  type NewSkills,
+  takeSkills,
+  type WaitingSkill,
+} from './collect-skills'
 import { type Manifest, readManifest } from './manifest'
 import { planTarget, type TargetPlan } from './plan-target'
 import { unknownTarget } from './sync-errors'
@@ -36,6 +43,8 @@ interface OutcomeBase {
   notices: AdapterNotice[]
   // Skills this target gave to the hub; on a dry run, skills it would give.
   collected: CollectedSkill[]
+  // New skills of this target that may still be copying; only an automatic run leaves them.
+  waiting: WaitingSkill[]
 }
 
 export type TargetOutcome =
@@ -47,6 +56,7 @@ interface ReadyTarget extends AdoptInput {
   kind: 'ready'
   notices: AdapterNotice[]
   collected: CollectedSkill[]
+  waiting: WaitingSkill[]
 }
 
 type PreparedTarget = ReadyTarget | { kind: 'home-missing'; targetId: string; home: string }
@@ -56,45 +66,66 @@ const SETTLE_TIME_MS = 5_000
 
 // A dry run reads only what is on disk. A real run downloads missing sources inside the lock,
 // because it may write the cache and the source lock file.
-export async function syncHub(context: HubContext, options: SyncOptions): Promise<TargetOutcome[]> {
+export function syncHub(context: HubContext, options: SyncOptions): Promise<TargetOutcome[]> {
+  if (options.dryRun) {
+    return previewSync(context, options)
+  }
+
+  return withSyncLock(context, () => syncLocked(context, options), options)
+}
+
+async function previewSync(context: HubContext, options: SyncOptions): Promise<TargetOutcome[]> {
   const config = await loadHubConfig(context)
-  const isTurnedOff = options.isAutomatic === true && !config.sync.auto
-  if (isTurnedOff) {
-    context.logger.child('sync').debug('automatic sync is turned off in the config')
+  if (isTurnedOff(config, options, context)) {
     return []
   }
 
   const targets = selectTargets(config.targets, options.targetIds)
+  const sources = await restoreSources(context, config.sources.remote, { canDownload: false })
+  const hubSkills = await findAllSkills(config, sources, context)
+  const manifest = await readManifest(context.hubDir)
+  const found = await findNewSkills({ config, targets, hubSkills, manifest }, context)
+  const prepared = await prepareTargets(config, hubSkills, found, targets, context)
 
-  if (options.dryRun) {
-    const sources = await restoreSources(context, config.sources.remote, { canDownload: false })
-    const hubSkills = await findAllSkills(config, sources, context)
-    const manifest = await readManifest(context.hubDir)
-    const collected = await findNewSkills({ config, targets, hubSkills, manifest }, context)
-    const prepared = await prepareTargets(config, hubSkills, collected, targets, context)
+  return planTargets(prepared, manifest, context)
+}
 
-    return planTargets(prepared, manifest, context)
+// The config is read here, under the lock: one read earlier could still list agents that
+// another command has just disconnected.
+async function syncLocked(context: HubContext, options: SyncOptions): Promise<TargetOutcome[]> {
+  const config = await loadHubConfig(context)
+  if (isTurnedOff(config, options, context)) {
+    return []
   }
 
-  return withSyncLock(context, async () => {
-    const sources = await restoreForRun(config, options, context)
-    if (sources === undefined) {
-      return []
-    }
+  const targets = selectTargets(config.targets, options.targetIds)
+  const sources = await restoreForRun(config, options, context)
+  if (sources === undefined) {
+    return []
+  }
 
-    await restoreBuiltinSkills(config.sources.builtin, context)
-    const hubSkills = await findAllSkills(config, sources, context)
-    const manifest = await readManifest(context.hubDir)
-    const settledBefore = getSettledBefore(options)
-    const found = await findNewSkills(
-      { config, targets, hubSkills, manifest, settledBefore },
-      context,
-    )
-    const collected = await takeSkills(found, context)
-    const prepared = await prepareTargets(config, hubSkills, collected, targets, context)
+  await restoreBuiltinSkills(config.sources.builtin, context)
+  const hubSkills = await findAllSkills(config, sources, context)
+  const manifest = await readManifest(context.hubDir)
+  const settledBefore = getSettledBefore(options)
+  const found = await findNewSkills(
+    { config, targets, hubSkills, manifest, settledBefore },
+    context,
+  )
+  const collected = await takeSkills(found.collected, context)
+  const newSkills = { collected, waiting: found.waiting }
+  const prepared = await prepareTargets(config, hubSkills, newSkills, targets, context)
 
-    return applyTargets(prepared, manifest, context, options)
-  })
+  return applyTargets(prepared, manifest, context, options)
+}
+
+function isTurnedOff(config: HubConfig, options: SyncOptions, context: HubContext): boolean {
+  if (options.isAutomatic !== true || config.sync.auto) {
+    return false
+  }
+
+  context.logger.child('sync').debug('automatic sync is turned off in the config')
+  return true
 }
 
 // The user who runs sync by hand knows that the skill is ready; a hook does not.
@@ -155,7 +186,7 @@ export function selectTargets(targets: Target[], targetIds: string[]): Target[] 
 async function prepareTargets(
   loadedConfig: HubConfig,
   hubSkills: Skill[],
-  collected: CollectedSkill[],
+  { collected, waiting }: NewSkills,
   targets: Target[],
   context: HubContext,
 ): Promise<PreparedTarget[]> {
@@ -212,6 +243,7 @@ async function prepareTargets(
       notices,
       pendingDirs,
       collected: collected.filter((skill) => skill.targetId === target.id),
+      waiting: waiting.filter((skill) => skill.targetId === target.id),
     })
   }
 
@@ -265,10 +297,10 @@ async function planTargets(
       continue
     }
 
-    const { targetId, home, desired, notices, collected } = target
+    const { targetId, home, desired, notices, collected, waiting } = target
     const adopted = await adoptSameFolders(target, manifest, context)
     const plan = await planTarget(targetId, home, desired, adopted, context)
-    outcomes.push({ kind: 'planned', plan, notices, collected })
+    outcomes.push({ kind: 'planned', plan, notices, collected, waiting })
   }
 
   return outcomes
@@ -289,12 +321,12 @@ async function applyTargets(
       continue
     }
 
-    const { targetId, home, desired, notices, collected } = target
+    const { targetId, home, desired, notices, collected, waiting } = target
     const adopted = await adoptSameFolders(target, manifest, context)
     const plan = await planTarget(targetId, home, desired, adopted, context)
     const applied = await applyPlan(plan, adopted, context, options)
     manifest = applied.manifest
-    outcomes.push({ kind: 'applied', plan, result: applied.result, notices, collected })
+    outcomes.push({ kind: 'applied', plan, result: applied.result, notices, collected, waiting })
   }
 
   await removeOldBackups(join(context.hubDir, BACKUPS_DIR), KEPT_BACKUP_RUNS)

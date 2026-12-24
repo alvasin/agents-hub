@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process'
+import { type ChildProcess, spawn, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -12,6 +12,28 @@ export interface CliResult {
   exitCode: number | null
   stdout: string
   stderr: string
+}
+
+export interface StartedCli {
+  process: ChildProcess
+  // Everything printed so far, both streams.
+  readOutput(): string
+}
+
+// For a command that keeps running: the test stops it itself.
+export function startBuiltCli(homeDir: string, args: string[]): StartedCli {
+  const child = spawn(process.execPath, [CLI_FILE, ...args], {
+    cwd: homeDir,
+    env: createEnvironment(homeDir),
+  })
+  let output = ''
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.setEncoding('utf8').on('data', (text) => {
+      output += text
+    })
+  }
+
+  return { process: child, readOutput: () => output }
 }
 
 export function runBuiltCli(homeDir: string, args: string[]): CliResult {

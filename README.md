@@ -31,6 +31,7 @@ agents-hub keeps one copy in a folder you own, usually a git repository, and lin
 - `--dry-run` shows the plan before anything changes. Files the hub did not create are left alone, or backed up before they are replaced.
 - Find skills on [skills.sh](https://skills.sh) or GitHub, add a repository, and pin it to an exact commit in a lock file.
 - Git hooks in the hub and a Claude Code session hook run `sync` for you.
+- `watch` runs `sync` after every change while it is open in a terminal.
 - `eject` turns every link back into a plain copy.
 - The first run opens a setup wizard: it finds your agents, collects what they already have into the hub, and shows the plan before applying it.
 - The optional `agents-hub` skill teaches your agents to manage the hub themselves through the CLI.
@@ -107,6 +108,7 @@ agents-hub/
 | `init [dir]`      | Create a hub, or register an existing one, and remember its folder   |
 | `import`          | Copy instructions and skills the agents already have into the hub    |
 | `sync`            | Connect instructions and skills from the hub to every agent          |
+| `watch`           | Keep running and sync after every change                             |
 | `status`          | Show what is connected and what is waiting for sync                  |
 | `doctor`          | Check the hub, its config and every agent                            |
 | `search <query>`  | Find skills on skills.sh, or on GitHub when it is unavailable        |
@@ -170,6 +172,21 @@ Install a skill the way you are used to, for example with Codex `skill-installer
 
 Set `sync.collect: false` in the config to turn this off.
 
+### Syncing on every change
+
+```sh
+agents-hub watch
+```
+
+It stays open in the terminal, watches the hub's folders and the skill folders of your agents, and runs `sync` about two seconds after the last change. Stop it with Ctrl+C. It does not start with the computer.
+
+- Only one runs on a computer. A second one says so and exits.
+- It takes a new skill once its files stop changing.
+- After a failed sync it waits 1, then 5, then 30 minutes. It also syncs every 30 minutes in case the system lost an event.
+- It never goes online, and it stops when you set `sync.auto: false`.
+
+What it did is in `.hub/logs`.
+
 ### Settings
 
 Preferences of this computer live outside the hub, in `settings.json` in the tool's config folder (`%APPDATA%\agents-hub` on Windows, `~/.config/agents-hub` elsewhere), so they do not travel with the hub's git repository. Change them in the menu under Settings or with a command:
@@ -230,7 +247,7 @@ targets:
   - { id: codex-work, agent: codex, workspace: work }
 
 sync:
-  auto: true # let git hooks and session hooks run sync
+  auto: true # let git hooks, session hooks and watch run sync
   collect: true # take skills installed into one agent and share them with all
 ```
 

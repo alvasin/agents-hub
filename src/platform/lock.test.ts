@@ -1,6 +1,6 @@
 import { type ChildProcess, fork } from 'node:child_process'
 import { once } from 'node:events'
-import { existsSync, readdirSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { useTempDir } from '../testing/temp-dir'
@@ -71,6 +71,19 @@ describe('withLock', () => {
       details: { ownerPid: process.pid },
     })
     expect(existsSync(lockPath)).toBe(true)
+  })
+
+  it('waits for a busy lock when asked to, but not longer', async () => {
+    const lockPath = join(tempDir(), 'sync.lock')
+    const { logger } = createTestLogger()
+    writeFileSync(lockPath, String(process.pid))
+
+    const tooShort = withLock(lockPath, logger, async () => 'done', 150)
+    await expect(tooShort).rejects.toMatchObject({ code: 'LOCK_BUSY' })
+
+    const longEnough = withLock(lockPath, logger, async () => 'done', 4_000)
+    setTimeout(() => rmSync(lockPath), 300)
+    expect(await longEnough).toBe('done')
   })
 
   it('takes over a lock left by a process that is gone', async () => {

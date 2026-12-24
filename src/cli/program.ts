@@ -16,6 +16,7 @@ import { registerSkillsCommand } from './commands/skills'
 import { registerStatusCommand } from './commands/status'
 import { registerSyncCommand } from './commands/sync'
 import { registerUpdateCommand } from './commands/update'
+import { registerWatchCommand } from './commands/watch'
 import type { GlobalOptions } from './create-context'
 import { showMenu } from './menu'
 import { runOnboarding } from './onboarding'
@@ -42,6 +43,7 @@ export function createProgram(
   registerImportCommand(program, io, setExitCode)
   registerEjectCommand(program, io, setExitCode)
   registerSyncCommand(program, io, setExitCode)
+  registerWatchCommand(program, io, setExitCode)
   registerSearchCommand(program, io, setExitCode)
   registerAddCommand(program, io, setExitCode)
   registerUpdateCommand(program, io, setExitCode)

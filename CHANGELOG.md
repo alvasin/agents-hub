@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 ### Added
 
+- `agents-hub watch` keeps running in a terminal and syncs after every change in the hub's folders and the agents' skill folders, so a skill installed into one agent reaches the others on its own. Only one runs on a computer, it waits until changes settle, pauses after failures, and stops when `sync.auto` is `false`.
+- `sync --json` lists new skills that may still be copying in `waiting` of every agent.
 - `sync` collects skills you install into one agent: it copies a new skill folder into the hub and links it into every agent, with the original kept in backups. A different skill with the same name is never overwritten; links, git clones and folders with a `.env` file stay where they are. Turn it off with `sync.collect: false`.
 - `skills list` shows where every skill lives and why: shared by all agents, only in one agent, same name with different content, or disabled. Skills only an agent has are listed with the reason, for example that the next sync will share them or that they are links. `skills list --json` has the same in `group`, `reason` and `copies`.
 - `skills keep <name> --from <hub|agent>` settles a skill with different content: every agent gets the chosen one, the rest goes to backups.
@@ -16,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 ### Changed
 
+- A command that finds the hub busy with a sync waits up to 5 seconds for it instead of failing at once.
 - `skills remove` moves the skill's hub folder to backups instead of deleting it. Agents' own folders with the same name go to backups too, because the next sync would bring the skill back; this needs a confirmation (`--yes` without a terminal). Links, git clones and folders with a `.env` file stay with the agent and are reported.
 - When two agents have different new skills with one name, `sync` and `import` take neither and say so. They used to take the first agent's copy, and `import` wrongly said that the hub already had the skill. The setup wizard still asks which one to keep.
 - The setup wizard puts the skills and instructions of all chosen agents together. It asks only when a skill has different versions: which one every agent should use. The others go to backups, including the hub's own version. `import --json` lists such skills in `conflicts`.
