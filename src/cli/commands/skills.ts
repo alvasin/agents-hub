@@ -1,21 +1,25 @@
 import type { Command } from 'commander'
 import { loadMachineSettings } from '../../core/machine-settings'
 import { type AgentSkill, findAgentSkills } from '../../core/skills/agent-skills'
+import { getSkills, setSkillsEnabled } from '../../core/skills/manage-skills'
 import {
-  getSkills,
-  isSkillEnabled,
+  planSkillRemoval,
   removeSkill,
-  setSkillsEnabled,
-} from '../../core/skills/manage-skills'
-import { skillUnknown } from '../../core/skills/skill-errors'
+  type SkillRemovalPlan,
+} from '../../core/skills/remove-skill'
+import { findSkillLibrary } from '../../core/skills/skill-library'
 import type { CliIo } from '../cli-io'
 import { createCliContext, getMachineLookup } from '../create-context'
 import { hasFailures, renderSync } from '../output'
 import { isInteractive } from '../prompts'
 import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
+import {
+  renderLibrary,
+  renderRemoval,
+  shortenDescription,
+  toLibraryJson,
+} from '../skill-library-output'
 import type { Theme } from '../theme'
-
-const DESCRIPTION_WIDTH = 60
 
 type Options = { workspace?: string; yes?: boolean }
 
@@ -28,18 +32,12 @@ export function registerSkillsCommand(
   group
     .command('list')
     .option('--workspace <name>', 'workspace name')
-    .description('list skills')
+    .description('list skills: shared, only in one agent and why, disabled')
     .action(
       runCommand<Options>(io, setExitCode, async (options) => {
         const context = await createCliContext(options, io)
         const state = await getSkills(context, options.workspace)
-        const skills = state.skills.map((skill) => ({
-          name: skill.name,
-          origin: skill.origin.kind,
-          ...(skill.origin.kind === 'remote' ? { source: skill.origin.source } : {}),
-          isEnabled: isSkillEnabled(state.selector, skill.name),
-          ...(skill.description === undefined ? {} : { description: skill.description }),
-        }))
+        const library = await findSkillLibrary(context, state)
         // Agent skills are the agent's business; debug mode shows them for troubleshooting.
         const { isDebug } = await loadMachineSettings(getMachineLookup(io))
         let agentSkills: AgentSkill[] = []
@@ -51,17 +49,19 @@ export function registerSkillsCommand(
           const agentEntries = agentSkills.map((skill) => ({
             name: skill.name,
             origin: 'agent',
+            group: 'agent-only',
             target: skill.targetId,
+            reason: 'built-in',
             ...(skill.description === undefined ? {} : { description: skill.description }),
           }))
-          io.stdout(JSON.stringify([...skills, ...agentEntries], null, 2))
+          io.stdout(JSON.stringify([...toLibraryJson(library), ...agentEntries], null, 2))
           return EXIT_OK
         }
 
-        for (const skill of skills) {
-          io.stdout(formatSkillLine(skill))
+        for (const line of renderLibrary(library, io.theme)) {
+          io.stdout(line)
         }
-        const hubNames = new Set(skills.map((skill) => skill.name))
+        const hubNames = new Set(state.skills.map((skill) => skill.name))
         for (const line of formatAgentSkills(agentSkills, hubNames, io.theme)) {
           io.stdout(line)
         }
@@ -111,34 +111,39 @@ export function registerSkillsCommand(
     .command('remove')
     .argument('<name>')
     .option('--workspace <name>', 'workspace name')
-    .option('--yes', 'confirm local deletion')
+    .option('--yes', 'confirm moving its folders to backups')
     .description('remove a skill')
     .action(
       runCommand<Options>(io, setExitCode, async (options, args) => {
         const context = await createCliContext(options, io)
         const name = args[0] as string
-        const state = await getSkills(context, options.workspace)
-        const skill = state.skills.find((item) => item.name === name)
-        if (skill === undefined) {
-          throw skillUnknown(name)
-        }
-        let confirmed = options.yes === true
-        if (skill.origin.kind === 'local' && !confirmed && isInteractive(io, options)) {
-          confirmed = (await io.prompts.confirm(`Remove local skill "${name}"?`)) === true
-          if (!confirmed) {
+        const plan = await planSkillRemoval(context, options.workspace, name)
+        let isConfirmed = options.yes === true
+        if (plan.needsConfirmation && !isConfirmed && isInteractive(io, options)) {
+          isConfirmed = (await io.prompts.confirm(describeRemoval(plan))) === true
+          if (!isConfirmed) {
             io.stdout('Cancelled.')
             return EXIT_OK
           }
         }
-        const outcomes = await removeSkill(context, options.workspace, name, io.now(), {
-          isConfirmed: confirmed,
+
+        const removal = await removeSkill(context, options.workspace, name, io.now(), {
+          isConfirmed,
         })
+        const { outcomes, backups, leftFolders } = removal
         if (options.json) {
-          io.stdout(JSON.stringify({ removed: name, targets: outcomes }, null, 2))
+          const left = leftFolders.map(({ targetId, path, handsOff }) => ({
+            target: targetId,
+            path,
+            reason: handsOff,
+          }))
+          io.stdout(JSON.stringify({ removed: name, backups, left, targets: outcomes }, null, 2))
           return hasFailures(outcomes) ? EXIT_ERROR : EXIT_OK
         }
 
-        io.stdout(`removed ${name}`)
+        for (const line of renderRemoval(name, removal, io.theme)) {
+          io.stdout(line)
+        }
         for (const line of renderSync(outcomes, io.theme)) {
           io.stdout(line)
         }
@@ -148,24 +153,16 @@ export function registerSkillsCommand(
     )
 }
 
-function formatSkillLine(skill: {
-  name: string
-  origin: string
-  source?: string
-  isEnabled: boolean
-  description?: string
-}): string {
-  let state = 'disabled'
-  if (skill.isEnabled) {
-    state = 'enabled'
+function describeRemoval({ skill, ownFolders }: SkillRemovalPlan): string {
+  const lines = [`Remove "${skill.name}" from the hub and all agents?`]
+  if (skill.origin.kind === 'local') {
+    lines.push('The hub folder goes to backups.')
+  }
+  for (const { targetId } of ownFolders) {
+    lines.push(`${targetId} has its own folder with this name, it goes to backups too.`)
   }
 
-  let line = `${skill.name}  ${skill.source ?? skill.origin}  ${state}`
-  if (skill.description !== undefined) {
-    line += `  ${shortenDescription(skill.description)}`
-  }
-
-  return line
+  return lines.join('\n')
 }
 
 // Agent skills (debug mode only) come last, one group per target: they are the agent's.
@@ -188,14 +185,4 @@ function formatAgentSkills(skills: AgentSkill[], hubNames: Set<string>, theme: T
   }
 
   return lines
-}
-
-// Full descriptions run to several lines; the list shows a one-line preview.
-export function shortenDescription(description: string): string {
-  const text = description.replaceAll(/\s+/g, ' ').trim()
-  if (text.length <= DESCRIPTION_WIDTH) {
-    return text
-  }
-
-  return `${text.slice(0, DESCRIPTION_WIDTH - 1).trimEnd()}…`
 }

@@ -1,7 +1,7 @@
 import type { DesiredEntry } from '../../adapters/agent-adapter'
-import { hashDirectory } from '../../platform/hash'
 import { inspectPath } from '../../platform/links/inspect'
 import type { HubContext } from '../context'
+import { hasSameContent } from '../skills/same-content'
 import type { Manifest } from './manifest'
 import { isRecorded, putEntry, setTargetHome } from './manifest-updates'
 import { isStoredInHub } from './target-home'
@@ -23,6 +23,7 @@ export async function adoptSameFolders(
 ): Promise<Manifest> {
   const { targetId, home, desired, pendingDirs } = input
   const { isSamePath } = context.os
+  const log = context.logger.child('sync')
   let updated = manifest
 
   for (const entry of desired) {
@@ -36,25 +37,12 @@ export async function adoptSameFolders(
     }
 
     const hubDir = pendingDirs.get(entry.target) ?? entry.target
-    if (await hasSameContent(entry.path, hubDir, context)) {
+    // A folder that cannot be read stays foreign: planning reports it and leaves it alone.
+    if (await hasSameContent(entry.path, hubDir, log)) {
       updated = setTargetHome(updated, targetId, home, isSamePath)
       updated = putEntry(updated, targetId, { kind: 'adopted', path: entry.path }, isSamePath)
     }
   }
 
   return updated
-}
-
-// A folder that cannot be read stays foreign: planning reports it and leaves it alone.
-async function hasSameContent(
-  first: string,
-  second: string,
-  context: HubContext,
-): Promise<boolean> {
-  try {
-    return (await hashDirectory(first)) === (await hashDirectory(second))
-  } catch (error) {
-    context.logger.child('sync').debug(`cannot compare ${first} with ${second}: ${String(error)}`)
-    return false
-  }
 }

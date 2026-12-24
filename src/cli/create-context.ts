@@ -73,10 +73,21 @@ function getTerminalLevel(options: GlobalOptions, isDebug: boolean): LogLevel {
 }
 
 function createTerminalSink(io: CliIo, minLevel: LogLevel): LogSink {
+  // One command may scan the same skills twice, and a repeated warning says nothing new.
+  const shownWarnings = new Set<string>()
+
   return (record) => {
     const isShown = LEVEL_ORDER[record.level] >= LEVEL_ORDER[minLevel]
     if (!isShown) {
       return
+    }
+
+    if (record.level === 'warn') {
+      if (shownWarnings.has(record.message)) {
+        return
+      }
+
+      shownWarnings.add(record.message)
     }
 
     const level = io.theme[LEVEL_ROLE[record.level]](`${record.level}:`)

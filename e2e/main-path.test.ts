@@ -106,6 +106,40 @@ describe('built CLI', () => {
     expectLinkToHub(join(codexHome, 'skills', 'seo'), 'seo')
   })
 
+  it('lists where every skill lives and why', () => {
+    connectAgents()
+    writeText(join(codexHome, 'skills', 'notes', 'SKILL.md'), skillText('notes'))
+    run('skills', 'disable', 'pdf')
+
+    const library = JSON.parse(run('skills', 'list', '--json'))
+
+    expect(library).toMatchObject([
+      { name: 'notes', group: 'shared' },
+      { name: 'pdf', isEnabled: false, group: 'disabled' },
+      { name: 'seo', isEnabled: true, group: 'shared' },
+    ])
+  })
+
+  it('removes a skill together with a different folder of an agent, keeping both in backups', () => {
+    connectAgents()
+    const ownFolder = join(codexHome, 'skills', 'seo')
+    rmSync(ownFolder, { recursive: true })
+    writeText(join(ownFolder, 'SKILL.md'), skillText('my own seo'))
+
+    expect(run('status')).toContain('1 with different content')
+    expect(runBuiltCli(homeDir(), ['skills', 'remove', 'seo']).exitCode).toBe(1)
+    const removed = JSON.parse(run('skills', 'remove', 'seo', '--yes', '--json'))
+    run('sync')
+
+    expect(removed.backups).toHaveLength(2)
+    for (const { backupPath } of removed.backups) {
+      expect(existsSync(join(backupPath, 'SKILL.md'))).toBe(true)
+    }
+    for (const dir of [hubDir, claudeHome, codexHome]) {
+      expect(existsSync(join(dir, 'skills', 'seo'))).toBe(false)
+    }
+  })
+
   it('finds the skill shipped inside the package', () => {
     run('init', hubDir)
     appendFileSync(join(hubDir, 'agents-hub.yaml'), 'sources:\n  builtin: [agents-hub]\n')

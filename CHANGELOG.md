@@ -8,10 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 ### Added
 
 - `sync` collects skills you install into one agent: it copies a new skill folder into the hub and links it into every agent, with the original kept in backups. A different skill with the same name is never overwritten; links, git clones and folders with a `.env` file stay where they are. Turn it off with `sync.collect: false`.
+- `skills list` shows where every skill lives and why: shared by all agents, only in one agent, same name with different content, or disabled. Skills only an agent has are listed with the reason, for example that the next sync will share them or that they are links. `skills list --json` has the same in `group`, `reason` and `copies`.
+- `status` ends with a one-line count of these groups, and `status --json` lists the skills in `workspaces`.
 - Settings of this computer, kept outside the hub in the tool's config folder: `agents-hub settings` shows them, `agents-hub settings debug on|off` switches debug mode, and the menu has a Settings entry. Debug mode lists the skills agents ship themselves in `skills list` and prints the detailed log.
 
 ### Changed
 
+- `skills remove` moves the skill's hub folder to backups instead of deleting it. Agents' own folders with the same name go to backups too, because the next sync would bring the skill back; this needs a confirmation (`--yes` without a terminal). Links, git clones and folders with a `.env` file stay with the agent and are reported.
+- When two agents have different new skills with one name, `sync` and `import` take neither and say so. They used to take the first agent's copy, and `import` wrongly said that the hub already had the skill. The setup wizard still asks which one to keep.
 - The setup wizard puts the skills and instructions of all chosen agents together. It asks only when a skill has different versions: which one every agent should use. The others go to backups, including the hub's own version. `import --json` lists such skills in `conflicts`.
 - `import` and the setup wizard leave out instruction sections the hub already has word for word under the same heading. A section with the same heading and a different text is kept and reported, because agents will read both.
 - `import` and the setup wizard no longer take skill folders that are links, git clones or hold a `.env` file, and say why. Collection during `sync` already worked this way.
@@ -27,6 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 ### Fixed
 
+- Removing a skill that a workspace lists by name in `skills: [...]` drops it from the list. The next sync used to stop with an error.
 - `import` compares an agent's skill with every skill of the hub, also those from connected repositories. A different copy in an agent used to get into the hub's `skills/` folder unasked and replace the repository's version for all agents.
 - `import` no longer takes the hub's own skills for the agent's when the agent's whole `skills` folder is a link into the hub. The next sync used to replace such a skill in the hub with a link to itself, leaving it only in backups.
 

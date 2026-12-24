@@ -187,24 +187,38 @@ export async function setSourceSkills(
   })
 }
 
+// A name left in an explicit list would stop the next sync: the skill is not there any more.
 export async function forgetSkill(context: HubContext, name: string): Promise<void> {
   await editSharedConfig(context, (document, config) => {
-    let changed = false
-    for (const [workspaceName, workspace] of Object.entries(config.workspaces)) {
-      if (
-        workspace.skills !== '*' &&
-        !Array.isArray(workspace.skills) &&
-        workspace.skills.exclude.includes(name)
-      ) {
-        const exclude = workspace.skills.exclude.filter((item) => item !== name)
-        document.setIn(
-          ['workspaces', workspaceName, 'skills'],
-          document.createNode(exclude.length === 0 ? '*' : { exclude }),
-        )
-        changed = true
+    let hasChanges = false
+
+    for (const [workspaceName, { skills }] of Object.entries(config.workspaces)) {
+      const remaining = dropFromSelector(skills, name)
+      if (remaining !== skills) {
+        document.setIn(['workspaces', workspaceName, 'skills'], document.createNode(remaining))
+        hasChanges = true
       }
     }
 
-    return changed
+    return hasChanges
   })
+}
+
+// Returns the same selector when it does not mention the skill.
+function dropFromSelector(selector: SkillSelector, name: string): SkillSelector {
+  if (selector === '*') {
+    return selector
+  }
+
+  const names = Array.isArray(selector) ? selector : selector.exclude
+  if (!names.includes(name)) {
+    return selector
+  }
+
+  const remaining = names.filter((item) => item !== name)
+  if (Array.isArray(selector)) {
+    return remaining
+  }
+
+  return remaining.length === 0 ? '*' : { exclude: remaining }
 }

@@ -114,6 +114,7 @@ describe('main menu', () => {
       '  0 up to date',
       '  create AGENTS.md',
       `  create ${join('skills', 'seo')}`,
+      'Skills: 1 shared',
     ])
     expect(choices).toEqual([])
   })
@@ -373,7 +374,12 @@ describe('status command', () => {
 
     const result = await run(['--hub', hubDir, 'status'])
 
-    expect(result.stdout).toEqual([`codex (${codexHome})`, '  1 up to date', '  update AGENTS.md'])
+    expect(result.stdout).toEqual([
+      `codex (${codexHome})`,
+      '  1 up to date',
+      '  update AGENTS.md',
+      'Skills: 1 shared',
+    ])
   })
 
   it('says that no agents are connected instead of printing nothing', async () => {

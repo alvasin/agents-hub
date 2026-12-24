@@ -1,10 +1,20 @@
 import type { Command } from 'commander'
+import { loadHubConfig } from '../../core/config/load-config'
+import type { HubContext } from '../../core/context'
+import { getSkills } from '../../core/skills/manage-skills'
+import { findSkillLibrary, type LibrarySkill } from '../../core/skills/skill-library'
 import { readManifest } from '../../core/sync/manifest'
 import { syncHub } from '../../core/sync/sync-hub'
 import type { CliIo } from '../cli-io'
 import { createCliContext } from '../create-context'
 import { renderStatus } from '../output'
 import { EXIT_OK, runCommand } from '../run-command'
+import { renderLibrarySummary, toLibraryJson } from '../skill-library-output'
+
+interface WorkspaceLibrary {
+  workspace: string
+  library: LibrarySkill[]
+}
 
 export function registerStatusCommand(
   program: Command,
@@ -19,11 +29,19 @@ export function registerStatusCommand(
         const context = await createCliContext(options, io)
         const outcomes = await syncHub(context, { dryRun: true, targetIds: [], now: io.now() })
         const manifest = await readManifest(context.hubDir)
+        const libraries = await findConnectedLibraries(context)
 
         if (options.json === true) {
-          io.stdout(JSON.stringify({ targets: outcomes, manifest }, null, 2))
+          const skills = libraries.map(({ workspace, library }) => ({
+            workspace,
+            skills: toLibraryJson(library),
+          }))
+          io.stdout(JSON.stringify({ targets: outcomes, manifest, workspaces: skills }, null, 2))
         } else {
           for (const line of renderStatus(outcomes, manifest, io.theme)) {
+            io.stdout(line)
+          }
+          for (const line of renderLibrarySummaries(libraries)) {
             io.stdout(line)
           }
         }
@@ -31,4 +49,33 @@ export function registerStatusCommand(
         return EXIT_OK
       }),
     )
+}
+
+// Only workspaces some agent uses: status is about what is connected.
+async function findConnectedLibraries(context: HubContext): Promise<WorkspaceLibrary[]> {
+  const { targets } = await loadHubConfig(context)
+  const libraries: WorkspaceLibrary[] = []
+
+  for (const workspace of new Set(targets.map((target) => target.workspace))) {
+    const library = await findSkillLibrary(context, await getSkills(context, workspace))
+    libraries.push({ workspace, library })
+  }
+
+  return libraries
+}
+
+function renderLibrarySummaries(libraries: WorkspaceLibrary[]): string[] {
+  const lines: string[] = []
+
+  for (const { workspace, library } of libraries) {
+    const summary = renderLibrarySummary(library)
+    if (summary === undefined) {
+      continue
+    }
+
+    const label = libraries.length === 1 ? 'Skills' : `Skills of ${workspace}`
+    lines.push(`${label}: ${summary}`)
+  }
+
+  return lines
 }
