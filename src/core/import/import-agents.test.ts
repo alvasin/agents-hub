@@ -78,28 +78,49 @@ beforeEach(() => {
 
 describe('importAgents', () => {
   it('copies instructions and skills into the hub and adopts the originals', async () => {
+    writeSkill(join(codexHome, 'skills', 'pdf'), '# pdf')
+
     const plan = await importAgents(context, { dryRun: false, targetIds: [], now: new Date() })
 
     expect(readFileSync(join(hubDir, 'instructions', 'codex.md'), 'utf8')).toBe('# my rules\n')
     expect(existsSync(join(hubDir, 'skills', 'seo'))).toBe(false)
-    expect(readFileSync(join(hubDir, 'skills', 'notes', 'SKILL.md'), 'utf8')).toBe('# notes')
+    expect(readFileSync(join(hubDir, 'skills', 'pdf', 'SKILL.md'), 'utf8')).toBe('# pdf')
     expect(readFileSync(join(hubDir, SHARED_CONFIG_FILE), 'utf8')).toBe(
       'version: 1\nworkspaces:\n  personal: { instructions: [ instructions/codex.md ] } # main\n',
     )
-    expect(plan.skipped).toEqual([
-      { targetId: 'codex', path: join(codexHome, 'skills', 'seo'), reason: 'link' },
-      {
-        targetId: 'claude-code',
-        path: join(claudeHome, 'skills', 'notes'),
-        reason: 'name-conflict',
-      },
-    ])
+    expect(plan.skipped).toContainEqual({
+      targetId: 'codex',
+      path: join(codexHome, 'skills', 'seo'),
+      reason: 'link',
+    })
 
     const manifest = await readManifest(hubDir)
     expect(manifest.targets.codex?.entries.map((entry) => entry.kind)).toEqual([
       'adopted',
       'adopted',
     ])
+  })
+
+  it('takes neither copy when agents have different skills with one name', async () => {
+    const options = { dryRun: false, targetIds: [], now: new Date() }
+    const plan = await importAgents(context, options)
+    await syncHub(context, options)
+
+    expect(plan.skipped.filter((skip) => skip.reason === 'agents-differ')).toEqual([
+      { targetId: 'codex', path: join(codexHome, 'skills', 'notes'), reason: 'agents-differ' },
+      {
+        targetId: 'claude-code',
+        path: join(claudeHome, 'skills', 'notes'),
+        reason: 'agents-differ',
+      },
+    ])
+    expect(existsSync(join(hubDir, 'skills', 'notes'))).toBe(false)
+    for (const [home, text] of [
+      [codexHome, '# notes'],
+      [claudeHome, '# other notes'],
+    ] as const) {
+      expect(readFileSync(join(home, 'skills', 'notes', 'SKILL.md'), 'utf8')).toBe(text)
+    }
   })
 
   it('lets the next sync replace adopted originals with links after a backup', async () => {
@@ -187,7 +208,11 @@ describe('importAgents', () => {
   })
 
   it('changes nothing on a dry run', async () => {
-    const plan = await importAgents(context, { dryRun: true, targetIds: [], now: new Date() })
+    const plan = await importAgents(context, {
+      dryRun: true,
+      targetIds: ['codex'],
+      now: new Date(),
+    })
 
     expect(plan.items.filter((item) => item.isNew).length).toBe(2)
     expect(await inspectPath(join(hubDir, 'skills', 'notes'))).toEqual({ kind: 'missing' })
