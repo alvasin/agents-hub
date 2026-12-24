@@ -1,7 +1,18 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { HubError } from './errors'
+import { ignoreMissing } from './ignore-missing'
 import type { Logger } from './log/logger'
+
+type LockState =
+  { kind: 'free' } | { kind: 'held'; ownerPid?: number } | { kind: 'stale'; ownerPid?: number }
+
+// A new lock is empty until its owner writes the PID. One that stays empty was left by a crash.
+const PID_WRITE_TIME_MS = 10_000
+
+const DENIED_RETRY_COUNT = 10
+const DENIED_RETRY_DELAY_MS = 20
 
 // Runs the action while holding a lock file with our PID. The lock is always released,
 // and a lock left by a process that no longer runs is taken over.
@@ -15,7 +26,7 @@ export async function withLock<T>(
   try {
     return await action()
   } finally {
-    await rm(lockPath, { force: true })
+    await removeLock(lockPath)
   }
 }
 
@@ -26,24 +37,40 @@ async function acquireLock(lockPath: string, logger: Logger): Promise<void> {
     return
   }
 
-  const ownerPid = await readOwnerPid(lockPath)
-  const isOwnerRunning = ownerPid !== undefined && isProcessRunning(ownerPid)
-  if (isOwnerRunning) {
-    throw lockBusy(lockPath, ownerPid)
+  const state = await readLockState(lockPath)
+  if (state.kind === 'held') {
+    throw lockBusy(lockPath, state.ownerPid)
   }
 
-  logger.warn(`taking over stale lock ${lockPath} (process ${ownerPid ?? 'unknown'} is gone)`)
-  await rm(lockPath, { force: true })
+  if (state.kind === 'stale') {
+    await removeStaleLock(lockPath, logger)
+  }
 
-  // Another process may have taken the stale lock at the same moment.
+  // Another process may have created the lock in the meantime.
   if (!(await tryCreateLock(lockPath))) {
-    throw lockBusy(lockPath, await readOwnerPid(lockPath))
+    throw await describeBusyLock(lockPath)
   }
+}
+
+// Removing is guarded by a lock of its own: otherwise two processes that both saw the stale
+// lock could remove each other's new one. The guard recovers from a crash the same way.
+async function removeStaleLock(lockPath: string, logger: Logger): Promise<void> {
+  await withLock(`${lockPath}.takeover`, logger, async () => {
+    const state = await readLockState(lockPath)
+    if (state.kind !== 'stale') {
+      return
+    }
+
+    logger.warn(
+      `taking over stale lock ${lockPath} (process ${state.ownerPid ?? 'unknown'} is gone)`,
+    )
+    await removeLock(lockPath)
+  })
 }
 
 async function tryCreateLock(lockPath: string): Promise<boolean> {
   try {
-    await writeFile(lockPath, String(process.pid), { flag: 'wx' })
+    await retryWhenDenied(() => writeFile(lockPath, String(process.pid), { flag: 'wx' }))
     return true
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
@@ -54,15 +81,59 @@ async function tryCreateLock(lockPath: string): Promise<boolean> {
   }
 }
 
-async function readOwnerPid(lockPath: string): Promise<number | undefined> {
-  // The owner may release the lock while we read it; an empty result is treated as stale.
-  const text = await readFile(lockPath, 'utf8').catch(() => '')
-  const pid = Number.parseInt(text, 10)
-  if (Number.isNaN(pid)) {
-    return undefined
+async function removeLock(lockPath: string): Promise<void> {
+  await retryWhenDenied(() => rm(lockPath, { force: true }))
+}
+
+async function readLockState(lockPath: string): Promise<LockState> {
+  const text = await retryWhenDenied(() => readFile(lockPath, 'utf8').catch(ignoreMissing))
+  if (text === undefined) {
+    return { kind: 'free' }
   }
 
-  return pid
+  const ownerPid = Number.parseInt(text, 10)
+  if (Number.isNaN(ownerPid)) {
+    return readLockStateWithoutPid(lockPath)
+  }
+
+  return { kind: isProcessRunning(ownerPid) ? 'held' : 'stale', ownerPid }
+}
+
+async function readLockStateWithoutPid(lockPath: string): Promise<LockState> {
+  const stats = await retryWhenDenied(() => stat(lockPath).catch(ignoreMissing))
+  if (stats === undefined) {
+    return { kind: 'free' }
+  }
+
+  const isBeingWritten = Date.now() - stats.mtimeMs < PID_WRITE_TIME_MS
+
+  return { kind: isBeingWritten ? 'held' : 'stale' }
+}
+
+// Windows denies access for a moment to a file that another process is deleting.
+async function retryWhenDenied<T>(action: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; attempt < DENIED_RETRY_COUNT; attempt += 1) {
+    try {
+      return await action()
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException
+      const isDenied = code === 'EPERM' || code === 'EACCES' || code === 'EBUSY'
+      if (!isDenied) {
+        throw error
+      }
+
+      await delay(DENIED_RETRY_DELAY_MS)
+    }
+  }
+
+  return action()
+}
+
+async function describeBusyLock(lockPath: string): Promise<HubError> {
+  const state = await readLockState(lockPath)
+  const ownerPid = state.kind === 'free' ? undefined : state.ownerPid
+
+  return lockBusy(lockPath, ownerPid)
 }
 
 function isProcessRunning(pid: number): boolean {
