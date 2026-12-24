@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 ### Changed
 
+- The setup wizard puts the skills and instructions of all chosen agents together. It asks only when a skill has different versions: which one every agent should use. The others go to backups, including the hub's own version. `import --json` lists such skills in `conflicts`.
+- `import` and the setup wizard leave out instruction sections the hub already has word for word under the same heading. A section with the same heading and a different text is kept and reported, because agents will read both.
+- `import` and the setup wizard no longer take skill folders that are links, git clones or hold a `.env` file, and say why. Collection during `sync` already worked this way.
 - A skill folder in an agent that is identical to the hub's is replaced with a link after a backup, instead of being reported as a foreign folder.
 - Skills agents ship themselves (Codex `.system`, Claude `synced`) are left entirely to the agent: the Manage skills menu, `skills list` and the setup wizard no longer show them.
 - Sync does not link a hub skill into an agent that ships a skill with the same name, so the agent does not show it twice; `status` and `doctor` say so.
@@ -19,10 +22,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 ### Removed
 
+- The setup wizard no longer offers to follow one agent as the reference, which left the other agents' skills out of the hub.
 - `skills share` and the menu's "Share with all agents": the agent rewrites its own skills, so a copy in the hub went stale and the agent showed the skill twice. To share one anyway, copy it into the hub's `skills/` folder; it then becomes your own skill.
 
 ### Fixed
 
+- `import` compares an agent's skill with every skill of the hub, also those from connected repositories. A different copy in an agent used to get into the hub's `skills/` folder unasked and replace the repository's version for all agents.
 - `import` no longer takes the hub's own skills for the agent's when the agent's whole `skills` folder is a link into the hub. The next sync used to replace such a skill in the hub with a link to itself, leaving it only in backups.
 
 ## [0.3.0] - 2026-12-19

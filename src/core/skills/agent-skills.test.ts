@@ -54,7 +54,7 @@ it('lists the skills each agent keeps for itself, but not the user ones', async 
 })
 
 it('leaves agent skills out of import', async () => {
-  const plan = await importAgents(context, { dryRun: true, targetIds: [] })
+  const plan = await importAgents(context, { dryRun: true, targetIds: [], now: new Date() })
 
   const names = plan.items.flatMap((item) => (item.kind === 'skill' ? [item.name] : []))
   expect(names).toEqual(['notes'])

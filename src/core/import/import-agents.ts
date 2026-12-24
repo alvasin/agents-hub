@@ -1,26 +1,33 @@
-import { cp, mkdir } from 'node:fs/promises'
+import { mkdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { writeFileAtomic } from '../../platform/write-file-atomic'
 import { addToWorkspace } from '../config/edit-config'
-import { loadHubConfig } from '../config/load-config'
+import { type HubConfig, loadHubConfig } from '../config/load-config'
 import type { HubContext } from '../context'
+import { restoreBuiltinSkills } from '../skills/builtin-skills'
+import { findHubSkills } from '../skills/hub-skills'
+import type { Skill } from '../skills/skill'
+import { restoreSources } from '../sources/restore-sources'
+import { BACKUPS_DIR, backupEntry, getBackupRunName } from '../sync/backup'
+import { copyFolder } from '../sync/copy-folder'
 import { type Manifest, readManifest, writeManifest } from '../sync/manifest'
-import { leaveToAgent, setTargetHome } from '../sync/manifest-updates'
 import { selectTargets } from '../sync/sync-hub'
 import { withSyncLock } from '../sync/sync-lock'
 import {
   type ImportItem,
-  type ImportMode,
   type ImportPlan,
-  type LeftSkill,
+  type KeptVersion,
   planImport,
+  type SkillItem,
 } from './plan-import'
 
 export interface ImportOptions {
   dryRun: boolean
   // Empty means every target in the config.
   targetIds: string[]
-  mode?: ImportMode
+  // Skill name -> the version to keep where versions differ. Without a choice both stay.
+  keptVersions?: ReadonlyMap<string, KeptVersion>
+  now: Date
 }
 
 // Copies what agents already have into the hub. Originals stay in place and are only marked
@@ -31,26 +38,49 @@ export async function importAgents(
 ): Promise<ImportPlan> {
   const config = await loadHubConfig(context)
   const targets = selectTargets(config.targets, options.targetIds)
+  const keptVersions = options.keptVersions ?? new Map()
 
   return withSyncLock(context, async () => {
     const manifest = await readManifest(context.hubDir)
-    const plan = await planImport(context, config, targets, manifest, options.mode)
+    const hubSkills = await loadHubSkills(config, context, { canDownload: !options.dryRun })
+    const plan = await planImport(context, config, hubSkills, targets, manifest, keptVersions)
     if (options.dryRun) {
       return plan
     }
 
     for (const item of plan.items) {
-      await copyItem(item, context)
+      await copyItem(item, context, options.now)
     }
     await addItemsToConfig(plan.items, context)
-    const adopted = adoptOriginals(manifest, plan.items, context)
-    await writeManifest(context.hubDir, rememberLeftSkills(adopted, plan.leftToAgents, context))
+    await writeManifest(context.hubDir, adoptOriginals(manifest, plan.items, context))
 
     return plan
   })
 }
 
-async function copyItem(item: ImportItem, context: HubContext): Promise<void> {
+// A hub that came with git has no downloaded repositories yet, and a dry run must not fetch
+// them. The setup wizard calls this before its preview.
+export async function downloadHubSkills(context: HubContext): Promise<void> {
+  const config = await loadHubConfig(context)
+
+  await withSyncLock(context, () => loadHubSkills(config, context, { canDownload: true }))
+}
+
+async function loadHubSkills(
+  config: HubConfig,
+  context: HubContext,
+  options: { canDownload: boolean },
+): Promise<Skill[]> {
+  const { local, builtin, remote } = config.sources
+  const sources = await restoreSources(context, remote, options)
+  if (options.canDownload) {
+    await restoreBuiltinSkills(builtin, context)
+  }
+
+  return findHubSkills(local, builtin, sources, context)
+}
+
+async function copyItem(item: ImportItem, context: HubContext, now: Date): Promise<void> {
   const log = context.logger.child('import')
   if (!item.isNew) {
     return
@@ -64,8 +94,19 @@ async function copyItem(item: ImportItem, context: HubContext): Promise<void> {
     return
   }
 
-  await cp(item.source, item.destination, { recursive: true, dereference: true })
-  log.info(`import ${item.source} -> ${item.destination}`)
+  if (item.replacesHubVersion) {
+    await backupHubVersion(item, context, now)
+  }
+
+  await copyFolder(item.original, item.destination)
+  log.info(`import ${item.original} -> ${item.destination}`)
+}
+
+async function backupHubVersion(item: SkillItem, context: HubContext, now: Date): Promise<void> {
+  const backupDir = join(context.hubDir, BACKUPS_DIR, getBackupRunName(now), 'hub')
+  const backupPath = await backupEntry(item.destination, context.hubDir, backupDir)
+
+  context.logger.child('import').info(`backup ${item.destination} -> ${backupPath}`)
 }
 
 async function addItemsToConfig(items: ImportItem[], context: HubContext): Promise<void> {
@@ -85,23 +126,6 @@ async function addItemsToConfig(items: ImportItem[], context: HubContext): Promi
 
     await addToWorkspace(context, { workspace, instructions, skills })
   }
-}
-
-// Without this record the next sync would collect the skills the user chose to leave.
-function rememberLeftSkills(
-  manifest: Manifest,
-  skills: LeftSkill[],
-  context: HubContext,
-): Manifest {
-  const { isSamePath } = context.os
-  let updated = manifest
-
-  for (const { targetId, home, path } of skills) {
-    updated = setTargetHome(updated, targetId, home, isSamePath)
-    updated = leaveToAgent(updated, targetId, path, isSamePath)
-  }
-
-  return updated
 }
 
 // Returns a new manifest. A target recorded under another home keeps its entries: adopting

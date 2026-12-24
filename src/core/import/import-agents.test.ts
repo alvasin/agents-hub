@@ -1,7 +1,15 @@
-import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { inspectPath } from '../../platform/links/inspect'
+import { commitSkills, createSkillRepo, GIT_TEST_TIMEOUT } from '../../testing/git-repo'
 import { useTempDir } from '../../testing/temp-dir'
 import { createTestContext } from '../../testing/test-context'
 import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE } from '../config/load-config'
@@ -20,6 +28,16 @@ let context: HubContext
 function writeSkill(dir: string, text: string): void {
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, 'SKILL.md'), text)
+}
+
+// The text of SKILL.md in every backup of this folder.
+function findBackups(owner: string, ...path: string[]): string[] {
+  const backupsDir = join(hubDir, '.hub', 'backups')
+  const files = readdirSync(backupsDir).map((run) =>
+    join(backupsDir, run, owner, ...path, 'SKILL.md'),
+  )
+
+  return files.filter((file) => existsSync(file)).map((file) => readFileSync(file, 'utf8'))
 }
 
 beforeEach(() => {
@@ -60,16 +78,16 @@ beforeEach(() => {
 
 describe('importAgents', () => {
   it('copies instructions and skills into the hub and adopts the originals', async () => {
-    const plan = await importAgents(context, { dryRun: false, targetIds: [] })
+    const plan = await importAgents(context, { dryRun: false, targetIds: [], now: new Date() })
 
     expect(readFileSync(join(hubDir, 'instructions', 'codex.md'), 'utf8')).toBe('# my rules\n')
-    expect(readFileSync(join(hubDir, 'skills', 'seo', 'SKILL.md'), 'utf8')).toBe('# seo')
-    expect(await inspectPath(join(hubDir, 'skills', 'seo'))).toEqual({ kind: 'directory' })
+    expect(existsSync(join(hubDir, 'skills', 'seo'))).toBe(false)
     expect(readFileSync(join(hubDir, 'skills', 'notes', 'SKILL.md'), 'utf8')).toBe('# notes')
     expect(readFileSync(join(hubDir, SHARED_CONFIG_FILE), 'utf8')).toBe(
       'version: 1\nworkspaces:\n  personal: { instructions: [ instructions/codex.md ] } # main\n',
     )
     expect(plan.skipped).toEqual([
+      { targetId: 'codex', path: join(codexHome, 'skills', 'seo'), reason: 'link' },
       {
         targetId: 'claude-code',
         path: join(claudeHome, 'skills', 'notes'),
@@ -81,54 +99,144 @@ describe('importAgents', () => {
     expect(manifest.targets.codex?.entries.map((entry) => entry.kind)).toEqual([
       'adopted',
       'adopted',
-      'adopted',
     ])
   })
 
   it('lets the next sync replace adopted originals with links after a backup', async () => {
-    await importAgents(context, { dryRun: false, targetIds: ['codex'] })
+    await importAgents(context, { dryRun: false, targetIds: ['codex'], now: new Date() })
 
     await syncHub(context, { dryRun: false, targetIds: ['codex'], now: new Date() })
 
     expect(await inspectPath(join(codexHome, 'skills', 'notes'))).toMatchObject({ kind: 'link' })
     expect(readFileSync(join(codexHome, 'AGENTS.md'), 'utf8')).toContain('# my rules')
-    expect(readFileSync(join(oldHubDir, 'skills', 'seo', 'SKILL.md'), 'utf8')).toBe('# seo')
+    expect(readFileSync(join(codexHome, 'skills', 'seo', 'SKILL.md'), 'utf8')).toBe('# seo')
   })
 
-  it('takes content only from the reference agent and lets the others give way to it', async () => {
-    const mode = { kind: 'reference', targetId: 'claude-code' } as const
-    const plan = await importAgents(context, { dryRun: false, targetIds: [], mode })
-
-    expect(readFileSync(join(hubDir, 'skills', 'notes', 'SKILL.md'), 'utf8')).toBe('# other notes')
-    expect(await inspectPath(join(hubDir, 'skills', 'seo'))).toEqual({ kind: 'missing' })
-    expect(plan.skipped).toEqual([])
-    expect(plan.items.map((item) => [item.targetId, item.kind, item.isNew])).toEqual([
-      ['claude-code', 'instructions', true],
-      ['claude-code', 'skill', true],
-      ['codex', 'instructions', false],
-      ['codex', 'skill', false],
+  it('reports different versions of a skill and lets every agent take the chosen one', async () => {
+    const options = { targetIds: [], now: new Date() }
+    const preview = await importAgents(context, { ...options, dryRun: true })
+    expect(preview.conflicts).toEqual([
+      {
+        name: 'notes',
+        versions: [
+          {
+            kept: { kind: 'agent', targetId: 'codex' },
+            path: join(codexHome, 'skills', 'notes'),
+            targetIds: ['codex'],
+          },
+          {
+            kept: { kind: 'agent', targetId: 'claude-code' },
+            path: join(claudeHome, 'skills', 'notes'),
+            targetIds: ['claude-code'],
+          },
+        ],
+      },
     ])
 
+    const keptVersions = new Map([['notes', { kind: 'agent', targetId: 'claude-code' } as const]])
+    const plan = await importAgents(context, { ...options, dryRun: false, keptVersions })
     await syncHub(context, { dryRun: false, targetIds: [], now: new Date() })
 
-    const codexNotes = await inspectPath(join(codexHome, 'skills', 'notes'))
-    expect(codexNotes).toMatchObject({ kind: 'link' })
-    expect(readFileSync(join(codexHome, 'skills', 'notes', 'SKILL.md'), 'utf8')).toBe(
-      '# other notes',
-    )
-    // A skill the reference agent lacks stays the agent's own.
-    expect(await inspectPath(join(codexHome, 'skills', 'seo'))).toMatchObject({
-      kind: 'link',
-      target: join(oldHubDir, 'skills', 'seo'),
-    })
+    expect(plan.skipped.map((skip) => skip.reason)).toEqual(['link'])
+    expect(plan.conflicts).toEqual([])
+    expect(readFileSync(join(hubDir, 'skills', 'notes', 'SKILL.md'), 'utf8')).toBe('# other notes')
+    for (const home of [codexHome, claudeHome]) {
+      expect(await inspectPath(join(home, 'skills', 'notes'))).toMatchObject({ kind: 'link' })
+    }
+    expect(findBackups('codex', 'skills', 'notes')).toEqual(['# notes'])
+  })
+
+  it('replaces the hub version with the chosen one after a backup', async () => {
+    const hubSkill = join(hubDir, 'skills', 'notes')
+    writeSkill(hubSkill, '# hub notes')
+    writeFileSync(join(hubSkill, 'old.md'), 'only in the hub version')
+    const keptVersions = new Map([['notes', { kind: 'agent', targetId: 'codex' } as const]])
+
+    const options = { dryRun: false, targetIds: [], now: new Date(), keptVersions }
+    await importAgents(context, options)
+
+    expect(readFileSync(join(hubSkill, 'SKILL.md'), 'utf8')).toBe('# notes')
+    expect(existsSync(join(hubSkill, 'old.md'))).toBe(false)
+    expect(findBackups('hub', 'skills', 'notes')).toEqual(['# hub notes'])
+  })
+
+  it('replaces a hub skill kept in a subfolder where it is', async () => {
+    const hubSkill = join(hubDir, 'skills', 'writing', 'notes')
+    writeSkill(hubSkill, '# hub notes')
+    const keptVersions = new Map([['notes', { kind: 'agent', targetId: 'codex' } as const]])
+
+    await importAgents(context, { dryRun: false, targetIds: [], now: new Date(), keptVersions })
+
+    expect(readFileSync(join(hubSkill, 'SKILL.md'), 'utf8')).toBe('# notes')
+    expect(existsSync(join(hubDir, 'skills', 'notes'))).toBe(false)
+  })
+
+  it('keeps the hub version when it is chosen', async () => {
+    writeSkill(join(hubDir, 'skills', 'notes'), '# hub notes')
+    const options = { targetIds: [], now: new Date() }
+    const preview = await importAgents(context, { ...options, dryRun: true })
+    expect(preview.conflicts[0]?.versions[0]).toMatchObject({ kept: { kind: 'hub' } })
+
+    const keptVersions = new Map([['notes', { kind: 'hub' } as const]])
+    await importAgents(context, { ...options, dryRun: false, keptVersions })
+    await syncHub(context, { dryRun: false, targetIds: [], now: new Date() })
+
+    for (const home of [codexHome, claudeHome]) {
+      expect(readFileSync(join(home, 'skills', 'notes', 'SKILL.md'), 'utf8')).toBe('# hub notes')
+    }
   })
 
   it('changes nothing on a dry run', async () => {
-    const plan = await importAgents(context, { dryRun: true, targetIds: [] })
+    const plan = await importAgents(context, { dryRun: true, targetIds: [], now: new Date() })
 
-    expect(plan.items.filter((item) => item.isNew).length).toBe(3)
+    expect(plan.items.filter((item) => item.isNew).length).toBe(2)
     expect(await inspectPath(join(hubDir, 'skills', 'notes'))).toEqual({ kind: 'missing' })
     expect((await readManifest(hubDir)).targets).toEqual({})
+  })
+
+  it('leaves git clones and folders with secrets where they are', async () => {
+    const cloned = join(codexHome, 'skills', 'cloned')
+    writeSkill(cloned, '# cloned')
+    mkdirSync(join(cloned, '.git'))
+    const secret = join(codexHome, 'skills', 'secret')
+    writeSkill(secret, '# secret')
+    writeFileSync(join(secret, '.env'), 'TOKEN=test')
+
+    const options = { dryRun: false, targetIds: ['codex'], now: new Date() }
+    const plan = await importAgents(context, options)
+    await syncHub(context, options)
+
+    expect(plan.skipped).toEqual([
+      { targetId: 'codex', path: cloned, reason: 'git-clone' },
+      { targetId: 'codex', path: secret, reason: 'secrets' },
+      { targetId: 'codex', path: join(codexHome, 'skills', 'seo'), reason: 'link' },
+    ])
+    expect(readdirSync(join(hubDir, 'skills'))).toEqual(['notes'])
+    expect(await inspectPath(secret)).toEqual({ kind: 'directory' })
+  })
+
+  it('adds only the sections the hub does not have yet', async () => {
+    writeFileSync(join(codexHome, 'AGENTS.md'), '# Codex\n\n## Style\n\nShort.\n\n## Git\n\nAsk.\n')
+    writeFileSync(
+      join(claudeHome, 'CLAUDE.md'),
+      '# Claude\n\n## Style\n\nShort.\n\n## Git\n\nNever push.\n',
+    )
+
+    const options = { dryRun: false, targetIds: [], now: new Date() }
+    const plan = await importAgents(context, options)
+
+    expect(readFileSync(join(hubDir, 'instructions', 'claude-code.md'), 'utf8')).toBe(
+      '# Claude\n\n## Git\n\nNever push.\n',
+    )
+    expect(plan.items.find((item) => item.targetId === 'claude-code')).toMatchObject({
+      repeatedSections: 1,
+      sectionConflicts: [{ heading: 'Git', file: 'instructions/codex.md' }],
+    })
+
+    await syncHub(context, options)
+    const synced = readFileSync(join(codexHome, 'AGENTS.md'), 'utf8')
+    expect(synced.split('Short.').length).toBe(2)
+    expect(synced).toContain('Never push.')
   })
 
   it('does not adopt hub folders when the agent reads skills straight from the hub', async () => {
@@ -141,7 +249,7 @@ describe('importAgents', () => {
       `targets:\n  - { agent: codex, workspace: personal, home: ${JSON.stringify(home)} }\n`,
     )
 
-    const plan = await importAgents(context, { dryRun: false, targetIds: [] })
+    const plan = await importAgents(context, { dryRun: false, targetIds: [], now: new Date() })
     await syncHub(context, { dryRun: false, targetIds: [], now: new Date() })
 
     expect(plan.items).toEqual([])
@@ -150,11 +258,75 @@ describe('importAgents', () => {
   })
 
   it('imports nothing twice', async () => {
-    await importAgents(context, { dryRun: false, targetIds: ['codex'] })
+    await importAgents(context, { dryRun: false, targetIds: ['codex'], now: new Date() })
 
-    const plan = await importAgents(context, { dryRun: false, targetIds: ['codex'] })
+    const plan = await importAgents(context, {
+      dryRun: false,
+      targetIds: ['codex'],
+      now: new Date(),
+    })
 
     expect(plan.items).toEqual([])
+  })
+})
+
+describe('importAgents with a connected repository', { timeout: GIT_TEST_TIMEOUT }, () => {
+  const options = { targetIds: ['codex'], now: new Date() }
+
+  async function connectRepository(text: string): Promise<void> {
+    const repoDir = join(tempDir(), 'repo')
+    await createSkillRepo(repoDir)
+    await commitSkills(repoDir, { notes: text })
+    writeFileSync(
+      join(hubDir, SHARED_CONFIG_FILE),
+      `version: 1
+sources:
+  remote:
+    - { git: ${JSON.stringify(repoDir)} }
+workspaces:
+  personal: {}
+`,
+    )
+  }
+
+  it('does not let an agent copy take over the skill without a choice', async () => {
+    await connectRepository('# remote notes')
+
+    const plan = await importAgents(context, { ...options, dryRun: false })
+
+    expect(existsSync(join(hubDir, 'skills', 'notes'))).toBe(false)
+    expect(plan.conflicts.map(({ name }) => name)).toEqual(['notes'])
+    expect(plan.conflicts[0]?.versions[0]).toMatchObject({ kept: { kind: 'hub' } })
+    expect(plan.skipped).toContainEqual({
+      targetId: 'codex',
+      path: join(codexHome, 'skills', 'notes'),
+      reason: 'name-conflict',
+    })
+  })
+
+  it('puts the chosen agent version next to the repository, which stays as it is', async () => {
+    await connectRepository('# remote notes')
+    const keptVersions = new Map([['notes', { kind: 'agent', targetId: 'codex' } as const]])
+
+    const plan = await importAgents(context, { ...options, dryRun: false, keptVersions })
+    await syncHub(context, { ...options, dryRun: false })
+
+    expect(plan.items.find((item) => item.kind === 'skill')).toMatchObject({
+      isNew: true,
+      replacesHubVersion: false,
+    })
+    const skillFile = join(codexHome, 'skills', 'notes', 'SKILL.md')
+    expect(readFileSync(skillFile, 'utf8')).toBe('# notes')
+  })
+
+  it('links the repository skill when the agent has the same content', async () => {
+    await connectRepository('# notes')
+
+    await importAgents(context, { ...options, dryRun: false })
+    await syncHub(context, { ...options, dryRun: false })
+
+    expect(existsSync(join(hubDir, 'skills', 'notes'))).toBe(false)
+    expect(await inspectPath(join(codexHome, 'skills', 'notes'))).toMatchObject({ kind: 'link' })
   })
 })
 
@@ -172,7 +344,7 @@ describe.each([
       join(hubDir, LOCAL_CONFIG_FILE),
       `targets:\n  - { agent: ${agent}, workspace: personal, home: ${JSON.stringify(home)} }\n`,
     )
-    await importAgents(context, { dryRun: false, targetIds: [] })
+    await importAgents(context, { dryRun: false, targetIds: [], now: new Date() })
     expect(readFileSync(join(hubDir, 'instructions', `${agent}.md`), 'utf8')).toBe('# new rules\n')
     expect(readFileSync(join(hubDir, 'skills', 'review', 'SKILL.md'), 'utf8')).toBe('# review')
 

@@ -1,8 +1,13 @@
 import { setBuiltinSkills } from '../core/config/edit-config'
 import { loadHubConfig } from '../core/config/load-config'
 import type { HubContext } from '../core/context'
-import { importAgents } from '../core/import/import-agents'
-import type { ImportItem, ImportMode } from '../core/import/plan-import'
+import { downloadHubSkills, importAgents } from '../core/import/import-agents'
+import type {
+  ImportItem,
+  KeptVersion,
+  SkillVersion,
+  VersionConflict,
+} from '../core/import/plan-import'
 import { hasGitRepository } from '../core/init/git-hooks'
 import { createGitRepository } from '../core/init/git-repository'
 import { findInstalledAgents, hasHubConfig, initHub } from '../core/init/init-hub'
@@ -12,16 +17,20 @@ import { HubError } from '../platform/errors'
 import type { CliIo } from './cli-io'
 import { createCliContext, type GlobalOptions } from './create-context'
 import { showSummary, withSpinner } from './feedback'
-import { hasFailures, renderImportItems, renderImportWarnings, renderSync } from './output'
+import {
+  hasFailures,
+  renderImportItems,
+  renderImportWarnings,
+  renderSectionConflicts,
+  renderSync,
+} from './output'
 import { reportError } from './run-command'
-
-const REFERENCE_PREFIX = 'reference:'
 
 export async function runOnboarding(io: CliIo, options: GlobalOptions): Promise<boolean> {
   io.prompts.note(
     [
       'Pick a hub folder and the agents it manages.',
-      'Collect what your agents already have: merge them all or follow one agent.',
+      'Skills and instructions of these agents are put together for all of them.',
       'Review the plan; your agents change only after you apply it.',
     ],
     'Welcome to agents-hub',
@@ -136,79 +145,80 @@ async function setupGit(io: CliIo, hubDir: string): Promise<'cancelled' | 'done'
   return 'done'
 }
 
+// Only the hub changes here. The agents keep their files until the plan is applied.
 async function importExisting(io: CliIo, context: HubContext): Promise<'cancelled' | 'done'> {
-  const preview = await importAgents(context, { dryRun: true, targetIds: [] })
-  // An agent whose skills all clash by name still has something to choose between.
-  const findings = [...preview.items, ...preview.skipped]
-  const targetIds = [...new Set(findings.map((finding) => finding.targetId))]
-  if (targetIds.length === 0) {
+  await downloadHubSkills(context)
+  const options = { targetIds: [], now: io.now() }
+  const preview = await importAgents(context, { ...options, dryRun: true })
+  if (preview.items.length === 0 && preview.skipped.length === 0) {
     io.stdout('No instructions or skills to import.')
     return 'done'
   }
 
-  const mode = await chooseImportMode(io, targetIds, preview.items)
-  if (mode === undefined) {
+  const keptVersions = await chooseVersions(io, preview.conflicts)
+  if (keptVersions === undefined) {
     return 'cancelled'
   }
 
-  const imported = await importAgents(context, { dryRun: false, targetIds: [], mode })
+  const imported = await importAgents(context, { ...options, dryRun: false, keptVersions })
   for (const line of renderImportItems(imported.items, io.theme)) {
     io.stdout(line)
   }
-  for (const warning of renderImportWarnings(imported.skipped, io.theme)) {
+  const warnings = [
+    ...renderImportWarnings(imported.skipped, io.theme),
+    ...renderSectionConflicts(imported.items, io.theme),
+  ]
+  for (const warning of warnings) {
     io.stdout(warning)
   }
+  showMergedInstructions(io, imported.items)
 
   return 'done'
 }
 
-// Declining is a cancel: connecting without importing would replace the agents' files.
-async function chooseImportMode(
+async function chooseVersions(
   io: CliIo,
-  targetIds: string[],
-  items: ImportItem[],
-): Promise<ImportMode | undefined> {
-  const [onlyTargetId] = targetIds
-  if (targetIds.length === 1 && onlyTargetId !== undefined) {
-    const shouldImport = await io.prompts.confirm(
-      `Import what ${onlyTargetId} has into the hub? ${describeFindings(onlyTargetId, items)}`,
+  conflicts: VersionConflict[],
+): Promise<Map<string, KeptVersion> | undefined> {
+  const keptVersions = new Map<string, KeptVersion>()
+
+  for (const { name, versions } of conflicts) {
+    const choice = await io.prompts.select(
+      `Skill "${name}" has different versions. Which one should all agents use? The rest go to backups.`,
+      versions.map((version, index) => ({
+        value: String(index),
+        label: describeVersion(version),
+        hint: version.path,
+      })),
     )
-    if (shouldImport !== true) {
+    const version = versions[Number(choice)]
+    if (choice === undefined || version === undefined) {
       return undefined
     }
 
-    return { kind: 'merge' }
+    keptVersions.set(name, version.kept)
   }
 
-  const choice = await io.prompts.select('How should the hub start?', [
-    {
-      value: 'merge',
-      label: 'Merge all agents',
-      hint: 'every distinct skill and the instructions of all agents go to the hub',
-    },
-    ...targetIds.map((targetId) => ({
-      value: `${REFERENCE_PREFIX}${targetId}`,
-      label: `Use ${targetId} as the reference (${describeFindings(targetId, items)})`,
-      hint: 'other agents get its instructions and its version of shared skills',
-    })),
-  ])
-  if (choice === undefined) {
-    return undefined
-  }
-
-  if (choice.startsWith(REFERENCE_PREFIX)) {
-    return { kind: 'reference', targetId: choice.slice(REFERENCE_PREFIX.length) }
-  }
-
-  return { kind: 'merge' }
+  return keptVersions
 }
 
-function describeFindings(targetId: string, items: ImportItem[]): string {
-  const targetItems = items.filter((item) => item.targetId === targetId)
-  const instructionsCount = targetItems.filter((item) => item.kind === 'instructions').length
-  const skillsCount = targetItems.filter((item) => item.kind === 'skill').length
+function describeVersion({ kept, targetIds }: SkillVersion): string {
+  const owners = kept.kind === 'hub' ? ['the hub', ...targetIds] : targetIds
 
-  return `${formatCount(instructionsCount, 'instructions file')}, ${formatCount(skillsCount, 'skill')}`
+  return `Version from ${owners.join(', ')}`
+}
+
+function showMergedInstructions(io: CliIo, items: ImportItem[]): void {
+  const files = new Set<string>()
+  for (const item of items) {
+    if (item.kind === 'instructions') {
+      files.add(item.destination)
+    }
+  }
+
+  if (files.size > 1) {
+    io.stdout(`Every agent will read all of these instructions: ${[...files].join(', ')}`)
+  }
 }
 
 async function offerHubSkill(io: CliIo, context: HubContext): Promise<'cancelled' | 'done'> {
@@ -229,11 +239,6 @@ async function offerHubSkill(io: CliIo, context: HubContext): Promise<'cancelled
   }
 
   return 'done'
-}
-
-function formatCount(count: number, singular: string): string {
-  const label = count === 1 ? singular : `${singular}s`
-  return `${count} ${label}`
 }
 
 async function connectAgents(

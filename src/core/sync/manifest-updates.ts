@@ -53,29 +53,6 @@ export function dropEntry(
   return withTarget(manifest, targetId, { ...target, entries })
 }
 
-export function leaveToAgent(
-  manifest: Manifest,
-  targetId: string,
-  path: string,
-  isSamePath: IsSamePath,
-): Manifest {
-  const target = getTarget(manifest, targetId)
-  const others = (target.leftToAgent ?? []).filter((existing) => !isSamePath(existing, path))
-
-  return withTarget(manifest, targetId, { ...target, leftToAgent: [...others, path] })
-}
-
-export function isLeftToAgent(
-  manifest: Manifest,
-  targetId: string,
-  path: string,
-  isSamePath: IsSamePath,
-): boolean {
-  const paths = manifest.targets[targetId]?.leftToAgent ?? []
-
-  return paths.some((existing) => isSamePath(existing, path))
-}
-
 // Tells whether the hub already manages a path of this target in its current home.
 export function isRecorded(
   manifest: Manifest,
