@@ -12,6 +12,7 @@ import { claudeCodeAdapter } from './claude-code'
 export const opencodeAdapter: AgentAdapter = {
   id: 'opencode',
   defaultHome: '~/.config/opencode',
+  readsSkillsOf: [agentsSharedAdapter.id, claudeCodeAdapter.id],
   importLayout: { instructionsFile: 'AGENTS.md', skillsDir: 'skills' },
   desiredState: (context) => [
     ...instructionEntries(context, 'AGENTS.md', composeInstructions),

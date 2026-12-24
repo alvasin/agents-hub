@@ -33,7 +33,6 @@ export interface KeptSkill {
 }
 
 interface SkillConflict {
-  state: HubSkills
   hubSkill?: Skill
   // Agents' own folders in this workspace. Links and the like stay out: the hub never takes them.
   folders: AgentSkillFolder[]
@@ -45,7 +44,15 @@ export async function findSkillChoices(
   workspace: string | undefined,
   name: string,
 ): Promise<SkillChoice[]> {
-  const { hubSkill, folders } = await findConflict(context, workspace, name)
+  return listSkillChoices(context, await getSkills(context, workspace), name)
+}
+
+export async function listSkillChoices(
+  context: HubContext,
+  state: HubSkills,
+  name: string,
+): Promise<SkillChoice[]> {
+  const { hubSkill, folders } = await findConflict(context, state, name)
   const candidates = folders.map(({ targetId, path }) => ({ from: targetId, path }))
   if (hubSkill !== undefined) {
     candidates.unshift({ from: HUB_CHOICE, path: hubSkill.dir })
@@ -73,8 +80,23 @@ export async function keepSkill(
   from: string,
   now: Date,
 ): Promise<KeptSkill> {
-  const backups = await withSyncLock(context, async () => {
-    const { state, hubSkill, folders } = await findConflict(context, workspace, name)
+  const backups = await chooseContent(context, workspace, name, from, now)
+  const outcomes = await syncHub(context, { dryRun: false, targetIds: [], now })
+
+  return { backups, outcomes }
+}
+
+// Leaves the agents without the skill until the next sync links it.
+export function chooseContent(
+  context: HubContext,
+  workspace: string | undefined,
+  name: string,
+  from: string,
+  now: Date,
+): Promise<BackedUpFolder[]> {
+  return withSyncLock(context, async () => {
+    const state = await getSkills(context, workspace)
+    const { hubSkill, folders } = await findConflict(context, state, name)
     const chosenFolder = folders.find((folder) => folder.targetId === from)
     const isHubChosen = from === HUB_CHOICE && hubSkill !== undefined
     if (!isHubChosen && chosenFolder === undefined) {
@@ -90,17 +112,13 @@ export async function keepSkill(
 
     return moved
   })
-  const outcomes = await syncHub(context, { dryRun: false, targetIds: [], now })
-
-  return { backups, outcomes }
 }
 
 async function findConflict(
   context: HubContext,
-  workspace: string | undefined,
+  state: HubSkills,
   name: string,
 ): Promise<SkillConflict> {
-  const state = await getSkills(context, workspace)
   const library = await findSkillLibrary(context, state)
   const skill = library.find((item) => item.name === name)
   if (skill === undefined) {
@@ -116,7 +134,7 @@ async function findConflict(
     .flatMap((scan) => scan.folders)
     .filter((folder) => folder.name === name && folder.handsOff === undefined)
 
-  return { state, hubSkill: skill.hubSkill, folders }
+  return { hubSkill: skill.hubSkill, folders }
 }
 
 async function takeIntoHub(

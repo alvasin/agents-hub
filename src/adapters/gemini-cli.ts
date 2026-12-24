@@ -11,6 +11,7 @@ import { agentsSharedAdapter } from './agents-shared'
 export const geminiCliAdapter: AgentAdapter = {
   id: 'gemini-cli',
   defaultHome: '~/.gemini',
+  readsSkillsOf: [agentsSharedAdapter.id],
   importLayout: { instructionsFile: 'GEMINI.md', skillsDir: 'skills' },
   desiredState: (context) => [
     ...instructionEntries(context, 'GEMINI.md', composeInstructions),

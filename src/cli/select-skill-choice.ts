@@ -1,0 +1,18 @@
+import type { SkillChoice } from '../core/skills/keep-skill'
+import type { CliIo } from './cli-io'
+
+// Returns "hub" or a target id, or undefined when the user cancelled.
+export function selectSkillChoice(
+  io: CliIo,
+  name: string,
+  choices: SkillChoice[],
+): Promise<string | undefined> {
+  return io.prompts.select(
+    `Which "${name}" should every agent use? The rest go to backups.`,
+    choices.map(({ from, owners, path }) => ({
+      value: from,
+      label: `From ${owners.join(', ')}`,
+      hint: path,
+    })),
+  )
+}

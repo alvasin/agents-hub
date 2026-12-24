@@ -8,6 +8,8 @@ export interface AgentAdapter {
   homeEnv?: string
   // Opt-in adapters are never added by init: their target changes what other agents see.
   isOptIn?: boolean
+  // Agents whose skills folder this one reads too, by adapter id.
+  readsSkillsOf?: string[]
   // Where import looks for what the user already has, relative to the home.
   importLayout: ImportLayout
   desiredState(context: TargetContext): DesiredEntry[]

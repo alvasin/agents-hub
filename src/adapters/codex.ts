@@ -18,6 +18,7 @@ export const codexAdapter: AgentAdapter = {
   id: 'codex',
   defaultHome: '~/.codex',
   homeEnv: 'CODEX_HOME',
+  readsSkillsOf: [agentsSharedAdapter.id],
   importLayout: {
     instructionsFile: 'AGENTS.md',
     skillsDir: 'skills',

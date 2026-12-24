@@ -198,6 +198,8 @@ sync:
 
 A **workspace** is a set of instructions and skills. A **target** connects one agent to one workspace.
 
+To connect an agent you installed later, run `agents-hub` and open Agents. It lists the agents the hub manages and those it found on this computer. Before connecting, it shows what the agent gets and which of its skills every agent will get, and asks about skills with different content. Nothing changes until you confirm.
+
 <details>
 <summary><b>Full config reference</b></summary>
 
@@ -256,6 +258,8 @@ agents-hub eject
 ```
 
 `eject` replaces every link with a real copy, writes instructions out as standalone files, and removes the hooks the hub installed. Your agents keep working exactly as before, just without the hub.
+
+To disconnect a single agent, use Agents in the menu or `agents-hub eject --target codex`. The other agents stay connected.
 
 ## Roadmap
 

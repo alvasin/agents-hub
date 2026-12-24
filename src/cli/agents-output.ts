@@ -1,0 +1,67 @@
+import type { ConnectionPlan } from '../core/agents/connect-agent'
+import type { AvailableAgent } from '../core/agents/list-agents'
+import type { EjectPlan } from '../core/eject/eject-agents'
+import type { EjectChange } from '../core/eject/plan-eject'
+import { renderImportWarnings, renderSectionConflicts } from './output'
+import { COPY_REASON_TEXT } from './skill-library-output'
+import type { Theme } from './theme'
+
+export function renderConnectionPlan(
+  plan: ConnectionPlan,
+  keptSkills: ReadonlyMap<string, string>,
+  agent: AvailableAgent,
+  theme: Theme,
+): string[] {
+  const { receivedCount, sharedNames, leftSkills, instructions } = plan
+  const lines = [`Gets from the hub: ${countSkills(receivedCount)}`]
+
+  if (sharedNames.length > 0) {
+    lines.push(`Shares with every agent: ${sharedNames.join(', ')}`)
+  }
+  for (const [name, from] of keptSkills) {
+    lines.push(`Every agent uses ${name} from ${from}`)
+  }
+  for (const { name, reason } of leftSkills) {
+    lines.push(`Stays as it is: ${name} (${COPY_REASON_TEXT[reason]})`)
+  }
+  if (instructions.items.some((item) => item.isNew)) {
+    lines.push('Its instructions are added to the shared ones, every agent will read them')
+  }
+  if (agent.readsSkillsOf.length > 0) {
+    const sources = agent.readsSkillsOf.join(', ')
+    lines.push(theme.warning(`It already reads ${sources} skills, so they may show up twice`))
+  }
+
+  return [
+    ...lines,
+    ...renderImportWarnings(instructions.skipped, theme),
+    ...renderSectionConflicts(instructions.items, theme),
+  ]
+}
+
+export function renderDisconnection({ items }: EjectPlan): string[] {
+  const countChanges = (...changes: EjectChange[]) =>
+    items.filter((item) => changes.includes(item.change)).length
+  const skillCount = countChanges('copy-link', 'keep-copy')
+  const kept: string[] = []
+  if (skillCount > 0) {
+    kept.push(countSkills(skillCount))
+  }
+  if (countChanges('rewrite-file') > 0) {
+    kept.push('the instructions')
+  }
+
+  const lines = [
+    'Later changes in the hub will not reach it.',
+    'Other agents and the hub stay as they are.',
+  ]
+  if (kept.length === 0) {
+    return ['Nothing in it comes from the hub yet.', ...lines]
+  }
+
+  return [`It keeps its own copies of ${kept.join(' and ')}.`, ...lines]
+}
+
+function countSkills(count: number): string {
+  return count === 1 ? '1 skill' : `${count} skills`
+}

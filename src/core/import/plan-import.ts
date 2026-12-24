@@ -159,6 +159,14 @@ export async function planImport(
   return scan.plan
 }
 
+export function pickInstructions(plan: ImportPlan): ImportPlan {
+  return {
+    items: plan.items.filter((item) => item.kind === 'instructions'),
+    skipped: plan.skipped.filter((skip) => skip.reason === 'file-exists'),
+    conflicts: [],
+  }
+}
+
 async function planInstructions(base: Omit<ItemBase, 'isNew'>, scan: ImportScan): Promise<void> {
   const { context, plan } = scan
   const state = await inspectPath(base.original)
