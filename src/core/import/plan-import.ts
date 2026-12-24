@@ -54,7 +54,8 @@ export interface SkillItem extends ItemBase {
 
 export type ImportItem = InstructionsItem | SkillItem
 
-export type ImportSkipReason = 'name-conflict' | 'file-exists' | 'broken-link' | KeptOutReason
+export type ImportSkipReason =
+  'name-conflict' | 'agents-differ' | 'file-exists' | 'broken-link' | KeptOutReason
 
 export interface ImportSkip {
   targetId: string
@@ -295,7 +296,8 @@ async function planSkills(
 }
 
 // One version of a skill goes to the hub. Copies with other content give way to it only when
-// the user chose the version; otherwise they stay with their agents as a conflict.
+// the user chose the version; otherwise they stay with their agents as a conflict. When only the
+// agents have the skill and their copies differ, none is taken: the hub does not pick for the user.
 async function planSkill(
   name: string,
   copies: FoundSkill[],
@@ -315,6 +317,19 @@ async function planSkill(
   const chosenCopy =
     kept?.kind === 'agent' ? copies.find((copy) => copy.targetId === kept.targetId) : undefined
   const isChosen = chosenCopy !== undefined || (kept?.kind === 'hub' && isInHub)
+  const versions = listVersions(copies, hubDir, hubHash)
+  if (!isChosen && versions.length > 1) {
+    plan.conflicts.push({ name, versions })
+  }
+
+  const isUndecided = !isChosen && !isInHub && versions.length > 1
+  if (isUndecided) {
+    for (const { targetId, original } of copies) {
+      plan.skipped.push({ targetId, path: original, reason: 'agents-differ' })
+    }
+    return
+  }
+
   const winner = chosenCopy ?? copies[0]
   const winnerHash = chosenCopy?.hash ?? hubHash ?? winner?.hash
 
@@ -333,11 +348,6 @@ async function planSkill(
     const isNew = copy === winner && winnerHash !== hubHash
     const replacesHubVersion = isNew && isDestinationTaken
     plan.items.push({ ...found, kind: 'skill', destination, isNew, replacesHubVersion })
-  }
-
-  const versions = listVersions(copies, hubDir, hubHash)
-  if (!isChosen && versions.length > 1) {
-    plan.conflicts.push({ name, versions })
   }
 }
 

@@ -239,6 +239,7 @@ function describeCount(count: number | undefined, label: string): string | undef
 
 const IMPORT_SKIP_TEXT = {
   'name-conflict': 'the hub already has a different skill with this name, kept the hub one',
+  'agents-differ': 'agents have different skills with this name, none was imported',
   'file-exists': 'the hub already has a different file with this name, not imported',
   'broken-link': 'the link points nowhere, not imported',
   link: 'a link to a folder managed elsewhere, not imported',
