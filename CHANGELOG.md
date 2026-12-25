@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 - MCP servers: describe a server once under `mcp` in `agents-hub.local.yaml`, and `sync` adds it to Claude Code, Codex, Gemini CLI, Copilot CLI and OpenCode in the form each of them understands. A server you added to an agent yourself, or changed there, is never overwritten. `status`, `sync` and `doctor` say when an agent cannot take a server. Claude Code servers are changed with its own `claude mcp` command.
 - `agents-hub pull` gets the changes another computer pushed and syncs the agents. When both computers changed the hub, the changes are merged. If they conflict, the merge is cancelled and the files are listed; uncommitted changes, including files git ignores, are never overwritten. With autosync off the agents wait for `agents-hub sync`. `--dry-run` shows what would come.
+- `agents-hub plugins sync` installs the plugins listed in `agents-hub.yaml` into Claude Code and Codex with the agents' own commands, also on a new computer. Workspaces choose their plugins like skills, `--dry-run` shows what is missing, and nothing is removed or updated.
 
 ## [0.4.0] - 2026-12-25
 

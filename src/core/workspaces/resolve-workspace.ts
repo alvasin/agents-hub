@@ -16,7 +16,7 @@ export interface ResolvedWorkspace {
 
 export async function resolveWorkspace(
   name: string,
-  workspace: Workspace,
+  workspace: Pick<Workspace, 'instructions' | 'skills'>,
   hubSkills: Skill[],
   context: HubContext,
 ): Promise<ResolvedWorkspace> {

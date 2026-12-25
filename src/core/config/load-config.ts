@@ -19,6 +19,7 @@ import {
   sharedConfigSchema,
   type Workspace,
 } from './config-schema'
+import type { PluginsConfig } from './plugins-schema'
 
 export const SHARED_CONFIG_FILE = 'agents-hub.yaml'
 export const LOCAL_CONFIG_FILE = 'agents-hub.local.yaml'
@@ -40,6 +41,8 @@ export interface HubConfig {
   targets: Target[]
   sync: SharedConfig['sync']
   mcp: Record<string, McpServer>
+  // Only "plugins sync" uses it. Undefined when the config has no list.
+  plugins?: PluginsConfig
 }
 
 export async function loadHubConfig(context: HubContext): Promise<HubConfig> {
@@ -80,6 +83,7 @@ export async function loadHubConfig(context: HubContext): Promise<HubConfig> {
     targets,
     sync: shared.sync,
     mcp: local.mcp,
+    plugins: shared.plugins,
   }
 }
 

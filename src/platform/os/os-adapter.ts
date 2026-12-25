@@ -4,6 +4,7 @@ import type { PathEnvironment } from '../paths'
 import type { Autostart } from './autostart/autostart'
 import { linuxAdapter } from './linux'
 import { macosAdapter } from './macos'
+import type { FindProgram } from './program/program'
 import { windowsAdapter } from './windows'
 
 export interface OsAdapter {
@@ -12,6 +13,8 @@ export interface OsAdapter {
   linkType: 'junction' | 'dir'
   getConfigDir(environment: PathEnvironment): string
   openUrl(url: string): void
+  // Looks for an installed program on PATH and tells how to start it without a shell.
+  findProgram: FindProgram
   // Where a single running copy of the tool makes itself known, one per config folder.
   getInstanceAddress(configDir: string): InstanceAddress
   isSamePath(first: string, second: string): boolean
