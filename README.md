@@ -34,6 +34,7 @@ agents-hub keeps one copy in a folder you own, usually a git repository, and lin
 - Autosync runs `sync` after every change: in the background on Windows and Linux, or with `watch` in a terminal.
 - A skill you install into one agent reaches the others: the next `sync` copies it into the hub.
 - `push` saves the hub to your own git repository, after checking it for secrets and for who can see the repository.
+- `init --from <url>` connects the same hub on another computer.
 - `eject` turns every link back into a plain copy.
 - The first run opens a setup wizard: it finds your agents, collects what they already have into the hub, and shows the plan before applying it.
 - The optional `agents-hub` skill teaches your agents to manage the hub themselves through the CLI.
@@ -55,7 +56,9 @@ Run it once to set up:
 agents-hub
 ```
 
-The setup wizard asks where to keep the hub and which agents it manages. Then it puts the skills and instructions of all these agents together, so every agent gets everything. If a skill differs between agents, it asks which version to keep; the others go to backups. It can also add the `agents-hub` skill, so your agents can find and add skills for you. Before anything changes, it shows the plan and waits for your yes, and your current files are backed up.
+The setup wizard asks whether you already have a hub on another computer, where to keep the hub and which agents it manages. Then it puts the skills and instructions of all these agents together, so every agent gets everything. If a skill differs between agents, it asks which version to keep; the others go to backups. It can also add the `agents-hub` skill, so your agents can find and add skills for you. Before anything changes, it shows the plan and waits for your yes, and your current files are backed up.
+
+If you have a hub on another computer, see [Another computer](#another-computer).
 
 For scripts, or to skip the wizard, create the hub directly and apply it yourself:
 
@@ -107,7 +110,7 @@ agents-hub/
 
 | Command           | What it does                                                         |
 | ----------------- | -------------------------------------------------------------------- |
-| `init [dir]`      | Create a hub, or register an existing one, and remember its folder   |
+| `init [dir]`      | Create, register or clone (`--from`) a hub and remember its folder   |
 | `import`          | Copy instructions and skills the agents already have into the hub    |
 | `sync`            | Connect instructions and skills from the hub to every agent          |
 | `watch`           | Keep running and sync after every change                             |
@@ -258,15 +261,19 @@ The check knows common kinds of secrets, not all of them, so look at the list be
 
 #### Another computer
 
-Clone the repository there once, register the folder and connect the agents:
+After the first push, connect the same hub on another computer. Run `agents-hub` there and answer that you already have a hub, or use commands:
 
 ```sh
-git clone https://github.com/you/my-hub.git ~/agents-hub
-agents-hub init ~/agents-hub
+agents-hub init --from https://github.com/you/my-hub.git
+agents-hub sync --dry-run
 agents-hub sync
 ```
 
-`init` also copies the skills and instructions the agents of that computer already have into the hub. From then on, get what the other computer pushed:
+The hub is cloned into `~/agents-hub`; to choose another empty folder, use `agents-hub init <dir> --from <url>`. The skills and instructions that the agents of this computer already have are copied into the hub, `--no-import` leaves them out. The agents change only when you run `sync`.
+
+If the repository cannot be cloned or is not a hub, nothing is left on the disk. If this computer already uses a hub, run `agents-hub eject` first.
+
+From then on, get what the other computer pushed:
 
 ```sh
 agents-hub pull --dry-run   # what would come

@@ -1,13 +1,13 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { loadHubConfig, SHARED_CONFIG_FILE } from '../core/config/load-config'
 import { getHubPathFile } from '../core/hub-location'
 import { loadMachineSettings } from '../core/machine-settings'
 import { inspectPath } from '../platform/links/inspect'
 import { getOsAdapter } from '../platform/os/os-adapter'
 import { createFakeAutostart, type FakeAutostart } from '../testing/fake-autostart'
-import { GIT_TEST_TIMEOUT } from '../testing/git-repo'
+import { commitSkills, createSkillRepo, GIT_TEST_TIMEOUT } from '../testing/git-repo'
 import { useTempDir } from '../testing/temp-dir'
 import type { CliIo } from './cli-io'
 import { createCliContext } from './create-context'
@@ -34,9 +34,15 @@ vi.mock('../platform/os/os-adapter', async (importOriginal) => {
   }
 })
 
+const START_QUESTION = 'Do you already have a hub on another computer?'
+
 const tempDir = useTempDir('onboarding')
 let autostart: FakeAutostart
 let io: CliIo
+// The first question of the setup.
+let selectStart: Mock<Prompts['select']>
+// Every other choice: versions of a skill and the menu.
+let select: Mock<Prompts['select']>
 let hubDir: string
 let pathFile: string
 
@@ -49,6 +55,8 @@ beforeEach(() => {
   hubDir = join(homeDir, 'agents-hub')
   pathFile = getHubPathFile({ environment: { homeDir, env }, os: getOsAdapter() })
   mkdirSync(homeDir)
+  selectStart = vi.fn<Prompts['select']>(async () => 'local')
+  select = vi.fn<Prompts['select']>(async () => 'quit')
   io = {
     cwd: tempDir(),
     homeDir,
@@ -62,7 +70,10 @@ beforeEach(() => {
       text: vi.fn<Prompts['text']>(async () => '~/agents-hub'),
       multiselect: vi.fn<Prompts['multiselect']>(async () => ['claude-code', 'codex']),
       confirm: vi.fn<Prompts['confirm']>(async () => false),
-      select: vi.fn<Prompts['select']>(async () => 'quit'),
+      select: (message, options) => {
+        const isStart = message === START_QUESTION
+        return isStart ? selectStart(message, options) : select(message, options)
+      },
       note: vi.fn(),
       spinner: () => ({ stop: vi.fn() }),
     },
@@ -112,7 +123,7 @@ describe('onboarding', () => {
       'claude-code',
       'codex',
     ])
-    expect(io.prompts.select).toHaveBeenCalledOnce()
+    expect(select).toHaveBeenCalledOnce()
     expect(io.prompts.multiselect).toHaveBeenCalledOnce()
     expect(io.stdout).toHaveBeenCalledWith('No instructions or skills to import.')
     expect(existsSync(join(io.homeDir, '.codex', 'AGENTS.md'))).toBe(true)
@@ -133,6 +144,15 @@ describe('onboarding', () => {
     expect(readFileSync(pathFile, 'utf8').trim()).toBe(hubDir)
   })
 
+  it('cancels at the first question', async () => {
+    selectStart.mockResolvedValue(undefined)
+
+    await run()
+
+    expect(io.stdout).toHaveBeenCalledWith('Setup cancelled.')
+    expect(io.prompts.text).not.toHaveBeenCalled()
+  })
+
   it('cancels at the folder step without creating the hub or saving its path', async () => {
     vi.mocked(io.prompts.text).mockResolvedValue(undefined)
 
@@ -143,7 +163,7 @@ describe('onboarding', () => {
     expect(existsSync(pathFile)).toBe(false)
     expect(io.prompts.multiselect).not.toHaveBeenCalled()
     expect(io.prompts.confirm).not.toHaveBeenCalled()
-    expect(io.prompts.select).not.toHaveBeenCalled()
+    expect(select).not.toHaveBeenCalled()
   })
 
   it('cancels at agent selection without creating the hub', async () => {
@@ -156,7 +176,7 @@ describe('onboarding', () => {
     expect(existsSync(hubDir)).toBe(false)
     expect(existsSync(pathFile)).toBe(false)
     expect(io.prompts.confirm).not.toHaveBeenCalled()
-    expect(io.prompts.select).not.toHaveBeenCalled()
+    expect(select).not.toHaveBeenCalled()
   })
 
   it('cancels at git confirmation without writing hub files', async () => {
@@ -167,7 +187,7 @@ describe('onboarding', () => {
     expect(io.stdout).toHaveBeenCalledWith('Setup cancelled.')
     expect(existsSync(hubDir)).toBe(false)
     expect(existsSync(pathFile)).toBe(false)
-    expect(io.prompts.select).not.toHaveBeenCalled()
+    expect(select).not.toHaveBeenCalled()
   })
 
   it('creates a hub without targets when no agents are installed', async () => {
@@ -187,7 +207,7 @@ describe('onboarding', () => {
 
     expect(io.prompts.text).not.toHaveBeenCalled()
     expect(io.prompts.note).not.toHaveBeenCalled()
-    expect(io.prompts.select).toHaveBeenCalledOnce()
+    expect(select).toHaveBeenCalledOnce()
   })
 
   it('allows an empty agent selection', async () => {
@@ -231,7 +251,7 @@ describe('onboarding', () => {
       'Plan',
     )
     // The only select is the menu after the setup.
-    expect(io.prompts.select).toHaveBeenCalledOnce()
+    expect(select).toHaveBeenCalledOnce()
     expect(io.stdout).toHaveBeenCalledWith(
       'Every agent will read all of these instructions: instructions/claude-code.md, instructions/codex.md',
     )
@@ -264,7 +284,7 @@ describe('onboarding', () => {
     const codexHome = join(io.homeDir, '.codex')
     writeSkill(claudeHome, 'notes', '# claude notes')
     writeSkill(codexHome, 'notes', '# codex notes')
-    vi.mocked(io.prompts.select).mockResolvedValueOnce('1')
+    vi.mocked(select).mockResolvedValueOnce('1')
     vi.mocked(io.prompts.confirm)
       .mockResolvedValueOnce(false)
       .mockResolvedValueOnce(false)
@@ -272,7 +292,7 @@ describe('onboarding', () => {
 
     await run()
 
-    expect(io.prompts.select).toHaveBeenNthCalledWith(
+    expect(select).toHaveBeenNthCalledWith(
       1,
       expect.stringContaining('Skill "notes" has different versions'),
       [
@@ -293,7 +313,7 @@ describe('onboarding', () => {
   it('imports nothing when the version question is cancelled', async () => {
     writeSkill(join(io.homeDir, '.claude'), 'notes', '# claude notes')
     writeSkill(join(io.homeDir, '.codex'), 'notes', '# codex notes')
-    vi.mocked(io.prompts.select).mockResolvedValueOnce(undefined)
+    vi.mocked(select).mockResolvedValueOnce(undefined)
 
     await run()
 
@@ -325,7 +345,7 @@ describe('onboarding', () => {
       kind: 'link',
       target: join(hubDir, 'skills', 'notes'),
     })
-    expect(io.prompts.select).toHaveBeenCalledOnce()
+    expect(select).toHaveBeenCalledOnce()
     vi.mocked(io.stdout).mockClear()
     await run(['status'])
     expect(io.stdout).toHaveBeenCalledWith(expect.stringContaining('nothing to change'))
@@ -346,7 +366,7 @@ describe('onboarding', () => {
     expect(await inspectPath(join(codexHome, 'skills', 'notes'))).toEqual({ kind: 'directory' })
     expect(readFileSync(join(codexHome, 'AGENTS.md'), 'utf8')).toBe('# my rules\n')
     expect(io.stdout).toHaveBeenCalledWith('Run agents-hub sync when you are ready.')
-    expect(io.prompts.select).not.toHaveBeenCalled()
+    expect(select).not.toHaveBeenCalled()
   })
 
   it('shows sync failures and stops before the menu', async () => {
@@ -372,7 +392,7 @@ describe('onboarding', () => {
     )
     expect(await inspectPath(join(codexHome, 'skills', 'notes'))).toEqual({ kind: 'directory' })
     expect(io.stdout).not.toHaveBeenCalledWith('Run agents-hub sync when you are ready.')
-    expect(io.prompts.select).not.toHaveBeenCalled()
+    expect(select).not.toHaveBeenCalled()
   })
 
   it('adds the agents-hub skill to every agent when accepted', async () => {
@@ -408,7 +428,7 @@ describe('onboarding', () => {
 
     expect(io.prompts.text).toHaveBeenCalledOnce()
     expect(existsSync(join(hubDir, SHARED_CONFIG_FILE))).toBe(true)
-    expect(io.prompts.select).not.toHaveBeenCalled()
+    expect(select).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -428,7 +448,7 @@ describe('onboarding', () => {
       code: 'EISDIR',
     })
     expect(io.prompts.text).not.toHaveBeenCalled()
-    expect(io.prompts.select).not.toHaveBeenCalled()
+    expect(select).not.toHaveBeenCalled()
   })
 
   it('creates a git repository before installing the sync hooks', {
@@ -461,6 +481,60 @@ describe('onboarding', () => {
       expect(existsSync(pathFile)).toBe(false)
     },
   )
+})
+
+describe('hub from another computer', { timeout: GIT_TEST_TIMEOUT }, () => {
+  let serverDir: string
+
+  beforeEach(async () => {
+    serverDir = join(tempDir(), 'server')
+    selectStart.mockResolvedValue('clone')
+    vi.mocked(io.prompts.text).mockResolvedValueOnce(serverDir)
+    await createSkillRepo(serverDir)
+  })
+
+  it('clones it, adds the skills of this computer and connects the agents', async () => {
+    const codexHome = join(io.homeDir, '.codex')
+    writeSkill(codexHome, 'notes', '# notes')
+    writeFileSync(
+      join(serverDir, SHARED_CONFIG_FILE),
+      'version: 1\nworkspaces:\n  personal: {}\ntargets:\n  - { agent: codex, workspace: personal }\n',
+    )
+    await commitSkills(serverDir, { seo: '# seo' })
+    // The agents-hub skill, applying the plan.
+    vi.mocked(io.prompts.confirm).mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+
+    await run()
+
+    expect(io.stdout).toHaveBeenCalledWith(`Cloned the hub into ${hubDir}.`)
+    expect(readFileSync(pathFile, 'utf8').trim()).toBe(hubDir)
+    expect(io.prompts.multiselect).not.toHaveBeenCalled()
+    for (const name of ['seo', 'notes']) {
+      expect(await inspectPath(join(codexHome, 'skills', name))).toMatchObject({ kind: 'link' })
+    }
+    expect(select).toHaveBeenCalledOnce()
+  })
+
+  it('reports a repository that is not a hub and stops', async () => {
+    await commitSkills(serverDir, { seo: '# seo' })
+
+    await run()
+
+    expect(io.stderr).toHaveBeenCalledWith(expect.stringContaining('is not a hub'))
+    expect(existsSync(hubDir)).toBe(false)
+    expect(existsSync(pathFile)).toBe(false)
+    expect(select).not.toHaveBeenCalled()
+  })
+
+  it('cancels at the address without asking for a folder', async () => {
+    vi.mocked(io.prompts.text).mockReset().mockResolvedValue(undefined)
+
+    await run()
+
+    expect(io.prompts.text).toHaveBeenCalledOnce()
+    expect(io.stdout).toHaveBeenCalledWith('Setup cancelled.')
+    expect(existsSync(hubDir)).toBe(false)
+  })
 })
 
 describe('autosync question', () => {
@@ -557,7 +631,7 @@ describe('autosync question', () => {
       'warning: The agents are connected, but autosync was not fully turned on. Try again: agents-hub settings autosync on',
     ])
     expectCompleteSetup()
-    expect(io.prompts.select).toHaveBeenCalledOnce()
+    expect(select).toHaveBeenCalledOnce()
   })
 
   it('does not ask again after a choice on this computer', async () => {

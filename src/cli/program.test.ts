@@ -356,6 +356,12 @@ describe('init command', () => {
     expect(init.stdout[0]).toBe(`hub: ${newHub}`)
     expect(status.exitCode).toBe(0)
   })
+
+  it('reads ~ as the home folder, for shells that leave it as it is', async () => {
+    const init = await run(['init', '~/new-hub'])
+
+    expect(init.stdout[0]).toBe(`hub: ${join(tempDir(), 'user', 'new-hub')}`)
+  })
 })
 
 describe('sync command', () => {
