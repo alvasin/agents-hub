@@ -2,9 +2,9 @@ import type { DesiredEntry } from '../../adapters/agent-adapter'
 import { inspectPath } from '../../platform/links/inspect'
 import type { HubContext } from '../context'
 import { hasSameContent } from '../skills/same-content'
-import type { Manifest } from './manifest'
-import { isRecorded, putEntry, setTargetHome } from './manifest-updates'
-import { isStoredInHub } from './target-home'
+import type { Manifest } from '../state/manifest'
+import { isRecorded, putEntry, setTargetHome } from '../state/manifest-updates'
+import { isStoredInHub } from '../state/target-home'
 
 export interface AdoptInput {
   targetId: string

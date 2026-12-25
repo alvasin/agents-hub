@@ -6,7 +6,7 @@ import { loadHubConfig } from '../config/load-config'
 import type { HubContext } from '../context'
 import { hasGitRepository, installSyncHooks } from '../init/git-hooks'
 import { createGitRepository } from '../init/git-repository'
-import { withSyncLock } from '../sync/sync-lock'
+import { withSyncLock } from '../state/sync-lock'
 import { assertOutsideRepository, asUnavailable, findOrigin } from './hub-repository'
 import { gitFailed, remoteExists, remoteUrlHasPassword } from './remote-errors'
 import {

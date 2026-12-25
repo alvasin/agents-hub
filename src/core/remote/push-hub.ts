@@ -7,7 +7,7 @@ import { ProcessError } from '../../platform/run-process'
 import { type HubConfig, loadHubConfig } from '../config/load-config'
 import type { HubContext } from '../context'
 import { addIgnoredEntries, findMissingIgnoredEntries } from '../init/init-hub'
-import { withSyncLock } from '../sync/sync-lock'
+import { withSyncLock } from '../state/sync-lock'
 import {
   checkContent,
   checkNestedClones,

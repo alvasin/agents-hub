@@ -5,14 +5,14 @@ import { addToWorkspace } from '../config/edit-config'
 import { type HubConfig, loadHubConfig } from '../config/load-config'
 import type { HubContext } from '../context'
 import { restoreBuiltinSkills } from '../skills/builtin-skills'
+import { copyFolder } from '../skills/copy-folder'
 import { findHubSkills } from '../skills/hub-skills'
 import type { Skill } from '../skills/skill'
 import { restoreSources } from '../sources/restore-sources'
-import { BACKUPS_DIR, backupEntry, getBackupRunName } from '../sync/backup'
-import { copyFolder } from '../sync/copy-folder'
-import { type Manifest, readManifest, writeManifest } from '../sync/manifest'
+import { BACKUPS_DIR, backupEntry, getBackupRunName } from '../state/backup'
+import { type Manifest, readManifest, writeManifest } from '../state/manifest'
+import { withSyncLock } from '../state/sync-lock'
 import { selectTargets } from '../sync/sync-hub'
-import { withSyncLock } from '../sync/sync-lock'
 import {
   type ImportItem,
   type ImportPlan,

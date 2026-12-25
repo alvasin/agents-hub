@@ -4,7 +4,7 @@ import { resolvePath } from '../../platform/paths'
 import type { WatchedFolder } from '../../platform/watch-folders'
 import type { HubConfig } from '../config/load-config'
 import type { HubContext } from '../context'
-import { resolveTargetHome } from '../sync/target-home'
+import { resolveTargetHome } from '../state/target-home'
 
 // The hub's own files here change on every run and never need a sync.
 const IGNORED_HUB_NAMES = ['.hub', '.git']

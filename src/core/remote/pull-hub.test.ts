@@ -7,7 +7,7 @@ import { createBareRepo, GIT_TEST_TIMEOUT, writeTestGitConfig } from '../../test
 import { useTempDir } from '../../testing/temp-dir'
 import { createTestContext } from '../../testing/test-context'
 import type { HubContext } from '../context'
-import { SYNC_LOCK_FILE } from '../sync/sync-lock'
+import { SYNC_LOCK_FILE } from '../state/sync-lock'
 import { type PullOptions, pullHub, syncAfterPull } from './pull-hub'
 import { pushHub } from './push-hub'
 

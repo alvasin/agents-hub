@@ -15,7 +15,7 @@ import {
   findSkillLibrary,
   type LibrarySkill,
 } from '../skills/skill-library'
-import { readManifest } from '../sync/manifest'
+import { readManifest } from '../state/manifest'
 import { syncHub, type TargetOutcome } from '../sync/sync-hub'
 
 export interface SkillQuestion {

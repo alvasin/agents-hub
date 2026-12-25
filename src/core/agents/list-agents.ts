@@ -2,7 +2,7 @@ import { getAdapter } from '../../adapters/registry'
 import { loadHubConfig } from '../config/load-config'
 import type { HubContext } from '../context'
 import { findInstalledAgents, type InstalledAgent } from '../init/init-hub'
-import { hasHome, resolveTargetHome } from '../sync/target-home'
+import { hasHome, resolveTargetHome } from '../state/target-home'
 
 export interface ConnectedAgent {
   targetId: string

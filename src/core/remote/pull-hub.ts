@@ -4,8 +4,8 @@ import { ProcessError } from '../../platform/run-process'
 import { isAutosyncOn } from '../autosync/autosync-state'
 import { loadHubConfig } from '../config/load-config'
 import type { HubContext } from '../context'
+import { withSyncLock } from '../state/sync-lock'
 import { syncHub, type TargetOutcome } from '../sync/sync-hub'
-import { withSyncLock } from '../sync/sync-lock'
 import {
   assertGitIdentity,
   assertHubRepository,

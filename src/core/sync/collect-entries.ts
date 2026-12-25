@@ -2,9 +2,9 @@ import type { DesiredEntry } from '../../adapters/agent-adapter'
 import { hashDirectory, hashFile } from '../../platform/hash'
 import { inspectPath, type PathState } from '../../platform/links/inspect'
 import type { OsAdapter } from '../../platform/os/os-adapter'
-import { isSameAddress } from './entry-address'
+import { isSameAddress } from '../state/entry-address'
+import type { PathEntry } from '../state/manifest'
 import { type JsonItemState, readJsonItem } from './json-item'
-import type { PathEntry } from './manifest'
 
 // What is on disk now. Files and our copies also carry a hash of their content; a JSON file
 // with an item of ours carries the state of that item.

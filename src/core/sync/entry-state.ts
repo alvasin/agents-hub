@@ -1,9 +1,9 @@
 import type { DesiredEntry } from '../../adapters/agent-adapter'
 import { hashText } from '../../platform/hash'
 import type { OsAdapter } from '../../platform/os/os-adapter'
+import type { PathEntry } from '../state/manifest'
 import type { DiskEntry, EntryInput } from './collect-entries'
 import { isSameItem } from './json-item'
-import type { PathEntry } from './manifest'
 
 // The desired entry can be put in place, or already is. "ours" means the manifest lists it.
 export type PlacementKind =

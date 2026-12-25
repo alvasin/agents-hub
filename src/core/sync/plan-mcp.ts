@@ -2,7 +2,7 @@ import type { McpDefinition, McpStore } from '../../adapters/mcp-support'
 import type { OsAdapter } from '../../platform/os/os-adapter'
 import { hashDefinition } from '../mcp/definition-hash'
 import { type McpServersState, readServers } from '../mcp/server-store'
-import type { McpServerRecord } from './manifest'
+import type { McpServerRecord } from '../state/manifest'
 import type { Operation } from './operation'
 
 // Kept apart from the plan: the plan is printed by --json, and a definition may hold a token.

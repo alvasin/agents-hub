@@ -13,7 +13,7 @@ import {
 } from '../../testing/two-agent-hub'
 import { loadHubConfig } from '../config/load-config'
 import type { HubContext } from '../context'
-import { BACKUPS_DIR, getBackupRunName } from '../sync/backup'
+import { BACKUPS_DIR, getBackupRunName } from '../state/backup'
 import { syncHub } from '../sync/sync-hub'
 import { findSkillChoices, keepSkill } from './keep-skill'
 

@@ -14,7 +14,7 @@ import { createTestContext } from '../../testing/test-context'
 import { createTwoAgentHub, writeHubConfig, writeSkill } from '../../testing/two-agent-hub'
 import { SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
-import { BACKUPS_DIR, getBackupRunName } from './backup'
+import { BACKUPS_DIR, getBackupRunName } from '../state/backup'
 import { type SyncOptions, syncHub, type TargetOutcome } from './sync-hub'
 
 const tempDir = useTempDir('collect-skills')

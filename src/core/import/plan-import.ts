@@ -10,9 +10,9 @@ import type { HubConfig, Target } from '../config/load-config'
 import type { HubContext } from '../context'
 import { findKeptOutReason, type KeptOutReason } from '../skills/kept-out'
 import type { Skill } from '../skills/skill'
-import type { Manifest } from '../sync/manifest'
-import { isRecorded } from '../sync/manifest-updates'
-import { hasHome, isStoredInHub, resolveTargetHome } from '../sync/target-home'
+import type { Manifest } from '../state/manifest'
+import { isRecorded } from '../state/manifest-updates'
+import { hasHome, isStoredInHub, resolveTargetHome } from '../state/target-home'
 import {
   createKnownSections,
   type KnownSections,
