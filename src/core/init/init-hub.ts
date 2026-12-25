@@ -13,7 +13,7 @@ import { type HookResult, hasGitRepository, installSyncHooks, removeSyncHooks } 
 const INSTRUCTIONS_FILE = join('instructions', 'AGENTS.md')
 const SKILLS_DIR = 'skills'
 // Machine state and machine-specific settings stay out of the hub repository.
-const IGNORED_ENTRIES = ['.hub/', LOCAL_CONFIG_FILE]
+export const IGNORED_ENTRIES = ['.hub/', LOCAL_CONFIG_FILE]
 
 // Skills are compared byte by byte, and core.autocrlf would change line endings in a clone.
 const GIT_ATTRIBUTES = '* -text\n'
@@ -43,7 +43,7 @@ export async function initHub(context: HubContext, options?: InitOptions): Promi
   await createDirIfMissing(join(hubDir, SKILLS_DIR), created)
   await createConfigIfMissing(context, options, created)
   await createFileIfMissing(join(hubDir, '.gitattributes'), GIT_ATTRIBUTES, created)
-  await addIgnoredEntries(join(hubDir, '.gitignore'), created)
+  await addIgnoredEntries(hubDir, created)
 
   const pathFile = await saveHubLocation(hubDir, context)
   const config = await loadHubConfig(context)
@@ -146,10 +146,11 @@ async function createFileIfMissing(
   created.push(path)
 }
 
-async function addIgnoredEntries(path: string, created: string[]): Promise<void> {
+// Exported for push, which must not send these files even when the user edited .gitignore.
+export async function addIgnoredEntries(hubDir: string, created: string[] = []): Promise<void> {
+  const path = join(hubDir, '.gitignore')
   const current = await readFile(path, 'utf8').catch(ignoreMissing)
-  const lines = (current ?? '').split(/\r?\n/)
-  const missing = IGNORED_ENTRIES.filter((entry) => !lines.includes(entry))
+  const missing = findMissingEntries(current)
   if (missing.length === 0) {
     return
   }
@@ -165,4 +166,14 @@ async function addIgnoredEntries(path: string, created: string[]): Promise<void>
   }
 
   await writeFileAtomic(path, `${text}${missing.join('\n')}\n`)
+}
+
+export async function findMissingIgnoredEntries(hubDir: string): Promise<string[]> {
+  return findMissingEntries(await readFile(join(hubDir, '.gitignore'), 'utf8').catch(ignoreMissing))
+}
+
+function findMissingEntries(gitignore: string | undefined): string[] {
+  const lines = (gitignore ?? '').split(/\r?\n/)
+
+  return IGNORED_ENTRIES.filter((entry) => !lines.includes(entry))
 }

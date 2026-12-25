@@ -116,10 +116,12 @@ agents-hub/
 | `update [source]` | Move skill repositories to their newest commit and show what changed |
 | `remove <source>` | Remove a skill repository and disconnect its skills                  |
 | `skills <action>` | List, enable, disable, keep or remove skills in a workspace          |
+| `remote setup`    | Connect the hub to an existing git repository                        |
+| `push`            | Check the hub for secrets, commit it and send it to that repository  |
 | `settings`        | Show or change this computer's settings, such as debug mode          |
 | `eject`           | Make agents independent of the hub                                   |
 
-`sync`, `import`, `update` and `eject` take `--dry-run`, and every command takes `--json` for scripts. Run `agents-hub <command> --help` for all options.
+`sync`, `import`, `update`, `eject`, `remote setup` and `push` take `--dry-run`, and every command takes `--json` for scripts. Run `agents-hub <command> --help` for all options.
 
 In a terminal, `agents-hub` with no command opens a menu, and a command without its argument asks for it. `--no-interactive`, `--json`, CI and pipes turn the prompts off.
 
@@ -166,7 +168,7 @@ Agents ship skills of their own: Codex keeps them in `~/.codex/skills/.system`, 
 Install a skill the way you are used to, for example with Codex `skill-installer`, which writes to `~/.codex/skills/<name>`. The next `sync` copies it into the hub's `skills/` folder, backs up the original and links the skill into every agent. `sync --dry-run` and `status` show what would be collected.
 
 - If the hub already has a different skill with this name, both stay as they are and `sync` says so. The same goes for two agents with different new skills under one name: neither is collected, and `import` leaves them alone too.
-- Links, git clones and folders with a `.env` file are not collected: another tool updates them, or they hold secrets that should not get into the hub's git repository. Only `.env` is checked, so review new skills before you push the hub. `import` and the setup wizard skip them too and say why.
+- Links, git clones and folders with a `.env` file are not collected: another tool updates them, or they hold secrets that should not get into the hub's git repository. Only `.env` is checked here; `agents-hub push` looks for more kinds of secrets before it sends the hub. `import` and the setup wizard skip them too and say why.
 - A skill the workspace excludes stays in its agent.
 - An automatic run skips a folder that changed in the last few seconds, because it may still be copying; a later run takes it.
 
@@ -186,6 +188,26 @@ It stays open in the terminal, watches the hub's folders and the skill folders o
 - It never goes online, and it stops when you set `sync.auto: false`.
 
 What it did is in `.hub/logs`.
+
+### Saving the hub to git
+
+Create an empty **private** repository, connect it once, and push whenever you want to save the hub:
+
+```sh
+agents-hub remote setup https://github.com/you/my-hub.git
+agents-hub push --dry-run   # what would be sent
+agents-hub push             # commit and send
+```
+
+git signs you in as usual: with Git Credential Manager, `gh auth login` or an ssh key. Put no password or token into the address. `push` sends the current branch. If the server has commits you do not have yet, your changes are committed on this computer but not sent: run `git pull` in the hub and push again.
+
+Before anything leaves your computer, `push` checks:
+
+- **Secrets**, in the files and in every commit the server does not have yet: private keys, tokens of GitHub, GitLab, Anthropic, OpenAI, AWS, Slack, Google and npm, passwords in URLs, and files such as `.env` or `*.pem`. It prints the file and the line, never the value. In a private repository you can confirm and send anyway; without a terminal, name each file with `--allow <path>`. To a public repository a secret is never sent.
+- **Who can see the repository**, every time. For a public one you type its name to continue, or pass `--allow-public`. An ssh server without git over https cannot be checked, so you are asked the same once, or pass `--allow-unverified`. Your answer is kept in `.hub` for this address, and the question comes back if a private repository becomes public. If the check fails, nothing is sent.
+- **Files of this computer**: `.hub/` and `agents-hub.local.yaml` are never sent. Nested git clones are left out with a warning.
+
+The check knows common kinds of secrets, not all of them, so look at the list before you push. It does not use the proxy from your git settings; behind a proxy, set `HTTPS_PROXY` and `NODE_USE_ENV_PROXY=1`.
 
 ### Settings
 
