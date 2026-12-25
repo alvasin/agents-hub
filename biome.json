@@ -21,8 +21,71 @@
         "noNestedTernary": "error"
       },
       "suspicious": {
-        "noExplicitAny": "error"
+        "noExplicitAny": "error",
+        "noImportCycles": "error"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["src/core/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["../**/cli/**"],
+                    "message": "core must not import from cli. Dependencies go one way: cli → core → adapters / platform."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/adapters/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["../**/cli/**", "../**/core/**"],
+                    "message": "adapters must not import from cli or core. Dependencies go one way: cli → core → adapters / platform."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/platform/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["../**/cli/**", "../**/core/**", "../**/adapters/**"],
+                    "message": "platform must not import from cli, core or adapters. Dependencies go one way: cli → core → adapters / platform."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }
