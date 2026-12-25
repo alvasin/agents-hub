@@ -1,9 +1,9 @@
 import type { Command } from 'commander'
-import type { CliIo } from '../cli-io'
-import { createCliContext } from '../create-context'
-import { toPushJson } from '../remote-output'
-import { EXIT_OK, runCommand } from '../run-command'
-import { printPushOutcome, runPush } from '../run-push'
+import { toPushJson } from '../output/remote-output'
+import type { CliIo } from '../runtime/cli-io'
+import { createCliContext } from '../runtime/create-context'
+import { EXIT_OK, runCommand } from '../runtime/run-command'
+import { printPushOutcome, runPush } from './run-push'
 
 interface PushCommandOptions {
   message?: string

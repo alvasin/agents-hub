@@ -1,18 +1,18 @@
 import type { Command } from 'commander'
 import type { HubContext } from '../../core/context'
 import { pullHub, type SyncAfterPull, syncAfterPull } from '../../core/remote/pull-hub'
-import type { CliIo } from '../cli-io'
-import { createCliContext, type GlobalOptions } from '../create-context'
-import { showSummary, withSpinner } from '../feedback'
-import { isInteractive } from '../prompts'
 import {
   describeFailedSync,
   hasFailedSync,
   renderPullOutcome,
   renderSyncAfterPull,
   toPullJson,
-} from '../pull-output'
-import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
+} from '../output/pull-output'
+import type { CliIo } from '../runtime/cli-io'
+import { createCliContext, type GlobalOptions } from '../runtime/create-context'
+import { showSummary, withSpinner } from '../runtime/feedback'
+import { isInteractive } from '../runtime/prompts'
+import { EXIT_ERROR, EXIT_OK, runCommand } from '../runtime/run-command'
 
 const SYNC_PROGRESS = {
   start: 'Syncing agents',

@@ -4,12 +4,17 @@ import type { SearchProviderId } from '../../core/search/search-provider'
 import { createSearchProviders } from '../../core/search/search-providers'
 import { type FoundSkill, type SearchOutcome, searchSkills } from '../../core/search/search-skills'
 import type { OsAdapter } from '../../platform/os/os-adapter'
-import type { CliIo } from '../cli-io'
-import { createCliContext, type GlobalOptions } from '../create-context'
-import { showSummary, withSpinner } from '../feedback'
-import { renderSearch, renderSearchWarnings } from '../output'
-import { askForMissing, globalCommandOptions, isInteractive, printCommand } from '../prompts'
-import { EXIT_OK, runCommand } from '../run-command'
+import { renderSearch, renderSearchWarnings } from '../output/output'
+import type { CliIo } from '../runtime/cli-io'
+import { createCliContext, type GlobalOptions } from '../runtime/create-context'
+import { showSummary, withSpinner } from '../runtime/feedback'
+import {
+  askForMissing,
+  globalCommandOptions,
+  isInteractive,
+  printCommand,
+} from '../runtime/prompts'
+import { EXIT_OK, runCommand } from '../runtime/run-command'
 import { addSkillSource } from './add'
 
 const PAGE_SIZE = 10

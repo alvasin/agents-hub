@@ -1,7 +1,7 @@
-import type { ConnectionPlan } from '../core/agents/connect-agent'
-import type { AvailableAgent } from '../core/agents/list-agents'
-import type { EjectPlan } from '../core/eject/eject-agents'
-import type { EjectChange, EjectItem } from '../core/eject/plan-eject'
+import type { ConnectionPlan } from '../../core/agents/connect-agent'
+import type { AvailableAgent } from '../../core/agents/list-agents'
+import type { EjectPlan } from '../../core/eject/eject-agents'
+import type { EjectChange, EjectItem } from '../../core/eject/plan-eject'
 import {
   countSkills,
   renderEjectItems,

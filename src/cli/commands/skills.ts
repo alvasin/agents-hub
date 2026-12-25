@@ -11,20 +11,20 @@ import {
 } from '../../core/skills/remove-skill'
 import { findSkillLibrary } from '../../core/skills/skill-library'
 import { HubError } from '../../platform/errors'
-import type { CliIo } from '../cli-io'
-import { createCliContext, type GlobalOptions, getMachineLookup } from '../create-context'
-import { hasFailures, renderSync } from '../output'
-import { isInteractive } from '../prompts'
-import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
-import { selectSkillChoice } from '../select-skill-choice'
+import { selectSkillChoice } from '../menus/select-skill-choice'
+import { hasFailures, renderSync } from '../output/output'
 import {
   renderBackups,
   renderLibrary,
   renderRemoval,
   shortenDescription,
   toLibraryJson,
-} from '../skill-library-output'
-import type { Theme } from '../theme'
+} from '../output/skill-library-output'
+import type { Theme } from '../output/theme'
+import type { CliIo } from '../runtime/cli-io'
+import { createCliContext, type GlobalOptions, getMachineLookup } from '../runtime/create-context'
+import { isInteractive } from '../runtime/prompts'
+import { EXIT_ERROR, EXIT_OK, runCommand } from '../runtime/run-command'
 
 type Options = { workspace?: string; yes?: boolean; from?: string }
 

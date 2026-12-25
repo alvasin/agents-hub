@@ -1,10 +1,10 @@
 import type { Command } from 'commander'
 import { removeSource } from '../../core/sources/manage-sources'
-import type { CliIo } from '../cli-io'
-import { createCliContext } from '../create-context'
-import { hasFailures, renderSync } from '../output'
-import { askForMissing, globalCommandOptions, printCommand } from '../prompts'
-import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
+import { hasFailures, renderSync } from '../output/output'
+import type { CliIo } from '../runtime/cli-io'
+import { createCliContext } from '../runtime/create-context'
+import { askForMissing, globalCommandOptions, printCommand } from '../runtime/prompts'
+import { EXIT_ERROR, EXIT_OK, runCommand } from '../runtime/run-command'
 
 export function registerRemoveCommand(
   program: Command,

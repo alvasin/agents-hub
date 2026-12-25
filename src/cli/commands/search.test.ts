@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { getOsAdapter } from '../../platform/os/os-adapter'
-import { createProcessIo } from '../cli-io'
-import type { Prompts } from '../prompts'
+import { createProcessIo } from '../runtime/cli-io'
+import type { Prompts } from '../runtime/prompts'
 import { addSkillSource } from './add'
 import { chooseSkill } from './search'
 

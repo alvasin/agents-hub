@@ -1,9 +1,9 @@
 import type { Command } from 'commander'
 import { diagnoseHub } from '../../core/diagnose-hub'
-import type { CliIo } from '../cli-io'
-import { createCliContext } from '../create-context'
-import { renderDiagnostics } from '../output'
-import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
+import { renderDiagnostics } from '../output/output'
+import type { CliIo } from '../runtime/cli-io'
+import { createCliContext } from '../runtime/create-context'
+import { EXIT_ERROR, EXIT_OK, runCommand } from '../runtime/run-command'
 
 export function registerDoctorCommand(
   program: Command,

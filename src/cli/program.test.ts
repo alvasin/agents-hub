@@ -8,10 +8,10 @@ import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE } from '../core/config/load-confi
 import { LOCK_FILE } from '../core/sources/lock-file'
 import { commitSkills, createSkillRepo, GIT_TEST_TIMEOUT } from '../testing/git-repo'
 import { useTempDir } from '../testing/temp-dir'
-import { type CliIo, createProcessIo } from './cli-io'
+import { createTheme } from './output/theme'
 import { createProgram } from './program'
-import { type Prompts, prompts, quoteArgument } from './prompts'
-import { createTheme } from './theme'
+import { type CliIo, createProcessIo } from './runtime/cli-io'
+import { type Prompts, prompts, quoteArgument } from './runtime/prompts'
 
 const tempDir = useTempDir('cli')
 let hubDir: string

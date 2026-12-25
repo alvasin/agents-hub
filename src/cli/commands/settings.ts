@@ -3,11 +3,11 @@ import { turnAutosyncOff, turnAutosyncOn } from '../../core/autosync/switch-auto
 import type { HubContext } from '../../core/context'
 import { loadMachineSettings, saveMachineSettings } from '../../core/machine-settings'
 import { HubError } from '../../platform/errors'
-import { printTurnedOff, printTurnedOn } from '../autosync-output'
-import type { CliIo } from '../cli-io'
-import { createCliContext, type GlobalOptions, getMachineLookup } from '../create-context'
-import { getOwnCommand } from '../own-command'
-import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
+import { printTurnedOff, printTurnedOn } from '../output/autosync-output'
+import type { CliIo } from '../runtime/cli-io'
+import { createCliContext, type GlobalOptions, getMachineLookup } from '../runtime/create-context'
+import { getOwnCommand } from '../runtime/own-command'
+import { EXIT_ERROR, EXIT_OK, runCommand } from '../runtime/run-command'
 
 export function registerSettingsCommand(
   program: Command,

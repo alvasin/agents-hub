@@ -1,5 +1,5 @@
-import type { SkillChoice } from '../core/skills/keep-skill'
-import type { CliIo } from './cli-io'
+import type { SkillChoice } from '../../core/skills/keep-skill'
+import type { CliIo } from '../runtime/cli-io'
 
 // Returns "hub" or a target id, or undefined when the user cancelled.
 export function selectSkillChoice(

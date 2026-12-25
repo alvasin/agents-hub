@@ -10,9 +10,9 @@ import { createFakeAutostart, createTestOs, type FakeAutostart } from '../../tes
 import { useTempDir } from '../../testing/temp-dir'
 import { createTestContext } from '../../testing/test-context'
 import { createTwoAgentHub, type TwoAgentHub } from '../../testing/two-agent-hub'
-import { type CliIo, createProcessIo } from '../cli-io'
+import { createTheme } from '../output/theme'
 import { createProgram } from '../program'
-import { createTheme } from '../theme'
+import { type CliIo, createProcessIo } from '../runtime/cli-io'
 
 // The commands ask for the adapter of this system. Its autostart is replaced for the whole file,
 // so that no test can reach the real one.

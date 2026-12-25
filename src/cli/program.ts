@@ -3,7 +3,6 @@ import packageJson from '../../package.json' with { type: 'json' }
 import { findHubDir } from '../core/hub-location'
 import { HubError } from '../platform/errors'
 import { getOsAdapter } from '../platform/os/os-adapter'
-import { type CliIo, createProcessIo } from './cli-io'
 import { registerAddCommand } from './commands/add'
 import { registerDoctorCommand } from './commands/doctor'
 import { registerEjectCommand } from './commands/eject'
@@ -21,10 +20,11 @@ import { registerStatusCommand } from './commands/status'
 import { registerSyncCommand } from './commands/sync'
 import { registerUpdateCommand } from './commands/update'
 import { registerWatchCommand } from './commands/watch'
-import type { GlobalOptions } from './create-context'
-import { showMenu } from './menu'
-import { runOnboarding } from './onboarding'
-import { isInteractive } from './prompts'
+import { showMenu } from './menus/menu'
+import { runOnboarding } from './menus/onboarding'
+import { type CliIo, createProcessIo } from './runtime/cli-io'
+import type { GlobalOptions } from './runtime/create-context'
+import { isInteractive } from './runtime/prompts'
 
 export function createProgram(
   io: CliIo = createProcessIo(),

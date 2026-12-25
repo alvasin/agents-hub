@@ -4,11 +4,11 @@ import {
   type PluginSyncResult,
   syncPlugins,
 } from '../../core/plugins/sync-plugins'
-import type { CliIo } from '../cli-io'
-import { createCliContext } from '../create-context'
-import { showSummary, withSpinner } from '../feedback'
-import { renderPluginSync } from '../plugins-output'
-import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
+import { renderPluginSync } from '../output/plugins-output'
+import type { CliIo } from '../runtime/cli-io'
+import { createCliContext } from '../runtime/create-context'
+import { showSummary, withSpinner } from '../runtime/feedback'
+import { EXIT_ERROR, EXIT_OK, runCommand } from '../runtime/run-command'
 
 const SYNC_PROGRESS = {
   start: 'Installing missing plugins',

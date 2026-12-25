@@ -1,14 +1,18 @@
-import type { HubContext } from '../core/context'
-import { getSkills } from '../core/skills/manage-skills'
-import { canChooseContent, findSkillLibrary, type LibrarySkill } from '../core/skills/skill-library'
-import type { CliIo } from './cli-io'
-import type { SelectOption } from './prompts'
+import type { HubContext } from '../../core/context'
+import { getSkills } from '../../core/skills/manage-skills'
+import {
+  canChooseContent,
+  findSkillLibrary,
+  type LibrarySkill,
+} from '../../core/skills/skill-library'
 import {
   describeOwnReason,
   describeSkill,
   groupIntoSections,
   type LibrarySection,
-} from './skill-library-output'
+} from '../output/skill-library-output'
+import type { CliIo } from '../runtime/cli-io'
+import type { SelectOption } from '../runtime/prompts'
 
 const BACK = 'back'
 // Skill names never contain a colon, so the prefix cannot clash with one.

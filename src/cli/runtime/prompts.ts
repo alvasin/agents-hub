@@ -1,5 +1,5 @@
 import * as clack from '@clack/prompts'
-import { HubError } from '../platform/errors'
+import { HubError } from '../../platform/errors'
 import type { CliIo } from './cli-io'
 import type { GlobalOptions } from './create-context'
 

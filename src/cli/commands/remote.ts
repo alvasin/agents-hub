@@ -1,11 +1,11 @@
 import type { Command } from 'commander'
 import { setupRemote } from '../../core/remote/setup-remote'
-import type { CliIo } from '../cli-io'
-import { createCliContext } from '../create-context'
-import { askForMissing, isInteractive } from '../prompts'
-import { renderRemoteSetup } from '../remote-output'
-import { EXIT_OK, runCommand } from '../run-command'
-import { printPushOutcome, runPush } from '../run-push'
+import { renderRemoteSetup } from '../output/remote-output'
+import type { CliIo } from '../runtime/cli-io'
+import { createCliContext } from '../runtime/create-context'
+import { askForMissing, isInteractive } from '../runtime/prompts'
+import { EXIT_OK, runCommand } from '../runtime/run-command'
+import { printPushOutcome, runPush } from './run-push'
 
 interface RemoteSetupOptions {
   dryRun?: boolean

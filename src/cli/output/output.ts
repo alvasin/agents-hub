@@ -1,31 +1,31 @@
 import { relative } from 'node:path'
-import type { AdapterNotice } from '../adapters/agent-adapter'
+import type { AdapterNotice } from '../../adapters/agent-adapter'
 import type {
   AutostartState,
   AutosyncStatus,
   WatcherState,
-} from '../core/autosync/read-autosync-status'
-import type { AutosyncStep, StepFailure } from '../core/autosync/switch-autosync'
-import type { Diagnostic, DiagnosticLevel } from '../core/diagnose-hub'
-import type { EjectPlan } from '../core/eject/eject-agents'
-import type { EjectChange, EjectItem } from '../core/eject/plan-eject'
+} from '../../core/autosync/read-autosync-status'
+import type { AutosyncStep, StepFailure } from '../../core/autosync/switch-autosync'
+import type { Diagnostic, DiagnosticLevel } from '../../core/diagnose-hub'
+import type { EjectPlan } from '../../core/eject/eject-agents'
+import type { EjectChange, EjectItem } from '../../core/eject/plan-eject'
 import type {
   ImportItem,
   ImportPlan,
   ImportSkip,
   ImportSkipReason,
-} from '../core/import/plan-import'
-import type { HookResult } from '../core/init/git-hooks'
-import type { SearchOutcome } from '../core/search/search-skills'
-import type { SourceUpdate } from '../core/sources/manage-sources'
-import type { Manifest } from '../core/state/manifest'
-import type { ApplyResult } from '../core/sync/apply-plan'
-import type { CollectedSkill } from '../core/sync/collect-skills'
-import type { ConflictKind } from '../core/sync/entry-state'
-import type { CleanupOperation, Operation, PlacementOperation } from '../core/sync/operation'
-import type { TargetPlan } from '../core/sync/plan-target'
-import { MCP_AGENT_UNSUPPORTED, MCP_SERVER_UNSUPPORTED } from '../core/sync/prepare-mcp'
-import { SKILL_BUILT_INTO_AGENT, type TargetOutcome } from '../core/sync/sync-hub'
+} from '../../core/import/plan-import'
+import type { HookResult } from '../../core/init/git-hooks'
+import type { SearchOutcome } from '../../core/search/search-skills'
+import type { SourceUpdate } from '../../core/sources/manage-sources'
+import type { Manifest } from '../../core/state/manifest'
+import type { ApplyResult } from '../../core/sync/apply-plan'
+import type { CollectedSkill } from '../../core/sync/collect-skills'
+import type { ConflictKind } from '../../core/sync/entry-state'
+import type { CleanupOperation, Operation, PlacementOperation } from '../../core/sync/operation'
+import type { TargetPlan } from '../../core/sync/plan-target'
+import { MCP_AGENT_UNSUPPORTED, MCP_SERVER_UNSUPPORTED } from '../../core/sync/prepare-mcp'
+import { SKILL_BUILT_INTO_AGENT, type TargetOutcome } from '../../core/sync/sync-hub'
 import type { ColorRole, Theme } from './theme'
 
 export interface CopyWarning {

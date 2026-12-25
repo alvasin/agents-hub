@@ -1,23 +1,23 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { SHARED_CONFIG_FILE } from '../core/config/load-config'
-import { loadMachineSettings, saveMachineSettings } from '../core/machine-settings'
-import { createFakeAutostart, type FakeAutostart } from '../testing/fake-autostart'
-import { useTempDir } from '../testing/temp-dir'
-import { writeHubConfig, writeSkill } from '../testing/two-agent-hub'
-import type { CliIo } from './cli-io'
-import { getMachineLookup } from './create-context'
-import { createProgram } from './program'
-import type { Prompts } from './prompts'
-import { createTheme } from './theme'
+import { SHARED_CONFIG_FILE } from '../../core/config/load-config'
+import { loadMachineSettings, saveMachineSettings } from '../../core/machine-settings'
+import { createFakeAutostart, type FakeAutostart } from '../../testing/fake-autostart'
+import { useTempDir } from '../../testing/temp-dir'
+import { writeHubConfig, writeSkill } from '../../testing/two-agent-hub'
+import { createTheme } from '../output/theme'
+import { createProgram } from '../program'
+import type { CliIo } from '../runtime/cli-io'
+import { getMachineLookup } from '../runtime/create-context'
+import type { Prompts } from '../runtime/prompts'
 
 // Setup and the menu can switch autosync. The autostart is replaced for the whole file, so that no
 // test can reach the real one.
 const system = vi.hoisted(() => ({ autostart: undefined as FakeAutostart | undefined }))
 
-vi.mock('../platform/os/os-adapter', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../platform/os/os-adapter')>()
+vi.mock('../../platform/os/os-adapter', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../platform/os/os-adapter')>()
 
   return {
     ...original,
