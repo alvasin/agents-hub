@@ -143,7 +143,7 @@ function renderObstacles(preview: PushPreview, theme: Theme): string[] {
   return lines
 }
 
-export function isPushBlocked({ problems, secrets, visibility }: PushPreview): boolean {
+function isPushBlocked({ problems, secrets, visibility }: PushPreview): boolean {
   return problems.length > 0 || (visibility === 'public' && secrets.length > 0)
 }
 

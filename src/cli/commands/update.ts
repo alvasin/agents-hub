@@ -1,6 +1,7 @@
 import type { Command } from 'commander'
 import { updateSources } from '../../core/sources/manage-sources'
-import { hasFailures, renderSourceUpdates, renderSync } from '../output/output'
+import { renderSourceUpdates } from '../output/sources-output'
+import { hasFailures, renderSync } from '../output/sync-output'
 import type { CliIo } from '../runtime/cli-io'
 import { createCliContext } from '../runtime/create-context'
 import { showSummary, withSpinner } from '../runtime/feedback'

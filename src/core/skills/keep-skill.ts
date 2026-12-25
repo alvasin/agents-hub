@@ -16,7 +16,7 @@ import { type BackedUpFolder, findOwnHubFolder, moveAgentFolders } from './skill
 import { noLocalFolder, nothingToChoose, skillChoiceUnknown, skillUnknown } from './skill-errors'
 import { canChooseContent, findSkillLibrary } from './skill-library'
 
-export const HUB_CHOICE = 'hub'
+const HUB_CHOICE = 'hub'
 
 // One content of the skill the user can keep.
 export interface SkillChoice {

@@ -12,7 +12,6 @@ import {
 import { findSkillLibrary } from '../../core/skills/skill-library'
 import { HubError } from '../../platform/errors'
 import { selectSkillChoice } from '../menus/select-skill-choice'
-import { hasFailures, renderSync } from '../output/output'
 import {
   renderBackups,
   renderLibrary,
@@ -20,10 +19,12 @@ import {
   shortenDescription,
   toLibraryJson,
 } from '../output/skill-library-output'
+import { hasFailures, renderSync } from '../output/sync-output'
 import type { Theme } from '../output/theme'
 import type { CliIo } from '../runtime/cli-io'
-import { createCliContext, type GlobalOptions, getMachineLookup } from '../runtime/create-context'
-import { isInteractive } from '../runtime/prompts'
+import { createCliContext, getMachineLookup } from '../runtime/create-context'
+import type { GlobalOptions } from '../runtime/global-options'
+import { isInteractive } from '../runtime/interaction'
 import { EXIT_ERROR, EXIT_OK, runCommand } from '../runtime/run-command'
 
 type Options = { workspace?: string; yes?: boolean; from?: string }

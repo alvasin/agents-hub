@@ -7,7 +7,7 @@ import type { PathEnvironment } from '../platform/paths'
 import { writeFileAtomic } from '../platform/write-file-atomic'
 
 // Preferences of this computer, not of the hub: they stay out of the hub's git repository.
-export const MACHINE_SETTINGS_FILE = 'settings.json'
+const MACHINE_SETTINGS_FILE = 'settings.json'
 
 export interface MachineSettings {
   // Shows what is normally hidden (skills agents ship themselves) and the detailed log.

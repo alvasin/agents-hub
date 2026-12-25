@@ -1,14 +1,14 @@
 import type { Command } from 'commander'
 import { importAgents } from '../../core/import/import-agents'
-import type { ImportPlan } from '../../core/import/plan-import'
+import type { ImportPlan } from '../../core/import/import-plan'
 import type { HookResult } from '../../core/init/git-hooks'
 import { initHub } from '../../core/init/init-hub'
 import { cloneHub } from '../../core/remote/clone-hub'
 import { DEFAULT_HUB_DIR, runOnboarding } from '../menus/onboarding'
-import { renderImport } from '../output/output'
+import { renderImport } from '../output/import-output'
 import type { CliIo } from '../runtime/cli-io'
 import { createCliContext } from '../runtime/create-context'
-import { isInteractive } from '../runtime/prompts'
+import { isInteractive } from '../runtime/interaction'
 import { EXIT_OK, runCommand } from '../runtime/run-command'
 
 interface InitCommandOptions {

@@ -10,8 +10,8 @@ import { pushNotConfirmed, remoteNotVerified, remotePublic } from '../../core/re
 import type { HubError } from '../../platform/errors'
 import { renderPushOutcome, renderPushPreview } from '../output/remote-output'
 import type { CliIo } from '../runtime/cli-io'
-import type { GlobalOptions } from '../runtime/create-context'
-import { isInteractive } from '../runtime/prompts'
+import type { GlobalOptions } from '../runtime/global-options'
+import { isInteractive } from '../runtime/interaction'
 
 // Runs the push, asks what the core needs answered, and runs it again: everything is checked
 // anew, and a change made while the user was reading brings the question back.

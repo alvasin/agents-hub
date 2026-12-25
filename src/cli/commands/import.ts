@@ -1,6 +1,6 @@
 import type { Command } from 'commander'
 import { importAgents } from '../../core/import/import-agents'
-import { renderImport } from '../output/output'
+import { renderImport } from '../output/import-output'
 import type { CliIo } from '../runtime/cli-io'
 import { createCliContext } from '../runtime/create-context'
 import { EXIT_OK, runCommand } from '../runtime/run-command'

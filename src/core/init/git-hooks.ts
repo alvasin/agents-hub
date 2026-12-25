@@ -5,7 +5,7 @@ import { inspectPath } from '../../platform/links/inspect'
 import { writeFileAtomic } from '../../platform/write-file-atomic'
 
 // After a pull or a branch switch the hub may list other skills or instructions.
-export const SYNC_HOOK_NAMES = ['post-merge', 'post-checkout']
+const SYNC_HOOK_NAMES = ['post-merge', 'post-checkout']
 const HOOK_MARKER = '# agents-hub auto-sync'
 
 export type HookChange = 'installed' | 'removed' | 'unchanged' | 'foreign'

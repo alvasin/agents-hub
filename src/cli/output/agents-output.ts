@@ -2,13 +2,9 @@ import type { ConnectionPlan } from '../../core/agents/connect-agent'
 import type { AvailableAgent } from '../../core/agents/list-agents'
 import type { EjectPlan } from '../../core/eject/eject-agents'
 import type { EjectChange, EjectItem } from '../../core/eject/plan-eject'
-import {
-  countSkills,
-  renderEjectItems,
-  renderImportWarnings,
-  renderRemovedHooks,
-  renderSectionConflicts,
-} from './output'
+import { countSkills } from './count-skills'
+import { renderEjectItems, renderRemovedHooks } from './eject-output'
+import { renderImportWarnings, renderSectionConflicts } from './import-output'
 import { COPY_REASON_TEXT } from './skill-library-output'
 import type { Theme } from './theme'
 

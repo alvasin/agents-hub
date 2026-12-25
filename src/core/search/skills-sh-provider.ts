@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { searchUnavailable } from './search-errors'
 import type { SearchPage, SearchProvider, SearchQuery } from './search-provider'
 
-export const SKILLS_SH_URL = 'https://skills.sh'
+const SKILLS_SH_URL = 'https://skills.sh'
 
 // The catalog also lists skills hosted outside GitHub; `add github:` cannot install those.
 const GITHUB_REPO = /^[\w.-]+\/[\w.-]+$/

@@ -7,7 +7,7 @@ import { type PathEnvironment, resolvePath } from '../platform/paths'
 import { writeFileAtomic } from '../platform/write-file-atomic'
 
 export const HUB_DIR_ENV = 'AGENTS_HUB_DIR'
-export const HUB_PATH_FILE = 'hub-path'
+const HUB_PATH_FILE = 'hub-path'
 
 export interface HubLookup {
   // Value of --hub, if given.
