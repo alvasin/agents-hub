@@ -155,7 +155,9 @@ describe('pushHub', { timeout: GIT_TEST_TIMEOUT }, () => {
     await runGit(['push', '--quiet'], otherDir)
     writeHub('skills/seo/SKILL.md', '# seo 2\n')
 
-    expect((await getError()).code).toBe('REMOTE_HAS_CHANGES')
+    const error = await getError()
+    expect(error.code).toBe('REMOTE_HAS_CHANGES')
+    expect(error.message).toContain('The remote has 1 new commit,')
     expect(await git('status', '--porcelain')).toBe('')
     expect((await git('rev-list', '--count', 'HEAD')).trim()).toBe('2')
     expect((await runGit(['rev-list', '--count', 'main'], serverDir)).trim()).toBe('2')
@@ -169,6 +171,29 @@ describe('pushHub', { timeout: GIT_TEST_TIMEOUT }, () => {
     await connectFolder()
 
     expect((await getError()).code).toBe('REMOTE_HISTORY_UNRELATED')
+  })
+
+  it('warns when the repository already has another branch with other content', async () => {
+    const otherDir = join(tempDir(), 'other')
+    await runGit(['clone', '--quiet', serverDir, otherDir])
+    await runGit(['commit', '--quiet', '--allow-empty', '--message', 'other'], otherDir)
+    await runGit(['push', '--quiet', 'origin', 'HEAD:site'], otherDir)
+    await connectFolder()
+
+    const outcome = await push({ dryRun: true })
+
+    expect(outcome.preview.warnings).toEqual([{ kind: 'unrelated-branch', path: 'site' }])
+  })
+
+  it('does not warn about other branches of the hub itself', async () => {
+    await connectFolder()
+    await push()
+    await git('switch', '--quiet', '--create', 'side')
+    writeHub('skills/seo/SKILL.md', '# seo 2\n')
+
+    const outcome = await push({ dryRun: true })
+
+    expect(outcome.preview.warnings).toEqual([])
   })
 
   it('names what is missing in the hub repository', async () => {

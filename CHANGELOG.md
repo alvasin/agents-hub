@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 - `agents-hub remote setup <url>` connects the hub to an existing git repository, and `agents-hub push` commits the hub's changes and sends them there, so the hub is backed up and can be used on another computer.
 - Before sending, `push` looks for known kinds of secrets in the files and in every commit the server does not have yet. A secret stops the push: to a private repository it goes only after you confirm, to a public one never.
 - `push` checks each time who can see the repository. A public one needs the repository name typed in a terminal or `--allow-public`, and one that cannot be checked needs the name or `--allow-unverified`. The answer is remembered for that address on this computer and asked again when a private repository becomes public. If the check fails, for example without a network, nothing is sent.
+- `push` warns when the repository already has a branch with other content, in case the address is wrong.
 - `push` never sends `.hub/` and `agents-hub.local.yaml`, and restores their lines in `.gitignore`.
 - `agents-hub settings autosync on|off` turns automatic sync on or off for this computer, and so do the menu and the setup wizard. On Windows (Task Scheduler, without a window) and Linux (a systemd user service) it runs `watch` in the background, starts it when you log in and again after a crash. On macOS and on Linux without systemd only hooks sync for now.
 - `status` shows whether autosync is on, set to start with the system and running (`autosync` in `status --json`), and `doctor` says what to do when it is not.
@@ -37,7 +38,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 - Sync does not link a hub skill into an agent that ships a skill with the same name, so the agent does not show it twice; `status` and `doctor` say so.
 - The menu entry Manage skills is now Skills library. It has the same groups as `skills list`, tells why a skill is not shared, and offers what can be done with it: sync, choose which content to keep, disable, enable or remove. Integrated skills such as `agents-hub` come first in the accent color.
 - `init` adds a `.gitattributes` file to the hub if there is none, so git keeps line endings as they are. With `core.autocrlf` a clone on another computer used to get different bytes, and the same skill looked like a different one.
-
 - The menu asks before it removes a source, and the list of sources has a Back entry.
 - The setup wizard counts skills for every agent instead of printing a line for each, so its questions stay on the screen. `sync --dry-run` still names every skill.
 - `eject` ends with one line for every agent, saying what it keeps. Entries that need attention are still named, and `eject --dry-run` lists every change.
