@@ -1,7 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { getIsolatedGitEnvironment } from '../core/sources/git'
-import { runProcess } from '../platform/run-process'
+import { runGit } from '../platform/git'
 
 // Each git call starts a process, which is slow on Windows CI runners: tests that use
 // git take this timeout instead of the default 5 seconds.
@@ -12,7 +11,7 @@ const AUTHOR = ['-c', 'user.name=test', '-c', 'user.email=test@example.com']
 // A local repository that stands in for GitHub: git fetches from a path the same way.
 export async function createSkillRepo(dir: string): Promise<void> {
   mkdirSync(dir, { recursive: true })
-  await git(['init', '--quiet', '--initial-branch', 'main'], dir)
+  await runGit(['init', '--quiet', '--initial-branch', 'main'], dir)
 }
 
 // Writes the skills and commits them; returns the new commit.
@@ -22,13 +21,9 @@ export async function commitSkills(dir: string, skills: Record<string, string>):
     writeFileSync(join(dir, 'skills', name, 'SKILL.md'), text)
   }
 
-  await git(['add', '--all'], dir)
-  await git([...AUTHOR, 'commit', '--quiet', '--message', 'skills'], dir)
-  const commit = await git(['rev-parse', 'HEAD'], dir)
+  await runGit(['add', '--all'], dir)
+  await runGit([...AUTHOR, 'commit', '--quiet', '--message', 'skills'], dir)
+  const commit = await runGit(['rev-parse', 'HEAD'], dir)
 
   return commit.trim()
-}
-
-function git(args: string[], dir: string): Promise<string> {
-  return runProcess('git', args, dir, getIsolatedGitEnvironment())
 }

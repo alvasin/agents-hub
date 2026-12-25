@@ -1,5 +1,8 @@
 import { execFile } from 'node:child_process'
 
+// Node stops a program after 1 MB of output by default.
+const MAX_OUTPUT_BYTES = 64 * 1024 * 1024
+
 export interface ProcessFailure {
   // True when the program itself is not installed.
   isNotFound: boolean
@@ -23,8 +26,10 @@ export function runProcess(
   cwd?: string,
   env?: NodeJS.ProcessEnv,
 ): Promise<string> {
+  const options = { cwd, env, windowsHide: true, maxBuffer: MAX_OUTPUT_BYTES }
+
   return new Promise((resolve, reject) => {
-    execFile(command, args, { cwd, env, windowsHide: true }, (error, stdout, stderr) => {
+    execFile(command, args, options, (error, stdout, stderr) => {
       if (error === null) {
         resolve(stdout)
         return
@@ -43,8 +48,6 @@ export interface FinishedProcess {
   stderr: string
   isTimedOut: boolean
 }
-
-const MAX_OUTPUT_BYTES = 64 * 1024 * 1024
 
 // Resolves whatever the exit code is, for programs that explain a failure in their output.
 export function runToExit(

@@ -15,6 +15,9 @@ const SKILLS_DIR = 'skills'
 // Machine state and machine-specific settings stay out of the hub repository.
 const IGNORED_ENTRIES = ['.hub/', LOCAL_CONFIG_FILE]
 
+// Skills are compared byte by byte, and core.autocrlf would change line endings in a clone.
+const GIT_ATTRIBUTES = '* -text\n'
+
 export interface InstalledAgent {
   id: string
   home: string
@@ -38,16 +41,8 @@ export async function initHub(context: HubContext, options?: InitOptions): Promi
   const created: string[] = []
 
   await createDirIfMissing(join(hubDir, SKILLS_DIR), created)
-  await createFileIfMissing(
-    join(hubDir, INSTRUCTIONS_FILE),
-    '# Instructions for all agents\n',
-    created,
-  )
-  await createFileIfMissing(
-    join(hubDir, SHARED_CONFIG_FILE),
-    await renderInitialConfig(context, options),
-    created,
-  )
+  await createConfigIfMissing(context, options, created)
+  await createFileIfMissing(join(hubDir, '.gitattributes'), GIT_ATTRIBUTES, created)
   await addIgnoredEntries(join(hubDir, '.gitignore'), created)
 
   const pathFile = await saveHubLocation(hubDir, context)
@@ -81,6 +76,24 @@ export async function findInstalledAgents(context: HubContext): Promise<Installe
   }
 
   return installedAgents
+}
+
+// The template belongs to a new config only: in an existing hub the user may have renamed it.
+async function createConfigIfMissing(
+  context: HubContext,
+  options: InitOptions | undefined,
+  created: string[],
+): Promise<void> {
+  const configPath = join(context.hubDir, SHARED_CONFIG_FILE)
+  const state = await inspectPath(configPath)
+  if (state.kind !== 'missing') {
+    return
+  }
+
+  // The config goes last, so an interrupted init starts over instead of missing a file.
+  const instructionsPath = join(context.hubDir, INSTRUCTIONS_FILE)
+  await createFileIfMissing(instructionsPath, '# Instructions for all agents\n', created)
+  await createFileIfMissing(configPath, await renderInitialConfig(context, options), created)
 }
 
 async function renderInitialConfig(context: HubContext, options?: InitOptions): Promise<string> {
