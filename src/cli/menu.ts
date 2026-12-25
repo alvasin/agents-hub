@@ -11,6 +11,8 @@ import { globalCommandOptions } from './prompts'
 import { reportError } from './run-command'
 import { browseSkillLibrary } from './skills-library-menu'
 
+const BACK = 'back'
+
 const MENU_OPTIONS = [
   {
     value: 'sync',
@@ -132,7 +134,7 @@ async function selectSettingsAction(
       label: `Debug mode: ${settings.isDebug ? 'on' : 'off'}`,
       hint: 'show skills agents ship themselves and the detailed log',
     },
-    { value: 'back', label: 'Back' },
+    { value: BACK, label: 'Back' },
   ])
   if (action !== 'debug') {
     return undefined
@@ -151,10 +153,20 @@ async function selectSource(io: CliIo, options: GlobalOptions): Promise<string |
       return undefined
     }
 
-    return await io.prompts.select(
-      'Choose a source to remove',
-      sources.map((source) => ({ value: source, label: source })),
+    const source = await io.prompts.select('Choose a source to remove', [
+      ...sources.map((id) => ({ value: id, label: id })),
+      { value: BACK, label: 'Back' },
+    ])
+    if (source === undefined || source === BACK) {
+      return undefined
+    }
+
+    const isConfirmed = await io.prompts.confirm(
+      `Remove ${source}? Every agent loses the skills that come from it.`,
+      { defaultValue: false },
     )
+
+    return isConfirmed === true ? source : undefined
   } catch (error) {
     if (!(error instanceof HubError)) {
       throw error

@@ -34,6 +34,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 - The menu entry Manage skills is now Skills library. It has the same groups as `skills list`, tells why a skill is not shared, and offers what can be done with it: sync, choose which content to keep, disable, enable or remove. Integrated skills such as `agents-hub` come first in the accent color.
 - `init` adds a `.gitattributes` file to the hub if there is none, so git keeps line endings as they are. With `core.autocrlf` a clone on another computer used to get different bytes, and the same skill looked like a different one.
 
+- The menu asks before it removes a source, and the list of sources has a Back entry.
+- The setup wizard counts skills for every agent instead of printing a line for each, so its questions stay on the screen. `sync --dry-run` still names every skill.
+- `eject` ends with one line for every agent, saying what it keeps. Entries that need attention are still named, and `eject --dry-run` lists every change.
+- `sync --dry-run` and `update --dry-run` in a terminal say that nothing changed instead of "Sync complete" and "Update complete".
+
 ### Removed
 
 - The setup wizard no longer offers to follow one agent as the reference, which left the other agents' skills out of the hub.
@@ -41,6 +46,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 ### Fixed
 
+- A warning during a sync in a terminal no longer sticks to the progress line.
 - Removing a skill that a workspace lists by name in `skills: [...]` drops it from the list. The next sync used to stop with an error.
 - `import` compares an agent's skill with every skill of the hub, also those from connected repositories. A different copy in an agent used to get into the hub's `skills/` folder unasked and replace the repository's version for all agents.
 - `import` no longer takes the hub's own skills for the agent's when the agent's whole `skills` folder is a link into the hub. The next sync used to replace such a skill in the hub with a link to itself, leaving it only in backups.

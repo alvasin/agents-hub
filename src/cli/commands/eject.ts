@@ -1,8 +1,9 @@
 import type { Command } from 'commander'
 import { ejectAgents } from '../../core/eject/eject-agents'
+import { renderEjected } from '../agents-output'
 import type { CliIo } from '../cli-io'
 import { createCliContext } from '../create-context'
-import { renderEject } from '../output'
+import { renderEjectPlan } from '../output'
 import { EXIT_OK, runCommand } from '../run-command'
 
 interface EjectCommandOptions {
@@ -23,8 +24,9 @@ export function registerEjectCommand(
     .action(
       runCommand<EjectCommandOptions>(io, setExitCode, async (options) => {
         const context = await createCliContext(options, io)
+        const isDryRun = options.dryRun === true
         const plan = await ejectAgents(context, {
-          dryRun: options.dryRun === true,
+          dryRun: isDryRun,
           targetIds: options.target ?? [],
         })
 
@@ -33,7 +35,8 @@ export function registerEjectCommand(
           return EXIT_OK
         }
 
-        for (const line of renderEject(plan, options.dryRun === true, io.theme)) {
+        const lines = isDryRun ? renderEjectPlan(plan, io.theme) : renderEjected(plan, io.theme)
+        for (const line of lines) {
           io.stdout(line)
         }
 

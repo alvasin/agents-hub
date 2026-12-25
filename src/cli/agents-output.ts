@@ -1,8 +1,14 @@
 import type { ConnectionPlan } from '../core/agents/connect-agent'
 import type { AvailableAgent } from '../core/agents/list-agents'
 import type { EjectPlan } from '../core/eject/eject-agents'
-import type { EjectChange } from '../core/eject/plan-eject'
-import { renderImportWarnings, renderSectionConflicts } from './output'
+import type { EjectChange, EjectItem } from '../core/eject/plan-eject'
+import {
+  countSkills,
+  renderEjectItems,
+  renderImportWarnings,
+  renderRemovedHooks,
+  renderSectionConflicts,
+} from './output'
 import { COPY_REASON_TEXT } from './skill-library-output'
 import type { Theme } from './theme'
 
@@ -40,6 +46,49 @@ export function renderConnectionPlan(
 }
 
 export function renderDisconnection({ items }: EjectPlan): string[] {
+  const kept = describeKept(items)
+  const lines = [
+    'Later changes in the hub will not reach it.',
+    'Other agents and the hub stay as they are.',
+  ]
+  if (kept === undefined) {
+    return ['Nothing in it comes from the hub yet.', ...lines]
+  }
+
+  return [`It keeps its own copies of ${kept}.`, ...lines]
+}
+
+// Changes the summary covers. The rest need attention and keep a line of their own.
+const SUMMARIZED_CHANGES: EjectChange[] = [
+  'copy-link',
+  'keep-copy',
+  'rewrite-file',
+  'remove-json-item',
+]
+
+export function renderEjected(plan: EjectPlan, theme: Theme): string[] {
+  const lines: string[] = []
+
+  for (const targetId of plan.targetIds) {
+    const items = plan.items.filter((item) => item.targetId === targetId)
+    const kept = describeKept(items)
+    const result = kept === undefined ? 'nothing in it came from the hub' : `keeps ${kept}`
+    const others = items.filter((item) => !SUMMARIZED_CHANGES.includes(item.change))
+    lines.push(
+      `${theme.success('disconnected')} ${theme.accent(targetId)}: ${result}`,
+      ...renderEjectItems(others, theme),
+    )
+  }
+
+  lines.push(...renderRemovedHooks(plan.hooks))
+  if (lines.length === 0) {
+    return [theme.muted('nothing to eject')]
+  }
+
+  return lines
+}
+
+function describeKept(items: EjectItem[]): string | undefined {
   const countChanges = (...changes: EjectChange[]) =>
     items.filter((item) => changes.includes(item.change)).length
   const skillCount = countChanges('copy-link', 'keep-copy')
@@ -51,17 +100,5 @@ export function renderDisconnection({ items }: EjectPlan): string[] {
     kept.push('the instructions')
   }
 
-  const lines = [
-    'Later changes in the hub will not reach it.',
-    'Other agents and the hub stay as they are.',
-  ]
-  if (kept.length === 0) {
-    return ['Nothing in it comes from the hub yet.', ...lines]
-  }
-
-  return [`It keeps its own copies of ${kept.join(' and ')}.`, ...lines]
-}
-
-function countSkills(count: number): string {
-  return count === 1 ? '1 skill' : `${count} skills`
+  return kept.length === 0 ? undefined : kept.join(' and ')
 }
