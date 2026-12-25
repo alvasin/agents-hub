@@ -7,6 +7,7 @@ import {
   skillLinkEntries,
 } from './agent-files'
 import { agentsSharedAdapter } from './agents-shared'
+import { copilotCliMcp } from './copilot-cli-mcp'
 
 export const copilotCliAdapter: AgentAdapter = {
   id: 'copilot-cli',
@@ -14,6 +15,7 @@ export const copilotCliAdapter: AgentAdapter = {
   homeEnv: 'COPILOT_HOME',
   readsSkillsOf: [agentsSharedAdapter.id],
   importLayout: { instructionsFile: 'copilot-instructions.md', skillsDir: 'skills' },
+  mcp: copilotCliMcp,
   desiredState: (context) => [
     ...instructionEntries(context, 'copilot-instructions.md', composeInstructions),
     ...skillLinkEntries(context, join(context.home, 'skills')),

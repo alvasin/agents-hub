@@ -32,8 +32,11 @@ interface McpStoreFile {
   serversKey: string
 }
 
-export interface TomlMcpStore extends McpStoreFile {
-  kind: 'toml-file'
+// The hub edits the text of one server in the file.
+export interface FileMcpStore extends McpStoreFile {
+  kind: 'toml-file' | 'json-file'
+  // Other places the agent reads servers from. A server there hides ours with the same name.
+  overriddenBy?: { path: string; keys: string[] }[]
 }
 
 // The hub reads the file but lets the agent's own command change it.
@@ -45,4 +48,4 @@ export interface CommandMcpStore extends McpStoreFile {
   getRemoveArgs(name: string): string[]
 }
 
-export type McpStore = TomlMcpStore | CommandMcpStore
+export type McpStore = FileMcpStore | CommandMcpStore

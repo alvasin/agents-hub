@@ -25,10 +25,13 @@ beforeEach(() => {
   path = [join(homeDir(), 'bin'), process.env.PATH].join(delimiter)
   mkdirSync(join(homeDir(), '.claude'))
   mkdirSync(join(homeDir(), '.codex'))
+  mkdirSync(join(homeDir(), '.gemini'))
+  mkdirSync(join(homeDir(), '.copilot'))
+  mkdirSync(join(homeDir(), '.config', 'opencode'), { recursive: true })
   installFakeClaude(join(homeDir(), 'bin'))
 })
 
-it('gives an MCP server to Claude Code and Codex, shows it in status and takes it back', () => {
+it('gives an MCP server to every agent, shows it in status and takes it back', () => {
   runCli('init', hubDir, '--no-interactive')
   const localConfig = join(hubDir, 'agents-hub.local.yaml')
   writeFileSync(localConfig, 'mcp:\n  github: { command: npx, args: [server] }\n')
@@ -40,6 +43,9 @@ it('gives an MCP server to Claude Code and Codex, shows it in status and takes i
     github: { type: 'stdio', command: 'npx', args: ['server'], env: {} },
   })
   expect(readCodexConfig()).toContain('[mcp_servers.github]')
+  expect(readGeminiConfig()).toContain('"github"')
+  expect(readOpencodeConfig()).toContain('"github"')
+  expect(readCopilotConfig()).toContain('"github"')
   expect(runCli('status', '--hub', hubDir)).not.toContain('MCP server')
 
   writeFileSync(localConfig, '')
@@ -47,6 +53,9 @@ it('gives an MCP server to Claude Code and Codex, shows it in status and takes i
 
   expect(readClaudeServers()).toEqual({})
   expect(readCodexConfig()).not.toContain('github')
+  expect(readGeminiConfig()).not.toContain('github')
+  expect(readOpencodeConfig()).not.toContain('github')
+  expect(readCopilotConfig()).not.toContain('github')
 })
 
 function runCli(...args: string[]): string {
@@ -80,4 +89,16 @@ function readClaudeServers(): unknown {
 
 function readCodexConfig(): string {
   return readFileSync(join(homeDir(), '.codex', 'config.toml'), 'utf8')
+}
+
+function readGeminiConfig(): string {
+  return readFileSync(join(homeDir(), '.gemini', 'settings.json'), 'utf8')
+}
+
+function readCopilotConfig(): string {
+  return readFileSync(join(homeDir(), '.copilot', 'mcp-config.json'), 'utf8')
+}
+
+function readOpencodeConfig(): string {
+  return readFileSync(join(homeDir(), '.config', 'opencode', 'opencode.json'), 'utf8')
 }

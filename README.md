@@ -296,7 +296,7 @@ targets:
 <details>
 <summary><b>MCP servers</b></summary>
 
-Describe a server once in `agents-hub.local.yaml`, and `sync` adds it to Claude Code and Codex. Other agents will follow.
+Describe a server once in `agents-hub.local.yaml`, and `sync` adds it to Claude Code, Codex, Gemini CLI, Copilot CLI and OpenCode.
 
 ```yaml
 mcp:
@@ -312,6 +312,8 @@ Write a token as `${NAME}`: the agent takes the value from its environment, and 
 
 - A server you added to an agent yourself, or changed there, is left as it is; `status` tells you about it. If an agent already had exactly the same server, it stays there after you remove it from the hub.
 - Codex passes a variable only under its own name and does not expand it in `args` and `url`. Such a server is not added to Codex, and `status` says why.
+- OpenCode and Codex have no `type: sse`. For Gemini CLI and Copilot CLI, `$NAME` without braces in a value is also a variable, so a server with such text is not added there. Copilot CLI does not get a server with a variable in its `url` either.
+- A running Gemini CLI may drop a new server from its settings when it saves them. The next `sync` puts it back.
 - Claude Code servers are changed with `claude mcp`, so `claude` has to be on PATH. On Windows it has to be `claude.exe` from the native installer: the `claude.cmd` of an npm install cannot be started. After a change to a server you signed in to, Claude Code asks you to sign in again.
 - `eject` leaves the servers with the agents.
 
