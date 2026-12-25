@@ -1,5 +1,5 @@
-import { HubError } from '../../platform/errors'
-import { hideSecrets } from './find-secrets'
+import { HubError } from '../../../platform/errors'
+import { hideSecrets } from '../../secrets/find-secrets'
 
 export function hubAlreadyConnected(hubDir: string): HubError {
   return new HubError(

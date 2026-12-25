@@ -1,7 +1,9 @@
-import type { PushWarning } from '../../core/remote/check-push'
 import type { FileChange } from '../../core/remote/hub-repository'
-import type { PushOutcome, PushPreview } from '../../core/remote/push-hub'
-import { describeFinding, describeNewCommits } from '../../core/remote/remote-errors'
+import type { PushWarning } from '../../core/remote/push/check-push'
+import type { PushPreview } from '../../core/remote/push/preview-push'
+import { describeFinding } from '../../core/remote/push/push-errors'
+import type { PushOutcome } from '../../core/remote/push/push-hub'
+import { describeNewCommits } from '../../core/remote/remote-errors'
 import type { RemoteSetup } from '../../core/remote/setup-remote'
 import type { ColorRole, Theme } from './theme'
 

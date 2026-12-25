@@ -3,7 +3,7 @@ import { isAbsolute, join } from 'node:path'
 import { z } from 'zod'
 import { ignoreMissing } from '../../platform/ignore-missing'
 import { writeFileAtomic } from '../../platform/write-file-atomic'
-import { findSecrets } from './find-secrets'
+import { findSecrets } from '../secrets/find-secrets'
 import { remoteVisibilityUnknown } from './remote-errors'
 
 // Local to this computer and outside git, like everything in .hub.

@@ -1,6 +1,6 @@
-import { SHARED_CONFIG_FILE } from '../config/load-config'
-import { LOCK_FILE } from '../sources/lock-file'
-import type { FileChange } from './hub-repository'
+import { SHARED_CONFIG_FILE } from '../../config/load-config'
+import { LOCK_FILE } from '../../sources/lock-file'
+import type { FileChange } from '../hub-repository'
 
 const MAX_NAMED_SKILLS = 5
 const CONFIG_FILES = [SHARED_CONFIG_FILE, LOCK_FILE, '.gitignore', '.gitattributes']

@@ -1,4 +1,4 @@
-import type { PullOutcome, PullPreview, SyncAfterPull } from '../../core/remote/pull-hub'
+import type { PullOutcome, PullPreview, SyncAfterPull } from '../../core/remote/pull/pull-hub'
 import { hasFailedSync } from '../../core/sync/sync-after-change'
 import { renderFileChanges } from './remote-output'
 import { collectCopyWarnings, renderSync } from './sync-output'

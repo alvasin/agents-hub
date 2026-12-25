@@ -1,15 +1,18 @@
 import { readdir, rm, rmdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { HubError } from '../../platform/errors'
-import { runGit } from '../../platform/git'
-import { ignoreMissing } from '../../platform/ignore-missing'
-import { inspectPath } from '../../platform/links/inspect'
-import { createLogger } from '../../platform/log/logger'
-import { ProcessError } from '../../platform/run-process'
-import { loadHubConfig, SHARED_CONFIG_FILE } from '../config/load-config'
-import type { HubContext } from '../context'
-import { findHubDir } from '../hub-location'
-import { hasHubConfig } from '../init/init-hub'
+import { HubError } from '../../../platform/errors'
+import { runGit } from '../../../platform/git'
+import { ignoreMissing } from '../../../platform/ignore-missing'
+import { inspectPath } from '../../../platform/links/inspect'
+import { createLogger } from '../../../platform/log/logger'
+import { ProcessError } from '../../../platform/run-process'
+import { loadHubConfig, SHARED_CONFIG_FILE } from '../../config/load-config'
+import type { HubContext } from '../../context'
+import { findHubDir } from '../../hub-location'
+import { hasHubConfig } from '../../init/init-hub'
+import { assertOutsideRepository, findCommit, listRemoteBranches } from '../hub-repository'
+import { remoteUrlHasPassword } from '../remote-errors'
+import { hasPassword } from '../remote-visibility'
 import {
   cloneConfigUnusable,
   cloneDirNotEmpty,
@@ -17,9 +20,6 @@ import {
   cloneNotAHub,
   hubAlreadyConnected,
 } from './clone-errors'
-import { assertOutsideRepository, findCommit, listRemoteBranches } from './hub-repository'
-import { remoteUrlHasPassword } from './remote-errors'
-import { hasPassword } from './remote-visibility'
 
 export interface CloneOptions {
   // A relative address is resolved from here.
