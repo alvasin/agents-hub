@@ -23,7 +23,12 @@ import {
   planPlugins,
 } from './plan-plugins'
 import { marketplacesNotRestored } from './plugin-errors'
-import { checkMarketplaces, getMarketplaceName, selectPlugins } from './select-plugins'
+import {
+  checkMarketplaces,
+  checkSelections,
+  getMarketplaceName,
+  selectPlugins,
+} from './select-plugins'
 
 export type PluginTargetOutcome =
   | ({ kind: 'checked'; targetId: string; home: string } & PluginPlan)
@@ -62,6 +67,7 @@ async function checkTargets(context: HubContext, isDryRun: boolean): Promise<Plu
 
   // Before the first change, so that a mistake in the config stops the whole run.
   checkMarketplaces(plugins)
+  checkSelections(plugins, config.workspaces)
   const selections = config.targets.map((target) => ({
     target,
     wantedIds: selectForTarget(target, config, plugins, context),

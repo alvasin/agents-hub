@@ -1,6 +1,7 @@
 import type { Logger } from '../../platform/log/logger'
+import type { Workspace } from '../config/config-schema'
 import type { PluginSelector, PluginsConfig } from '../config/plugins-schema'
-import { marketplaceNotDeclared, pluginNotListed } from './plugin-errors'
+import { marketplaceNotDeclared, noPluginsSelected, pluginNotListed } from './plugin-errors'
 
 // Plugins of the list that a workspace gives to its agents.
 export function selectPlugins(
@@ -37,6 +38,19 @@ export function checkMarketplaces({ install, marketplaces }: PluginsConfig): voi
     if (!Object.hasOwn(marketplaces, marketplace)) {
       throw marketplaceNotDeclared(id, marketplace)
     }
+  }
+}
+
+// Otherwise a list that reaches no agent would look like a successful run.
+export function checkSelections(
+  { install }: PluginsConfig,
+  workspaces: Record<string, Workspace>,
+): void {
+  const isAnySelected = Object.values(workspaces).some(
+    ({ plugins }) => !Array.isArray(plugins) || plugins.length > 0,
+  )
+  if (install.length > 0 && !isAnySelected) {
+    throw noPluginsSelected()
   }
 }
 

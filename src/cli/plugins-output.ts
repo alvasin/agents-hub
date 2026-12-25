@@ -50,7 +50,7 @@ function renderPlan({ marketplaces, plugins, notInList }: PluginPlan, theme: The
     lines.push(theme.muted(`  ${presentCount} already installed`))
   }
   if (plugins.length === 0) {
-    lines.push(theme.muted('  no plugins for this agent in the list'))
+    lines.push(theme.muted('  the workspace of this agent selects no plugins'))
   }
 
   for (const id of notInList) {
