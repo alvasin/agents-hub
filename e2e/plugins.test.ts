@@ -71,7 +71,7 @@ plugins:
   marketplaces: { tools: { github: team/tools } }
   install: [${install}]
 workspaces:
-  personal: {}
+  personal: { plugins: '*' }
 targets:
   - { agent: claude-code, workspace: personal }
   - { agent: codex, workspace: personal }

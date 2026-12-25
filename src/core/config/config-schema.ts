@@ -34,7 +34,8 @@ const skillSelectorSchema = z.union([
 const workspaceSchema = z.strictObject({
   instructions: z.array(z.string().min(1)).default([]),
   skills: skillSelectorSchema.default('*'),
-  plugins: pluginSelectorSchema.default('*'),
+  // Unlike skills, nothing by default: a work profile must not get personal plugins by accident.
+  plugins: pluginSelectorSchema.default([]),
 })
 
 // Machine-specific settings such as a custom home belong to the local file only.

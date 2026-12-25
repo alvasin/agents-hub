@@ -130,6 +130,29 @@ describe('plugins sync', { timeout: 30_000 }, () => {
     expect(readFakeState(codexHome).plugins).toEqual(['hookify@tools'])
   })
 
+  it('gives nothing to a workspace without the plugins field', async () => {
+    writeTargets(
+      `{ agent: claude-code, workspace: personal, home: ${JSON.stringify(claudeHome)} }`,
+      `{ agent: codex, workspace: work, home: ${JSON.stringify(codexHome)} }`,
+    )
+
+    const targets = await sync()
+
+    expect(targets[0]).toMatchObject({ plugins: [{ id: 'figma@tools', status: 'done' }] })
+    expect(targets[1]).toMatchObject({ kind: 'checked', marketplaces: [], plugins: [] })
+    expect(hasPluginFailures(targets)).toBe(false)
+  })
+
+  it('refuses a list that no workspace selects from', async () => {
+    writeFileSync(
+      join(hubDir, SHARED_CONFIG_FILE),
+      'version: 1\nplugins: { marketplaces: { tools: { github: team/tools } }, install: [figma@tools] }\nworkspaces: { personal: {} }\n',
+    )
+
+    await expect(sync()).rejects.toMatchObject({ code: 'PLUGINS_NOT_SELECTED' })
+    expect(readFakeCalls(binDir)).toEqual([])
+  })
+
   it('only reports a plugin that is not in the list, without the ones agents ship', async () => {
     writeFakeState(codexHome, { marketplaces: { other: 'team/other' }, plugins: ['lint@other'] })
 
@@ -279,7 +302,7 @@ function isChange(call: FakeCall): boolean {
 function writeConfig(plugins: string, work = '{}'): void {
   writeFileSync(
     join(hubDir, SHARED_CONFIG_FILE),
-    `version: 1\nplugins: ${plugins}\nworkspaces:\n  personal: {}\n  work: ${work}\n`,
+    `version: 1\nplugins: ${plugins}\nworkspaces:\n  personal: { plugins: '*' }\n  work: ${work}\n`,
   )
 }
 

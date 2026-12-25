@@ -191,7 +191,8 @@ plugins:
     - figma@claude-plugins-official
     - review@team-tools
 workspaces:
-  personal: {} # every plugin of the list (default)
+  personal:
+    plugins: "*" # every plugin of the list
   work:
     plugins: [review@team-tools] # or { exclude: [...] }
 ```
@@ -200,6 +201,8 @@ workspaces:
 agents-hub plugins sync --dry-run   # what is missing
 agents-hub plugins sync
 ```
+
+A workspace without `plugins` gets none, so personal plugins do not reach a work profile by accident.
 
 The agents install plugins themselves: agents-hub runs `claude plugin` and `codex plugin` for every connected agent and its home folder, so both programs have to be on PATH. The name of a marketplace is the one its author gave it.
 
@@ -331,10 +334,10 @@ workspaces:
   personal:
     instructions: [instructions/AGENTS.md]
     skills: "*" # all skills (default)
+    plugins: "*" # all plugins; none by default
   work:
     instructions: [instructions/AGENTS.md, instructions/work.md]
     skills: { exclude: [personal-notes] }
-    plugins: [] # none; all by default
 
 targets:
   - { agent: claude-code, workspace: personal }

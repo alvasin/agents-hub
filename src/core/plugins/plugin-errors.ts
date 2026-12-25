@@ -8,6 +8,13 @@ export function pluginNotListed(workspace: string, pluginId: string): HubError {
   )
 }
 
+export function noPluginsSelected(): HubError {
+  return new HubError(
+    'PLUGINS_NOT_SELECTED',
+    'No workspace selects plugins, so nothing was installed. Add "plugins" to a workspace in agents-hub.yaml: "*" for the whole list, or the names of plugins.',
+  )
+}
+
 export function marketplaceNotDeclared(pluginId: string, marketplace: string): HubError {
   return new HubError(
     'PLUGIN_MARKETPLACE_UNKNOWN',
