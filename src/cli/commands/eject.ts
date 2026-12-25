@@ -2,7 +2,7 @@ import type { Command } from 'commander'
 import { ejectAgents } from '../../core/eject/eject-agents'
 import { renderEjected } from '../output/agents-output'
 import { renderAutosyncFailures } from '../output/autosync-output'
-import { renderEjectPlan } from '../output/eject-output'
+import { renderEjectFailures, renderEjectPlan } from '../output/eject-output'
 import type { CliIo } from '../runtime/cli-io'
 import { createCliContext } from '../runtime/create-context'
 import { EXIT_ERROR, EXIT_OK, runCommand } from '../runtime/run-command'
@@ -31,8 +31,8 @@ export function registerEjectCommand(
           targetIds: options.target ?? [],
         })
 
-        const { failures } = plan.autosync
-        const exitCode = failures.length > 0 ? EXIT_ERROR : EXIT_OK
+        const hasFailures = plan.failures.length > 0 || plan.autosync.failures.length > 0
+        const exitCode = hasFailures ? EXIT_ERROR : EXIT_OK
         if (options.json === true) {
           io.stdout(JSON.stringify(plan, null, 2))
           return exitCode
@@ -42,7 +42,11 @@ export function registerEjectCommand(
         for (const line of lines) {
           io.stdout(line)
         }
-        for (const line of renderAutosyncFailures(failures, io.theme)) {
+        const errorLines = [
+          ...renderEjectFailures(plan.failures, io.theme),
+          ...renderAutosyncFailures(plan.autosync.failures, io.theme),
+        ]
+        for (const line of errorLines) {
           io.stderr(line)
         }
 

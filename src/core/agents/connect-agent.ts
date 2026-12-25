@@ -1,6 +1,6 @@
 import { isAutosyncOn } from '../autosync/autosync-state'
 import { duplicateTarget } from '../config/config-errors'
-import { addTarget } from '../config/edit-config'
+import { addTarget, removeTargets } from '../config/edit-config'
 import { type HubConfig, loadHubConfig, SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
 import { importAgents } from '../import/import-agents'
@@ -107,17 +107,28 @@ export async function connectAgent(
   context: HubContext,
   options: ConnectOptions,
 ): Promise<Connection> {
-  const { agentId, workspace, keptSkills, now } = options
-  const config = await loadHubConfig(context)
-  checkNotConnected(config, agentId)
+  const { agentId, workspace } = options
+  checkNotConnected(await loadHubConfig(context), agentId)
 
   await addTarget(context, { agent: agentId, workspace })
-  // Disconnecting the last agent removes the hooks.
-  const shouldHaveHooks = await isAutosyncOn(config, context)
-  if (shouldHaveHooks && (await hasGitRepository(context.hubDir))) {
-    await installSyncHooks(context.hubDir)
+  let backups: BackedUpFolder[]
+  try {
+    backups = await takeFromAgent(context, options)
+    await restoreGitHooks(context)
+  } catch (error) {
+    // An agent left in the config would be refused as already connected the next time.
+    await removeTargets(context, [agentId])
+    throw error
   }
 
+  return { backups, sync: await syncAfterChange(context, options.now) }
+}
+
+// What the agent already has goes into the hub, and the next sync brings it back as links.
+async function takeFromAgent(
+  context: HubContext,
+  { agentId, workspace, keptSkills, now }: ConnectOptions,
+): Promise<BackedUpFolder[]> {
   await importAgents(context, {
     dryRun: false,
     targetIds: [agentId],
@@ -130,7 +141,15 @@ export async function connectAgent(
     backups.push(...(await chooseContent(context, workspace, name, from, now)))
   }
 
-  return { backups, sync: await syncAfterChange(context, now) }
+  return backups
+}
+
+// Disconnecting the last agent removes the hooks.
+async function restoreGitHooks(context: HubContext): Promise<void> {
+  const shouldHaveHooks = await isAutosyncOn(await loadHubConfig(context), context)
+  if (shouldHaveHooks && (await hasGitRepository(context.hubDir))) {
+    await installSyncHooks(context.hubDir)
+  }
 }
 
 function checkNotConnected(config: HubConfig, agentId: string): void {

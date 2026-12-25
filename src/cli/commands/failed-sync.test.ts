@@ -61,6 +61,22 @@ it('names the agent that was not synced, and syncs the other one', async () => {
   expect(quiet.stderr).toContain('target "claude-code" was not synced')
 })
 
+it('names the agent that stays connected, and disconnects the other one', async () => {
+  await run('sync')
+  pointManifestOutsideClaudeHome()
+
+  const preview = await run('eject', '--dry-run')
+  const eject = await run('eject')
+
+  expect(preview.exitCode).toBe(1)
+  expect(preview.stderr).toContain('claude-code stays connected: ')
+  expect(eject.exitCode).toBe(1)
+  expect(eject.stderr).toContain('claude-code stays connected: ')
+  const localConfig = readFileSync(join(hub.hubDir, LOCAL_CONFIG_FILE), 'utf8')
+  expect(localConfig).toContain('claude-code')
+  expect(localConfig).not.toContain('codex')
+})
+
 async function run(...args: string[]) {
   const stdout: string[] = []
   const stderr: string[] = []
@@ -87,6 +103,14 @@ async function run(...args: string[]) {
 function breakManifest(): void {
   mkdirSync(join(hub.hubDir, '.hub'), { recursive: true })
   writeFileSync(join(hub.hubDir, MANIFEST_FILE), 'not json')
+}
+
+function pointManifestOutsideClaudeHome(): void {
+  const path = join(hub.hubDir, MANIFEST_FILE)
+  const manifest = JSON.parse(readFileSync(path, 'utf8'))
+  const outside = { kind: 'file', path: join(tempDir(), 'outside.md'), hash: 'unused' }
+  manifest.targets['claude-code'].entries.push(outside)
+  writeFileSync(path, JSON.stringify(manifest))
 }
 
 // Claude Code moves to a workspace whose instruction file does not exist.

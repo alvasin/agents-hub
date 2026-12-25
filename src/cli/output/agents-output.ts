@@ -80,10 +80,11 @@ export function renderEjected(plan: EjectPlan, theme: Theme): string[] {
   }
 
   if (plan.autosync.isTurnedOff) {
-    lines.push('autosync turned off: no agent stays connected')
+    const reason = plan.failures.length === 0 ? ': no agent stays connected' : ''
+    lines.push(`autosync turned off${reason}`)
   }
   lines.push(...renderRemovedHooks(plan.hooks))
-  if (lines.length === 0) {
+  if (lines.length === 0 && plan.failures.length === 0) {
     return [theme.muted('nothing to eject')]
   }
 
