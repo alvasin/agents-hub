@@ -4,6 +4,7 @@ import type { HubContext } from '../context'
 import { findHubDir, HUB_DIR_ENV } from '../hub-location'
 import { type HookResult, hasGitRepository, installSyncHooks } from '../init/git-hooks'
 import { loadMachineSettings, type SettingsLookup, saveMachineSettings } from '../machine-settings'
+import { getAutostartVariables } from './autostart-variables'
 import { getAutostart } from './read-autosync-status'
 import { removeSessionHooks } from './remove-session-hooks'
 import type { ToolCommand } from './run-sync-process'
@@ -53,7 +54,11 @@ export async function turnAutosyncOn(
   const autostartFailures = await tryStep('autostart', async () => {
     checkToolStays(tool)
     await checkHubIsSaved(context)
-    await autostart.install({ program: tool.program, args: [...tool.args, 'watch'] })
+    await autostart.install({
+      program: tool.program,
+      args: [...tool.args, 'watch'],
+      env: getAutostartVariables(context),
+    })
   })
 
   return {
