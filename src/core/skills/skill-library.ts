@@ -1,6 +1,6 @@
 import type { HubConfig } from '../config/load-config'
 import type { HubContext } from '../context'
-import { readManifest } from '../sync/manifest'
+import { readManifest } from '../state/manifest'
 import {
   type AgentSkillFolder,
   type AgentSkillScan,

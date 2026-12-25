@@ -21,9 +21,9 @@ import {
   loadMachineSettings,
   saveMachineSettings,
 } from '../machine-settings'
-import { MANIFEST_FILE, readManifest, writeManifest } from '../sync/manifest'
+import { MANIFEST_FILE, readManifest, writeManifest } from '../state/manifest'
+import { SYNC_LOCK_FILE } from '../state/sync-lock'
 import { syncHub } from '../sync/sync-hub'
-import { SYNC_LOCK_FILE } from '../sync/sync-lock'
 import { ejectAgents } from './eject-agents'
 
 const temp = useTempDir('eject')

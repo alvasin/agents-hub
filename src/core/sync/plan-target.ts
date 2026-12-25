@@ -1,15 +1,15 @@
 import type { DesiredEntry } from '../../adapters/agent-adapter'
 import type { HubContext } from '../context'
-import { collectEntries } from './collect-entries'
-import { classifyEntry } from './entry-state'
-import { checkInsideHome } from './home-guard'
+import { checkInsideHome } from '../state/home-guard'
 import type {
   Manifest,
   ManifestEntry,
   ManifestTarget,
   McpServerRecord,
   PathEntry,
-} from './manifest'
+} from '../state/manifest'
+import { collectEntries } from './collect-entries'
+import { classifyEntry } from './entry-state'
 import { type Operation, toOperation } from './operation'
 import { type McpTarget, planMcpServers } from './plan-mcp'
 

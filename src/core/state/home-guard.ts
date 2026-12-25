@@ -1,5 +1,5 @@
 import { isInsideDir } from '../../platform/paths'
-import { pathOutsideHome } from './sync-errors'
+import { pathOutsideHome } from './state-errors'
 
 // The single check that keeps sync from writing or removing anything outside the target's home.
 export function checkInsideHome(

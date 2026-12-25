@@ -9,10 +9,10 @@ import { createTestContext, createTestLogger, type TestLogger } from '../../test
 import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
 import { saveMachineSettings } from '../machine-settings'
-import { BACKUPS_DIR, getBackupRunName, KEPT_BACKUP_RUNS } from './backup'
-import { MANIFEST_FILE, readManifest } from './manifest'
+import { BACKUPS_DIR, getBackupRunName, KEPT_BACKUP_RUNS } from '../state/backup'
+import { MANIFEST_FILE, readManifest } from '../state/manifest'
+import { resolveTargetHome } from '../state/target-home'
 import { type SyncOptions, syncHub } from './sync-hub'
-import { resolveTargetHome } from './target-home'
 
 const tempDir = useTempDir('sync-hub')
 let hubDir: string

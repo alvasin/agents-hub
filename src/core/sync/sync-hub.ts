@@ -12,10 +12,13 @@ import { restoreBuiltinSkills } from '../skills/builtin-skills'
 import { findHubSkills } from '../skills/hub-skills'
 import type { Skill } from '../skills/skill'
 import { type RestoredSource, restoreSources } from '../sources/restore-sources'
+import { BACKUPS_DIR, KEPT_BACKUP_RUNS, removeOldBackups } from '../state/backup'
+import { type Manifest, readManifest } from '../state/manifest'
+import { withSyncLock } from '../state/sync-lock'
+import { hasHome, resolveTargetHome } from '../state/target-home'
 import { type ResolvedWorkspace, resolveWorkspace } from '../workspaces/resolve-workspace'
 import { type AdoptInput, adoptSameFolders } from './adopt-folders'
 import { type ApplyResult, applyPlan } from './apply-plan'
-import { BACKUPS_DIR, KEPT_BACKUP_RUNS, removeOldBackups } from './backup'
 import {
   type CollectedSkill,
   enableCollected,
@@ -24,13 +27,10 @@ import {
   takeSkills,
   type WaitingSkill,
 } from './collect-skills'
-import { type Manifest, readManifest } from './manifest'
 import type { McpTarget } from './plan-mcp'
 import { planTarget, type TargetPlan } from './plan-target'
 import { prepareMcp } from './prepare-mcp'
 import { unknownTarget } from './sync-errors'
-import { withSyncLock } from './sync-lock'
-import { hasHome, resolveTargetHome } from './target-home'
 
 export interface SyncOptions {
   dryRun: boolean

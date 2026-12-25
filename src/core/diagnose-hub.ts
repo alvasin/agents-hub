@@ -3,7 +3,7 @@ import { readAutosyncStatus } from './autosync/read-autosync-status'
 import { type HubConfig, loadHubConfig } from './config/load-config'
 import type { HubContext } from './context'
 import { loadMachineSettings } from './machine-settings'
-import { readManifest } from './sync/manifest'
+import { readManifest } from './state/manifest'
 import { SKILL_BUILT_INTO_AGENT, syncHub, type TargetOutcome } from './sync/sync-hub'
 
 export type DiagnosticLevel = 'ok' | 'warn' | 'error'

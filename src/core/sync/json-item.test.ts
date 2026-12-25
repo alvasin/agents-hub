@@ -5,9 +5,9 @@ import type { DesiredEntry } from '../../adapters/agent-adapter'
 import { useTempDir } from '../../testing/temp-dir'
 import { createTestContext } from '../../testing/test-context'
 import type { HubContext } from '../context'
+import { BACKUPS_DIR, getBackupRunName } from '../state/backup'
+import { readManifest } from '../state/manifest'
 import { type ApplyOptions, applyPlan } from './apply-plan'
-import { BACKUPS_DIR, getBackupRunName } from './backup'
-import { readManifest } from './manifest'
 import { planTarget } from './plan-target'
 
 const tempDir = useTempDir('sync-json-item')

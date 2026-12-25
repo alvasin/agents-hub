@@ -5,7 +5,7 @@ import { inspectPath } from '../../platform/links/inspect'
 import type { Logger } from '../../platform/log/logger'
 import type { HubConfig } from '../config/load-config'
 import type { HubContext } from '../context'
-import { hasHome, resolveTargetHome } from '../sync/target-home'
+import { hasHome, resolveTargetHome } from '../state/target-home'
 import { findSkillFolders } from './find-skills'
 import type { SkillFolder } from './skill'
 

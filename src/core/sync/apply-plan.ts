@@ -13,11 +13,16 @@ import type { Logger } from '../../platform/log/logger'
 import { writeFileAtomic } from '../../platform/write-file-atomic'
 import type { HubContext } from '../context'
 import { type RunProgram, removeServer, writeServer } from '../mcp/server-store'
-import { BACKUPS_DIR, backupEntry, getBackupRunName } from './backup'
+import { BACKUPS_DIR, backupEntry, getBackupRunName } from '../state/backup'
+import {
+  type Manifest,
+  type ManifestEntry,
+  type McpServerRecord,
+  writeManifest,
+} from '../state/manifest'
+import { dropEntry, putEntry, setTargetHome } from '../state/manifest-updates'
 import type { ConflictKind } from './entry-state'
 import { removeJsonItem, writeJsonItem } from './json-item'
-import { type Manifest, type ManifestEntry, type McpServerRecord, writeManifest } from './manifest'
-import { dropEntry, putEntry, setTargetHome } from './manifest-updates'
 import type { CleanupOperation, Operation, PlacementOperation } from './operation'
 import type { McpTarget } from './plan-mcp'
 import type { TargetPlan } from './plan-target'

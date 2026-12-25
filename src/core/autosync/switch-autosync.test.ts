@@ -9,9 +9,9 @@ import { SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
 import { saveHubLocation } from '../hub-location'
 import { loadMachineSettings, saveMachineSettings } from '../machine-settings'
-import { MANIFEST_FILE, readManifest } from '../sync/manifest'
+import { MANIFEST_FILE, readManifest } from '../state/manifest'
+import { SYNC_LOCK_FILE } from '../state/sync-lock'
 import { syncHub } from '../sync/sync-hub'
-import { SYNC_LOCK_FILE } from '../sync/sync-lock'
 import { turnAutosyncOff, turnAutosyncOn } from './switch-autosync'
 
 const tempDir = useTempDir('switch')

@@ -14,7 +14,7 @@ import { useTempDir } from '../../testing/temp-dir'
 import { createTestContext } from '../../testing/test-context'
 import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
-import { readManifest } from '../sync/manifest'
+import { readManifest } from '../state/manifest'
 import { syncHub } from '../sync/sync-hub'
 import { importAgents } from './import-agents'
 

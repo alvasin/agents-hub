@@ -8,7 +8,7 @@ import { isAutosyncOn } from '../autosync/autosync-state'
 import { LOCAL_CONFIG_FILE, loadHubConfig, SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
 import { saveHubLocation } from '../hub-location'
-import { hasHome, resolveTargetHome } from '../sync/target-home'
+import { hasHome, resolveTargetHome } from '../state/target-home'
 import { type HookResult, hasGitRepository, installSyncHooks, removeSyncHooks } from './git-hooks'
 
 const INSTRUCTIONS_FILE = join('instructions', 'AGENTS.md')

@@ -9,7 +9,7 @@ import { LOCAL_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
 import { ejectAgents } from '../eject/eject-agents'
 import type { RunProgram } from '../mcp/server-store'
-import { MANIFEST_FILE, readManifest, writeManifest } from './manifest'
+import { MANIFEST_FILE, readManifest, writeManifest } from '../state/manifest'
 import { syncHub } from './sync-hub'
 
 const GITHUB = 'github: { command: npx, args: [server], env: { LEVEL: info } }'

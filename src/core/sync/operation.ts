@@ -1,4 +1,5 @@
 import type { DesiredEntry } from '../../adapters/agent-adapter'
+import type { ManifestEntry, McpServerRecord } from '../state/manifest'
 import type {
   ConflictKind,
   EntryState,
@@ -6,7 +7,6 @@ import type {
   Placement,
   PlacementKind,
 } from './entry-state'
-import type { ManifestEntry, McpServerRecord } from './manifest'
 
 export interface PlacementOperation {
   op: 'create' | 'update' | 'keep'

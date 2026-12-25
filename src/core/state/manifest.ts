@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { ignoreMissing } from '../../platform/ignore-missing'
 import { writeFileAtomic } from '../../platform/write-file-atomic'
-import { manifestInvalid } from './sync-errors'
+import { manifestInvalid } from './state-errors'
 
 export const MANIFEST_FILE = join('.hub', 'manifest.json')
 

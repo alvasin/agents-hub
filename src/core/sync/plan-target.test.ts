@@ -7,7 +7,7 @@ import { useTempDir } from '../../testing/temp-dir'
 import { testAdapter } from '../../testing/test-adapter'
 import { createTestContext, createTestLogger, type TestLogger } from '../../testing/test-context'
 import type { HubContext } from '../context'
-import { createEmptyManifest, type Manifest, type ManifestEntry } from './manifest'
+import { createEmptyManifest, type Manifest, type ManifestEntry } from '../state/manifest'
 import { planTarget } from './plan-target'
 
 const tempDir = useTempDir('sync-plan')

@@ -4,7 +4,7 @@ import { withLock } from '../../platform/lock'
 import { type HubConfig, loadHubConfig, type Target } from '../config/load-config'
 import type { PluginsConfig } from '../config/plugins-schema'
 import type { HubContext } from '../context'
-import { hasHome, resolveTargetHome } from '../sync/target-home'
+import { hasHome, resolveTargetHome } from '../state/target-home'
 import {
   type AgentPluginsState,
   type AgentProgram,

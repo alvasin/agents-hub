@@ -9,10 +9,10 @@ import { loadHubConfig } from '../config/load-config'
 import type { HubContext } from '../context'
 import { type HookResult, removeSyncHooks } from '../init/git-hooks'
 import { loadMachineSettings } from '../machine-settings'
+import { readManifest, writeManifest } from '../state/manifest'
+import { withSyncLock } from '../state/sync-lock'
 import { removeJsonItem } from '../sync/json-item'
-import { readManifest, writeManifest } from '../sync/manifest'
 import { selectTargets } from '../sync/sync-hub'
-import { withSyncLock } from '../sync/sync-lock'
 import { type EjectItem, type PlannedEntry, planHome } from './plan-eject'
 
 export interface EjectOptions {

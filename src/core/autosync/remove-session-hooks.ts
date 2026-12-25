@@ -1,15 +1,15 @@
 import { inspectPath } from '../../platform/links/inspect'
 import type { HubContext } from '../context'
-import { checkInsideHome } from '../sync/home-guard'
-import { readJsonItem, removeJsonItem } from '../sync/json-item'
+import { checkInsideHome } from '../state/home-guard'
 import {
   type ManifestEntry,
   type ManifestHome,
   type ManifestTarget,
   readManifest,
   writeManifest,
-} from '../sync/manifest'
-import { withSyncLock } from '../sync/sync-lock'
+} from '../state/manifest'
+import { withSyncLock } from '../state/sync-lock'
+import { readJsonItem, removeJsonItem } from '../sync/json-item'
 
 type JsonItemEntry = Extract<ManifestEntry, { kind: 'json-item' }>
 

@@ -7,9 +7,9 @@ import { useTempDir } from '../../testing/temp-dir'
 import { testAdapter } from '../../testing/test-adapter'
 import { createTestContext } from '../../testing/test-context'
 import type { HubContext } from '../context'
+import { BACKUPS_DIR, getBackupRunName } from '../state/backup'
+import { createEmptyManifest, type Manifest, readManifest, writeManifest } from '../state/manifest'
 import { type ApplyOptions, applyPlan } from './apply-plan'
-import { BACKUPS_DIR, getBackupRunName } from './backup'
-import { createEmptyManifest, type Manifest, readManifest, writeManifest } from './manifest'
 import { planTarget } from './plan-target'
 
 const tempDir = useTempDir('sync-apply')

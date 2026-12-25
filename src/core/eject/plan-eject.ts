@@ -4,11 +4,11 @@ import { GENERATED_MARKER } from '../../adapters/agent-files'
 import { HubError } from '../../platform/errors'
 import { inspectPath } from '../../platform/links/inspect'
 import type { HubContext } from '../context'
+import { checkInsideHome } from '../state/home-guard'
+import type { ManifestEntry, ManifestHome } from '../state/manifest'
 import { collectEntries } from '../sync/collect-entries'
 import { classifyEntry } from '../sync/entry-state'
-import { checkInsideHome } from '../sync/home-guard'
 import { readJsonItem } from '../sync/json-item'
-import type { ManifestEntry, ManifestHome } from '../sync/manifest'
 
 export type EjectChange =
   | 'copy-link'

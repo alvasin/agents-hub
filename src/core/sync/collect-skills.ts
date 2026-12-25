@@ -13,9 +13,9 @@ import {
   haveSameContent,
   scanAgents,
 } from '../skills/agent-folders'
+import { copyFolder } from '../skills/copy-folder'
 import type { Skill } from '../skills/skill'
-import { copyFolder } from './copy-folder'
-import type { Manifest } from './manifest'
+import type { Manifest } from '../state/manifest'
 
 // A skill the user installed into one agent, on its way to the hub.
 export interface CollectedSkill {
