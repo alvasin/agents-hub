@@ -6,6 +6,7 @@ import { hasGitRepository } from '../init/git-hooks'
 import {
   gitIdentityMissing,
   hubBranchMissing,
+  hubInsideRepository,
   hubNotGit,
   hubOperationInProgress,
   remoteHasSeveralUrls,
@@ -42,6 +43,23 @@ export async function assertHubRepository(hubDir: string): Promise<void> {
   if (!(await hasGitRepository(hubDir))) {
     throw hubNotGit(hubDir)
   }
+}
+
+// A new repository inside another one would confuse both.
+// existingDir is the hub or, while it does not exist yet, the closest folder above it.
+export async function assertOutsideRepository(hubDir: string, existingDir: string): Promise<void> {
+  let repositoryDir: string
+  try {
+    repositoryDir = (await runGit(['rev-parse', '--show-toplevel'], existingDir)).trim()
+  } catch (error) {
+    if (error instanceof ProcessError) {
+      return
+    }
+
+    throw error
+  }
+
+  throw hubInsideRepository(hubDir, repositoryDir)
 }
 
 export async function assertNoOperationInProgress(hubDir: string): Promise<void> {
@@ -146,15 +164,18 @@ export async function findCommonCommit(
   return (await runGitQuery(['merge-base', first, second], hubDir))?.trim()
 }
 
+export async function listRemoteBranches(hubDir: string): Promise<string[]> {
+  const args = ['for-each-ref', '--format=%(refname:lstrip=3)', 'refs/remotes/origin']
+
+  return (await runGit(args, hubDir)).split('\n').filter((branch) => branch !== '')
+}
+
 // A branch of the server that shares no history with the hub: a sign of someone else's repository.
 export async function findUnrelatedBranch(
   hubDir: string,
   head: string | undefined,
 ): Promise<string | undefined> {
-  const args = ['for-each-ref', '--format=%(refname:lstrip=3)', 'refs/remotes/origin']
-  const branches = (await runGit(args, hubDir)).split('\n').filter((branch) => branch !== '')
-
-  for (const branch of branches) {
+  for (const branch of await listRemoteBranches(hubDir)) {
     const ref = `refs/remotes/origin/${branch}`
     const isRelated =
       head !== undefined && (await findCommonCommit(hubDir, head, ref)) !== undefined

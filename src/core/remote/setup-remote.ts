@@ -7,8 +7,8 @@ import type { HubContext } from '../context'
 import { hasGitRepository, installSyncHooks } from '../init/git-hooks'
 import { createGitRepository } from '../init/git-repository'
 import { withSyncLock } from '../sync/sync-lock'
-import { asUnavailable, findOrigin } from './hub-repository'
-import { gitFailed, hubInsideRepository, remoteExists, remoteUrlHasPassword } from './remote-errors'
+import { assertOutsideRepository, asUnavailable, findOrigin } from './hub-repository'
+import { gitFailed, remoteExists, remoteUrlHasPassword } from './remote-errors'
 import {
   checkVisibility,
   hasPassword,
@@ -61,7 +61,7 @@ async function connectRemote(
   const config = await loadHubConfig(context)
   const hasRepository = await hasGitRepository(hubDir)
   if (!hasRepository) {
-    await assertOutsideRepository(hubDir)
+    await assertOutsideRepository(hubDir, hubDir)
   }
 
   const origin = hasRepository ? await findOrigin(hubDir) : undefined
@@ -90,22 +90,6 @@ async function connectRemote(
   }
 
   return { url, visibility, created }
-}
-
-// A new repository inside another one would confuse both.
-async function assertOutsideRepository(hubDir: string): Promise<void> {
-  let repositoryDir: string
-  try {
-    repositoryDir = (await runGit(['rev-parse', '--show-toplevel'], hubDir)).trim()
-  } catch (error) {
-    if (error instanceof ProcessError) {
-      return
-    }
-
-    throw error
-  }
-
-  throw hubInsideRepository(hubDir, repositoryDir)
 }
 
 async function checkVisibilityNow(

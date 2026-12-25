@@ -14,6 +14,7 @@ import { hasGitRepository } from '../core/init/git-hooks'
 import { createGitRepository } from '../core/init/git-repository'
 import { findInstalledAgents, hasHubConfig, initHub } from '../core/init/init-hub'
 import { loadMachineSettings } from '../core/machine-settings'
+import { cloneHub } from '../core/remote/clone-hub'
 import { AGENTS_HUB_SKILL } from '../core/skills/builtin-skills'
 import { syncHub } from '../core/sync/sync-hub'
 import { HubError } from '../platform/errors'
@@ -32,6 +33,8 @@ import {
 import { getOwnCommand } from './own-command'
 import { reportError } from './run-command'
 
+export const DEFAULT_HUB_DIR = '~/agents-hub'
+
 const BACKGROUND_SYNC_QUESTION =
   'Turn on autosync? It syncs after every change, runs in the background and starts with the system. Turn it off any time: agents-hub settings autosync off'
 const HOOK_SYNC_QUESTION =
@@ -47,7 +50,12 @@ export async function runOnboarding(io: CliIo, options: GlobalOptions): Promise<
     'Welcome to agents-hub',
   )
 
-  const folder = await io.prompts.text('Hub folder', { defaultValue: '~/agents-hub' })
+  const start = await selectStart(io)
+  if (start === undefined) {
+    return cancelSetup(io)
+  }
+
+  const folder = await io.prompts.text('Hub folder', { defaultValue: DEFAULT_HUB_DIR })
   if (folder === undefined) {
     return cancelSetup(io)
   }
@@ -55,7 +63,14 @@ export async function runOnboarding(io: CliIo, options: GlobalOptions): Promise<
   const context = await createCliContext({ ...options, hub: folder }, io)
   const { hubDir } = context
 
-  if (await hasHubConfig(hubDir)) {
+  if (start.kind === 'clone') {
+    const isCloned = await cloneExisting(io, context, start.url, options)
+    if (!isCloned) {
+      return false
+    }
+
+    await initHub(context)
+  } else if (await hasHubConfig(hubDir)) {
     io.stdout('Found an existing hub.')
     await initHub(context)
   } else {
@@ -109,6 +124,47 @@ export async function runOnboarding(io: CliIo, options: GlobalOptions): Promise<
     ],
     'Setup complete',
   )
+  return true
+}
+
+type SetupStart = { kind: 'local' } | { kind: 'clone'; url: string }
+
+async function selectStart(io: CliIo): Promise<SetupStart | undefined> {
+  const choice = await io.prompts.select('Do you already have a hub on another computer?', [
+    { value: 'local', label: 'No, set up a hub here', hint: 'a new one or a folder you have' },
+    { value: 'clone', label: 'Yes, connect it', hint: 'by the address of its git repository' },
+  ])
+  if (choice === undefined) {
+    return undefined
+  }
+  if (choice !== 'clone') {
+    return { kind: 'local' }
+  }
+
+  const url = await io.prompts.text('Address of the git repository')
+
+  return url === undefined ? undefined : { kind: 'clone', url: url.trim() }
+}
+
+// No spinner: git may ask for a password in the terminal.
+async function cloneExisting(
+  io: CliIo,
+  context: HubContext,
+  url: string,
+  options: GlobalOptions,
+): Promise<boolean> {
+  try {
+    await cloneHub(context, url, { cwd: io.cwd, canPrompt: true })
+  } catch (error) {
+    if (!(error instanceof HubError)) {
+      throw error
+    }
+
+    reportError(io, error, options)
+    return false
+  }
+
+  io.stdout(`Cloned the hub into ${context.hubDir}.`)
   return true
 }
 
