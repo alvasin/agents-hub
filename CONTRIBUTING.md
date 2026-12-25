@@ -17,6 +17,8 @@ pnpm test:e2e           # run the built CLI in a temporary home (needs pnpm buil
 
 Install the git hooks once with `pnpm hooks` (lefthook): before a commit Biome checks and fixes the staged files and `pnpm typecheck` runs, the commit message is checked by commitlint, and before a push `pnpm test` runs in parallel with `pnpm build` and `pnpm test:e2e`. CI runs the full set of checks on Linux and Windows. macOS is left out for now because its runners stay in the queue too long.
 
+`pnpm lint` also guards the layers in `src/`: imports go one way, `cli → core → adapters / platform`, and one against that direction fails the check. Import cycles fail it too. The rules are `noRestrictedImports` and `noImportCycles` in `biome.json`.
+
 ### The agents-hub skill
 
 `skills/agents-hub/SKILL.md` is shipped with the package and teaches AI agents to use the CLI. When a change adds, renames or removes a command or option, or changes behavior the skill describes, update the skill in the same pull request. `src/cli/agents-hub-skill.test.ts` checks that every command and option the skill mentions exists, and that every command is either described there or listed in `LEFT_OUT_COMMANDS` on purpose.
