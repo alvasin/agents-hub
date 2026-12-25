@@ -17,12 +17,15 @@ export type EjectChange =
   | 'keep-copy'
   | 'forget-adopted'
   | 'forget-missing'
+  | 'keep-mcp-server'
   | 'user-modified'
   | 'unreadable-json'
 
 export interface EjectItem {
   targetId: string
   path: string
+  // Set when the entry is an MCP server inside the file.
+  server?: string
   change: EjectChange
 }
 
@@ -41,7 +44,9 @@ export async function planHome(
   { home, entries }: ManifestHome,
   context: HubContext,
 ): Promise<PlannedEntry[]> {
-  checkInsideHome(targetId, home, entries)
+  // A server is only forgotten, and its file may lie next to the home.
+  const changedEntries = entries.filter((entry) => entry.kind !== 'mcp-server')
+  checkInsideHome(targetId, home, changedEntries)
   const planned: PlannedEntry[] = []
 
   for (const entry of entries) {
@@ -62,6 +67,10 @@ async function planEntry(
     item: { targetId, path, change: action.kind },
     action,
   })
+
+  if (entry.kind === 'mcp-server') {
+    return { item: { targetId, path, server: entry.name, change: 'keep-mcp-server' } }
+  }
 
   if (entry.kind === 'adopted') {
     return keep('forget-adopted')

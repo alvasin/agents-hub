@@ -3,7 +3,7 @@ import { hashText } from '../../platform/hash'
 import type { OsAdapter } from '../../platform/os/os-adapter'
 import type { DiskEntry, EntryInput } from './collect-entries'
 import { isSameItem } from './json-item'
-import type { ManifestEntry } from './manifest'
+import type { PathEntry } from './manifest'
 
 // The desired entry can be put in place, or already is. "ours" means the manifest lists it.
 export type PlacementKind =
@@ -17,7 +17,13 @@ export type PlacementKind =
 
 // Something the hub must not touch is in the way. The kind doubles as the skip reason.
 export type ConflictKind =
-  'user-modified' | 'foreign-dir' | 'foreign-link' | 'foreign-broken-link' | 'unreadable-json'
+  | 'user-modified'
+  | 'foreign-dir'
+  | 'foreign-link'
+  | 'foreign-broken-link'
+  | 'foreign-server'
+  | 'unreadable-json'
+  | 'unreadable-config'
 
 // The hub created it, but it is no longer desired.
 // An adopted original that is no longer desired is released: it stays on disk, only the record goes.
@@ -38,7 +44,7 @@ export interface Conflict {
 export interface Leftover {
   group: 'leftover'
   kind: LeftoverKind
-  recorded: ManifestEntry
+  recorded: PathEntry
 }
 
 export type EntryState = Placement | Conflict | Leftover
@@ -139,7 +145,7 @@ function classifyForeign(
 
 function classifyOurs(
   desired: DesiredEntry,
-  recorded: ManifestEntry,
+  recorded: PathEntry,
   disk: DiskEntry,
   isSamePath: IsSamePath,
 ): EntryState {
@@ -164,7 +170,7 @@ function classifyOurs(
 }
 
 function classifyLeftover(
-  recorded: ManifestEntry,
+  recorded: PathEntry,
   disk: DiskEntry,
   isSamePath: IsSamePath,
 ): EntryState {
@@ -184,7 +190,7 @@ function classifyLeftover(
 }
 
 // True when the disk still holds exactly what the hub wrote.
-function isUntouched(recorded: ManifestEntry, disk: DiskEntry, isSamePath: IsSamePath): boolean {
+function isUntouched(recorded: PathEntry, disk: DiskEntry, isSamePath: IsSamePath): boolean {
   switch (recorded.kind) {
     case 'file':
       return disk.kind === 'file' && disk.hash === recorded.hash
@@ -220,6 +226,6 @@ function conflict(kind: ConflictKind, path: string): Conflict {
   return { group: 'conflict', kind, path }
 }
 
-function leftover(kind: LeftoverKind, recorded: ManifestEntry): Leftover {
+function leftover(kind: LeftoverKind, recorded: PathEntry): Leftover {
   return { group: 'leftover', kind, recorded }
 }

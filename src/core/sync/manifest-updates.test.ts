@@ -33,7 +33,12 @@ describe('manifest updates', () => {
   it('drops an entry and leaves the original manifest untouched', () => {
     const original = manifestWithLink()
 
-    const updated = dropEntry(original, 'codex', '/home/.codex/skills/seo', isSamePath)
+    const updated = dropEntry(
+      original,
+      'codex',
+      { kind: 'link', path: '/home/.codex/skills/seo', target: '/hub/skills/seo' },
+      isSamePath,
+    )
 
     expect(updated.targets.codex?.entries).toEqual([])
     expect(original.targets.codex?.entries).toHaveLength(1)

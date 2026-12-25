@@ -22,8 +22,9 @@ import type { ApplyResult } from '../core/sync/apply-plan'
 import type { CollectedSkill } from '../core/sync/collect-skills'
 import type { ConflictKind } from '../core/sync/entry-state'
 import type { Manifest } from '../core/sync/manifest'
-import type { Operation, PlacementOperation } from '../core/sync/operation'
+import type { CleanupOperation, Operation, PlacementOperation } from '../core/sync/operation'
 import type { TargetPlan } from '../core/sync/plan-target'
+import { MCP_AGENT_UNSUPPORTED, MCP_SERVER_UNSUPPORTED } from '../core/sync/prepare-mcp'
 import { SKILL_BUILT_INTO_AGENT, type TargetOutcome } from '../core/sync/sync-hub'
 import type { ColorRole, Theme } from './theme'
 
@@ -38,7 +39,9 @@ const CONFLICT_TEXT = {
   'foreign-dir': 'a folder that the hub did not create',
   'foreign-link': 'a link to another place that the hub did not create',
   'foreign-broken-link': 'a broken link that the hub did not create',
+  'foreign-server': 'the agent already has its own MCP server with this name',
   'unreadable-json': 'not valid JSON, fix the file and run sync again',
+  'unreadable-config': 'the config of the agent cannot be read, fix the file and run sync again',
 } satisfies Record<ConflictKind, string>
 
 export function renderSync(outcomes: TargetOutcome[], theme: Theme): string[] {
@@ -54,12 +57,14 @@ export function renderSync(outcomes: TargetOutcome[], theme: Theme): string[] {
           `${theme.accent(outcome.plan.targetId)} ${theme.muted(`(${outcome.plan.home})`)}`,
           ...renderCollected(outcome.collected, 'collect', theme),
           ...renderPending(outcome.plan, theme),
+          ...renderMcpNotices(outcome.notices, theme),
         )
         break
       case 'applied':
         lines.push(
           ...renderApplied(outcome.plan, outcome.result, theme),
           ...renderCollected(outcome.collected, 'collected', theme),
+          ...renderMcpNotices(outcome.notices, theme),
         )
         break
     }
@@ -160,6 +165,7 @@ export function renderStatus(
     lines.push(...renderCollected(outcome.collected, 'collect', theme))
     lines.push(...renderPending(plan, theme))
     lines.push(...renderShippedSkills(outcome.notices, theme))
+    lines.push(...renderMcpNotices(outcome.notices, theme))
 
     const copies = manifest.targets[plan.targetId]?.entries.filter((entry) => entry.kind === 'copy')
     for (const copy of copies ?? []) {
@@ -219,6 +225,12 @@ function renderShippedSkills(notices: AdapterNotice[], theme: Theme): string[] {
   return notices
     .filter((notice) => notice.code === SKILL_BUILT_INTO_AGENT)
     .map((notice) => theme.muted(`  ${notice.message}`))
+}
+
+function renderMcpNotices(notices: AdapterNotice[], theme: Theme): string[] {
+  return notices
+    .filter(({ code }) => code === MCP_SERVER_UNSUPPORTED || code === MCP_AGENT_UNSUPPORTED)
+    .map((notice) => theme.warning(`  ${notice.message}`))
 }
 
 const DIAGNOSTIC_ROLE = {
@@ -281,12 +293,12 @@ function renderApplied(plan: TargetPlan, result: ApplyResult, theme: Theme): str
   for (const skipped of result.skipped) {
     lines.push(
       theme.warning(
-        `  left as is: ${relative(plan.home, skipped.path)}, ${CONFLICT_TEXT[skipped.reason]}`,
+        `  left as is: ${describePlace(skipped, plan.home)}, ${CONFLICT_TEXT[skipped.reason]}`,
       ),
     )
   }
   for (const failure of result.failures) {
-    lines.push(theme.error(`  failed: ${relative(plan.home, failure.path)}: ${failure.error}`))
+    lines.push(theme.error(`  failed: ${describePlace(failure, plan.home)}: ${failure.error}`))
   }
 
   return lines
@@ -314,13 +326,13 @@ function describePending(operation: Operation, home: string, theme: Theme): stri
       return undefined
     case 'skip':
       return theme.warning(
-        `  left as is: ${relative(home, operation.path)}, ${CONFLICT_TEXT[operation.reason]}`,
+        `  left as is: ${describePlace(operation, home)}, ${CONFLICT_TEXT[operation.reason]}`,
       )
     case 'remove':
-      return `  ${theme.error('remove')} ${relative(home, operation.entry.path)}`
+      return `  ${theme.error('remove')} ${describeEntry(operation.entry, home)}`
     case 'create':
     case 'update': {
-      const path = relative(home, operation.entry.path)
+      const path = describeEntry(operation.entry, home)
       if (operation.backup) {
         return `  ${theme.success(operation.op)} ${path} ${theme.muted('(the current file goes to backups)')}`
       }
@@ -328,6 +340,23 @@ function describePending(operation: Operation, home: string, theme: Theme): stri
       return `  ${theme.success(operation.op)} ${path}`
     }
   }
+}
+
+function describeEntry(
+  entry: PlacementOperation['entry'] | CleanupOperation['entry'],
+  home: string,
+): string {
+  const server = entry.kind === 'mcp-server' ? entry.name : undefined
+
+  return describePlace({ path: entry.path, server }, home)
+}
+
+function describePlace({ path, server }: { path: string; server?: string }, home: string): string {
+  if (server === undefined) {
+    return relative(home, path)
+  }
+
+  return `MCP server ${server}`
 }
 
 function describeCount(count: number | undefined, label: string): string | undefined {
@@ -447,6 +476,7 @@ const EJECT_CHANGE_TEXT = {
   'rewrite-file': 'make instructions standalone',
   'remove-json-item': 'remove hub hook',
   'keep-copy': 'keep existing copy',
+  'keep-mcp-server': 'keep MCP server',
   'forget-adopted': 'keep adopted original',
   'forget-missing': 'forget missing entry',
   'user-modified': 'keep user-modified entry',
@@ -455,7 +485,8 @@ const EJECT_CHANGE_TEXT = {
 
 export function renderEjectItems(items: EjectItem[], theme: Theme): string[] {
   return items.map(
-    (item) => `  ${item.targetId}: ${EJECT_CHANGE_TEXT[item.change]}: ${theme.muted(item.path)}`,
+    (item) =>
+      `  ${item.targetId}: ${EJECT_CHANGE_TEXT[item.change]}: ${theme.muted(item.server ?? item.path)}`,
   )
 }
 

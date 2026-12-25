@@ -2,8 +2,9 @@ import type { DesiredEntry } from '../../adapters/agent-adapter'
 import { hashDirectory, hashFile } from '../../platform/hash'
 import { inspectPath, type PathState } from '../../platform/links/inspect'
 import type { OsAdapter } from '../../platform/os/os-adapter'
+import { isSameAddress } from './entry-address'
 import { type JsonItemState, readJsonItem } from './json-item'
-import type { ManifestEntry } from './manifest'
+import type { PathEntry } from './manifest'
 
 // What is on disk now. Files and our copies also carry a hash of their content; a JSON file
 // with an item of ours carries the state of that item.
@@ -13,7 +14,7 @@ export type DiskEntry = PathState & { hash?: string; json?: JsonItemState }
 export interface WantedInput {
   path: string
   desired: DesiredEntry
-  recorded?: ManifestEntry
+  recorded?: PathEntry
   disk: DiskEntry
 }
 
@@ -21,7 +22,7 @@ export interface WantedInput {
 export interface LeftoverInput {
   path: string
   desired?: undefined
-  recorded: ManifestEntry
+  recorded: PathEntry
   disk: DiskEntry
 }
 
@@ -30,7 +31,7 @@ export type EntryInput = WantedInput | LeftoverInput
 // The only place where planning reads the disk.
 export async function collectEntries(
   desired: DesiredEntry[],
-  recorded: ManifestEntry[],
+  recorded: PathEntry[],
   isSamePath: OsAdapter['isSamePath'],
 ): Promise<EntryInput[]> {
   const inputs: EntryInput[] = []
@@ -53,10 +54,10 @@ export async function collectEntries(
 
 // Removes the found entry from the list, so what is left are entries no longer desired.
 function takeMatchingEntry(
-  entries: ManifestEntry[],
+  entries: PathEntry[],
   wanted: DesiredEntry,
   isSamePath: OsAdapter['isSamePath'],
-): ManifestEntry | undefined {
+): PathEntry | undefined {
   const index = entries.findIndex((entry) => isSameAddress(entry, wanted, isSamePath))
   if (index === -1) {
     return undefined
@@ -67,26 +68,9 @@ function takeMatchingEntry(
   return match
 }
 
-// One JSON file can hold several items of ours, so an item is found by its marker too: an item
-// recorded under an old marker is then left over and removed, not left behind in the file.
-function isSameAddress(
-  recorded: ManifestEntry,
-  wanted: DesiredEntry,
-  isSamePath: OsAdapter['isSamePath'],
-): boolean {
-  if (!isSamePath(recorded.path, wanted.path)) {
-    return false
-  }
-  if (recorded.kind === 'json-item' && wanted.kind === 'json-item') {
-    return recorded.marker === wanted.marker
-  }
-
-  return true
-}
-
 async function readDiskEntry(
-  wanted: DesiredEntry | ManifestEntry,
-  recorded: ManifestEntry | undefined,
+  wanted: DesiredEntry | PathEntry,
+  recorded: PathEntry | undefined,
 ): Promise<DiskEntry> {
   const { path } = wanted
   const state = await inspectPath(path)

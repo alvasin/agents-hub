@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 ## [Unreleased]
 
+### Added
+
+- MCP servers: describe a server once under `mcp` in `agents-hub.local.yaml`, and `sync` adds it to Claude Code and Codex in the form each of them understands. A server you added to an agent yourself, or changed there, is never overwritten. `status`, `sync` and `doctor` say when an agent cannot take a server. Claude Code servers are changed with its own `claude mcp` command.
+
 ## [0.4.0] - 2026-12-25
 
 ### Added

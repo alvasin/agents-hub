@@ -1,6 +1,8 @@
 // Contract between the core and agent adapters. Adapters only describe what should be in the
 // agent's home; the core compares it with the disk, builds a plan and applies it.
 
+import type { McpSupport } from './mcp-support'
+
 export interface AgentAdapter {
   id: string
   defaultHome: string
@@ -12,6 +14,8 @@ export interface AgentAdapter {
   readsSkillsOf?: string[]
   // Where import looks for what the user already has, relative to the home.
   importLayout: ImportLayout
+  // Absent while the hub cannot give this agent MCP servers.
+  mcp?: McpSupport
   desiredState(context: TargetContext): DesiredEntry[]
   // Setup advice for doctor; the core stays unaware of agent-specific rules.
   notices?(context: TargetContext): AdapterNotice[]

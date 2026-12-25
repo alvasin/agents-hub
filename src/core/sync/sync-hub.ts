@@ -6,6 +6,7 @@ import type { CreateLink } from '../../platform/links/link-directory'
 import { isAutosyncOn } from '../autosync/autosync-state'
 import { type HubConfig, loadHubConfig, type Target } from '../config/load-config'
 import type { HubContext } from '../context'
+import type { RunProgram } from '../mcp/server-store'
 import { findAgentSkillFolders } from '../skills/agent-skills'
 import { restoreBuiltinSkills } from '../skills/builtin-skills'
 import { findHubSkills } from '../skills/hub-skills'
@@ -24,7 +25,9 @@ import {
   type WaitingSkill,
 } from './collect-skills'
 import { type Manifest, readManifest } from './manifest'
+import type { McpTarget } from './plan-mcp'
 import { planTarget, type TargetPlan } from './plan-target'
+import { prepareMcp } from './prepare-mcp'
 import { unknownTarget } from './sync-errors'
 import { withSyncLock } from './sync-lock'
 import { hasHome, resolveTargetHome } from './target-home'
@@ -37,6 +40,7 @@ export interface SyncOptions {
   isAutomatic?: boolean
   now: Date
   createLink?: CreateLink
+  runProgram?: RunProgram
 }
 
 interface OutcomeBase {
@@ -55,6 +59,7 @@ export type TargetOutcome =
 
 interface ReadyTarget extends AdoptInput {
   kind: 'ready'
+  mcp?: McpTarget
   notices: AdapterNotice[]
   collected: CollectedSkill[]
   waiting: WaitingSkill[]
@@ -240,15 +245,18 @@ async function prepareTargets(
       isAutoSync: config.sync.auto,
     }
     const desired = adapter.desiredState(targetContext)
+    const mcp = prepareMcp(adapter, home, config.mcp, context)
     const notices = [
       ...(adapter.notices?.(targetContext) ?? []),
       ...shippedSkills.map((skill) => createShippedSkillNotice(skill.name, target.id)),
+      ...mcp.notices,
     ]
     prepared.push({
       kind: 'ready',
       targetId: target.id,
       home,
       desired,
+      mcp: mcp.target,
       notices,
       pendingDirs,
       collected: collected.filter((skill) => skill.targetId === target.id),
@@ -306,9 +314,9 @@ async function planTargets(
       continue
     }
 
-    const { targetId, home, desired, notices, collected, waiting } = target
+    const { targetId, home, desired, mcp, notices, collected, waiting } = target
     const adopted = await adoptSameFolders(target, manifest, context)
-    const plan = await planTarget(targetId, home, desired, adopted, context)
+    const plan = await planTarget(targetId, home, desired, adopted, context, mcp)
     outcomes.push({ kind: 'planned', plan, notices, collected, waiting })
   }
 
@@ -330,10 +338,10 @@ async function applyTargets(
       continue
     }
 
-    const { targetId, home, desired, notices, collected, waiting } = target
+    const { targetId, home, desired, mcp, notices, collected, waiting } = target
     const adopted = await adoptSameFolders(target, manifest, context)
-    const plan = await planTarget(targetId, home, desired, adopted, context)
-    const applied = await applyPlan(plan, adopted, context, options)
+    const plan = await planTarget(targetId, home, desired, adopted, context, mcp)
+    const applied = await applyPlan(plan, adopted, context, { ...options, mcp })
     manifest = applied.manifest
     outcomes.push({ kind: 'applied', plan, result: applied.result, notices, collected, waiting })
   }

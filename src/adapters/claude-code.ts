@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import type { AgentAdapter, DesiredEntry, TargetContext } from './agent-adapter'
 import { importInstructions, instructionEntries, skillLinkEntries } from './agent-files'
+import { claudeCodeMcp } from './claude-code-mcp'
 
 // No hub path in the command: Claude Code runs it through Git Bash, PowerShell or sh, and each
 // quotes differently. The CLI finds the hub saved by init. The exec form ("args") cannot
@@ -17,6 +18,7 @@ export const claudeCodeAdapter: AgentAdapter = {
     skillsDir: 'skills',
     agentSkillsDirs: ['skills/synced'],
   },
+  mcp: claudeCodeMcp,
   desiredState: (context) => [
     ...instructionEntries(context, 'CLAUDE.md', importInstructions),
     ...skillLinkEntries(context, join(context.home, 'skills')),

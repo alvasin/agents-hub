@@ -37,14 +37,18 @@ export function startBuiltCli(homeDir: string, args: string[]): StartedCli {
   return { process: child, readOutput: () => output }
 }
 
-export function runBuiltCli(homeDir: string, args: string[]): CliResult {
+export function runBuiltCli(
+  homeDir: string,
+  args: string[],
+  environment: NodeJS.ProcessEnv = {},
+): CliResult {
   if (!existsSync(CLI_FILE)) {
     throw new Error(`${CLI_FILE} is missing: run "pnpm build" first`)
   }
 
   const result = spawnSync(process.execPath, [CLI_FILE, ...args], {
     cwd: homeDir,
-    env: createEnvironment(homeDir),
+    env: { ...createEnvironment(homeDir), ...environment },
     encoding: 'utf8',
   })
   if (result.error !== undefined) {

@@ -12,25 +12,32 @@ import {
 import type { Logger } from '../../platform/log/logger'
 import { writeFileAtomic } from '../../platform/write-file-atomic'
 import type { HubContext } from '../context'
+import { type RunProgram, removeServer, writeServer } from '../mcp/server-store'
 import { BACKUPS_DIR, backupEntry, getBackupRunName } from './backup'
 import type { ConflictKind } from './entry-state'
 import { removeJsonItem, writeJsonItem } from './json-item'
-import { type Manifest, type ManifestEntry, writeManifest } from './manifest'
+import { type Manifest, type ManifestEntry, type McpServerRecord, writeManifest } from './manifest'
 import { dropEntry, putEntry, setTargetHome } from './manifest-updates'
 import type { CleanupOperation, Operation, PlacementOperation } from './operation'
+import type { McpTarget } from './plan-mcp'
 import type { TargetPlan } from './plan-target'
 
 export interface ApplyResult {
   done: Array<PlacementOperation | CleanupOperation>
   copies: Array<{ path: string; reason: string }>
-  skipped: Array<{ path: string; reason: ConflictKind }>
-  failures: Array<{ path: string; error: string }>
+  // The server is set when the entry is an MCP server inside the file.
+  skipped: Array<{ path: string; server?: string; reason: ConflictKind }>
+  failures: Array<{ path: string; server?: string; error: string }>
 }
 
 export interface ApplyOptions {
   now: Date
   // Replaces the system call in tests that need a link to fail.
   createLink?: CreateLink
+  // Replaces the start of an agent's command in tests.
+  runProgram?: RunProgram
+  // Present when the plan may change MCP servers.
+  mcp?: McpTarget
 }
 
 // Everything one target's apply step works with, so helpers do not take long parameter lists.
@@ -73,7 +80,8 @@ export async function applyPlan(
 
 async function applyOperation(session: ApplySession, operation: Operation): Promise<void> {
   if (operation.op === 'skip') {
-    session.result.skipped.push({ path: operation.path, reason: operation.reason })
+    const { path, server, reason } = operation
+    session.result.skipped.push({ path, server, reason })
     return
   }
 
@@ -85,6 +93,7 @@ async function applyOperation(session: ApplySession, operation: Operation): Prom
   }
 
   const { path } = operation.entry
+  const server = operation.entry.kind === 'mcp-server' ? operation.entry.name : undefined
 
   try {
     switch (operation.op) {
@@ -100,7 +109,7 @@ async function applyOperation(session: ApplySession, operation: Operation): Prom
   } catch (error) {
     const message = describeError(error)
     session.log.error(`${operation.op} ${path} failed: ${message}`)
-    session.result.failures.push({ path, error: message })
+    session.result.failures.push({ path, server, error: message })
     return
   }
 
@@ -110,6 +119,13 @@ async function applyOperation(session: ApplySession, operation: Operation): Prom
 
 async function applyPlacement(session: ApplySession, operation: PlacementOperation): Promise<void> {
   const { entry } = operation
+
+  if (entry.kind === 'mcp-server') {
+    await placeServer(session, entry, operation.op === 'update')
+    recordEntry(session, entry)
+    session.log.info(`${operation.op} MCP server ${entry.name} in ${entry.path}`)
+    return
+  }
 
   // The JSON file is the user's: it is edited in place, never cleared.
   const isJsonItem = entry.kind === 'json-item'
@@ -135,12 +151,7 @@ async function applyCleanup(session: ApplySession, operation: CleanupOperation):
   }
 
   const { targetId } = session.plan
-  session.manifest = dropEntry(
-    session.manifest,
-    targetId,
-    entry.path,
-    session.context.os.isSamePath,
-  )
+  session.manifest = dropEntry(session.manifest, targetId, entry, session.context.os.isSamePath)
 }
 
 // Removes what stands at the path before an update. Foreign files and adopted originals get a backup.
@@ -204,6 +215,28 @@ async function placeEntry(session: ApplySession, entry: DesiredEntry): Promise<M
   return { kind: 'copy', path: entry.path, target: entry.target, hash }
 }
 
+async function placeServer(
+  session: ApplySession,
+  { name }: McpServerRecord,
+  isReplacement: boolean,
+): Promise<void> {
+  const { store, definitions } = getMcpTarget(session)
+  const definition = definitions.get(name)
+  if (definition === undefined) {
+    throw new Error(`MCP server "${name}" is planned but not described`)
+  }
+
+  await writeServer(store, name, definition, isReplacement, session.options.runProgram)
+}
+
+function getMcpTarget({ options, plan }: ApplySession): McpTarget {
+  if (options.mcp === undefined) {
+    throw new Error(`The plan of "${plan.targetId}" has MCP servers but no place for them`)
+  }
+
+  return options.mcp
+}
+
 async function removeEntry(session: ApplySession, entry: ManifestEntry): Promise<void> {
   switch (entry.kind) {
     case 'file':
@@ -221,11 +254,16 @@ async function removeEntry(session: ApplySession, entry: ManifestEntry): Promise
     case 'json-item':
       await removeJsonItem(entry)
       return
+    case 'mcp-server':
+      await removeServer(getMcpTarget(session).store, entry.name, session.options.runProgram)
+      return
   }
 }
 
-function describeKeptEntry(entry: DesiredEntry): ManifestEntry {
+function describeKeptEntry(entry: DesiredEntry | McpServerRecord): ManifestEntry {
   switch (entry.kind) {
+    case 'mcp-server':
+      return entry
     case 'file':
       return { kind: 'file', path: entry.path, hash: hashText(entry.content) }
     case 'link':

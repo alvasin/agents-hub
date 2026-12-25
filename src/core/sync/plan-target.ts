@@ -3,8 +3,15 @@ import type { HubContext } from '../context'
 import { collectEntries } from './collect-entries'
 import { classifyEntry } from './entry-state'
 import { checkInsideHome } from './home-guard'
-import type { Manifest, ManifestEntry, ManifestTarget } from './manifest'
+import type {
+  Manifest,
+  ManifestEntry,
+  ManifestTarget,
+  McpServerRecord,
+  PathEntry,
+} from './manifest'
 import { type Operation, toOperation } from './operation'
+import { type McpTarget, planMcpServers } from './plan-mcp'
 
 export interface TargetPlan {
   targetId: string
@@ -20,6 +27,7 @@ export async function planTarget(
   desired: DesiredEntry[],
   manifest: Manifest,
   context: HubContext,
+  mcp?: McpTarget,
 ): Promise<TargetPlan> {
   const log = context.logger.child('sync')
   const { isSamePath } = context.os
@@ -39,10 +47,13 @@ export async function planTarget(
     recorded = previous.entries
   }
 
-  // A manifest edited by hand must not make the hub remove something outside the home.
-  checkInsideHome(targetId, home, recorded)
+  const recordedServers = recorded.filter(isMcpServer)
+  const recordedPaths = recorded.filter(isPathEntry)
 
-  const inputs = await collectEntries(desired, recorded, isSamePath)
+  // A manifest edited by hand must not make the hub remove something outside the home.
+  checkInsideHome(targetId, home, recordedPaths)
+
+  const inputs = await collectEntries(desired, recordedPaths, isSamePath)
   const operations = inputs.map((input) => {
     const state = classifyEntry(input, isSamePath)
     log.debug(`${input.path}: ${state.group} ${state.kind}`)
@@ -50,10 +61,23 @@ export async function planTarget(
     return toOperation(state)
   })
 
+  // The adapter names the file with servers, so the manifest cannot point the hub elsewhere.
+  if (mcp !== undefined) {
+    operations.push(...(await planMcpServers(mcp, recordedServers, isSamePath)))
+  }
+
   const plan: TargetPlan = { targetId, home, operations }
   if (hasHomeChanged) {
     plan.leftBehind = previous
   }
 
   return plan
+}
+
+function isMcpServer(entry: ManifestEntry): entry is McpServerRecord {
+  return entry.kind === 'mcp-server'
+}
+
+function isPathEntry(entry: ManifestEntry): entry is PathEntry {
+  return entry.kind !== 'mcp-server'
 }
