@@ -61,16 +61,7 @@ export function renderPushPreview(preview: PushPreview, theme: Theme): string[] 
   if (unpushedCommits > 0) {
     lines.push(`commits made earlier and not sent yet: ${unpushedCommits}`)
   }
-  for (const { path, change } of files.slice(0, MAX_LISTED_FILES)) {
-    lines.push(`  ${theme[CHANGE_ROLE[change]](change.padEnd(7))} ${path}`)
-  }
-  if (files.length > MAX_LISTED_FILES) {
-    lines.push(
-      theme.muted(
-        `  and ${files.length - MAX_LISTED_FILES} more, "push --dry-run --json" lists all`,
-      ),
-    )
-  }
+  lines.push(...renderFileChanges(files, '"push --dry-run --json" lists all', theme))
 
   for (const finding of [...problems, ...secrets]) {
     lines.push(theme.error(`  ! ${describeFinding(finding)}`))
@@ -84,6 +75,18 @@ export function renderPushPreview(preview: PushPreview, theme: Theme): string[] 
         'This repository is public. The check finds known kinds of secrets, not all of them.',
       ),
     )
+  }
+
+  return lines
+}
+
+export function renderFileChanges(files: FileChange[], hint: string, theme: Theme): string[] {
+  const lines = files
+    .slice(0, MAX_LISTED_FILES)
+    .map(({ path, change }) => `  ${theme[CHANGE_ROLE[change]](change.padEnd(7))} ${path}`)
+
+  if (files.length > MAX_LISTED_FILES) {
+    lines.push(theme.muted(`  and ${files.length - MAX_LISTED_FILES} more, ${hint}`))
   }
 
   return lines

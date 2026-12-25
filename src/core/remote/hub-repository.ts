@@ -263,6 +263,33 @@ export async function listUnpushedMessages(
   })
 }
 
+// Files git tracks that differ from the last commit, staged or not.
+export async function listUncommittedFiles(hubDir: string): Promise<string[]> {
+  const output = await runGit(
+    [
+      ...['--no-optional-locks', 'status', '--porcelain=v1', '-z', '--no-renames'],
+      ...['--untracked-files=no', '--ignore-submodules=dirty'],
+    ],
+    hubDir,
+  )
+  const statusLength = 'XY '.length
+
+  return splitByNul(output).map((entry) => entry.slice(statusLength))
+}
+
+// Ignored files included. A nested git clone is one entry, its folder.
+export async function listUntrackedFiles(hubDir: string): Promise<string[]> {
+  const output = await runGit(['ls-files', '--others', '-z'], hubDir)
+
+  return splitByNul(output).map((path) => path.replace(/\/$/, ''))
+}
+
+export async function listUnmergedFiles(hubDir: string): Promise<string[]> {
+  const output = await runGit(['diff', '--name-only', '--diff-filter=U', '-z'], hubDir)
+
+  return [...new Set(splitByNul(output))]
+}
+
 // Entries are "<commit>", then pairs of ":<modes> <ids> <status>" and a path.
 // A merge has one more colon, mode and id for each extra parent.
 function parseRawLog(output: string): CommittedFile[] {

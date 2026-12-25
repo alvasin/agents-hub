@@ -120,10 +120,11 @@ agents-hub/
 | `skills <action>` | List, enable, disable, keep or remove skills in a workspace          |
 | `remote setup`    | Connect the hub to an existing git repository                        |
 | `push`            | Check the hub for secrets, commit it and send it to that repository  |
+| `pull`            | Get the changes of another computer from it and sync the agents      |
 | `settings`        | Show or change this computer's settings, such as autosync            |
 | `eject`           | Make agents independent of the hub                                   |
 
-`sync`, `import`, `update`, `eject`, `remote setup` and `push` take `--dry-run`, and every command takes `--json` for scripts. Run `agents-hub <command> --help` for all options.
+`sync`, `import`, `update`, `eject`, `remote setup`, `push` and `pull` take `--dry-run`, and every command takes `--json` for scripts. Run `agents-hub <command> --help` for all options.
 
 In a terminal, `agents-hub` with no command opens a menu, and a command without its argument asks for it. `--no-interactive`, `--json`, CI and pipes turn the prompts off.
 
@@ -209,7 +210,7 @@ agents-hub push --dry-run   # what would be sent
 agents-hub push             # commit and send
 ```
 
-git signs you in as usual: with Git Credential Manager, `gh auth login` or an ssh key. Put no password or token into the address. `push` sends the current branch. If the server has commits you do not have yet, your changes are committed on this computer but not sent: run `git pull` in the hub and push again.
+git signs you in as usual: with Git Credential Manager, `gh auth login` or an ssh key. Put no password or token into the address. `push` sends the current branch. If the server has commits you do not have yet, your changes are committed on this computer but not sent: run `agents-hub pull` and push again.
 
 Before anything leaves your computer, `push` checks:
 
@@ -218,6 +219,27 @@ Before anything leaves your computer, `push` checks:
 - **Files of this computer**: `.hub/` and `agents-hub.local.yaml` are never sent. Nested git clones are left out with a warning.
 
 The check knows common kinds of secrets, not all of them, so look at the list before you push. It does not use the proxy from your git settings; behind a proxy, set `HTTPS_PROXY` and `NODE_USE_ENV_PROXY=1`.
+
+#### Another computer
+
+Clone the repository there once, register the folder and connect the agents:
+
+```sh
+git clone https://github.com/you/my-hub.git ~/agents-hub
+agents-hub init ~/agents-hub
+agents-hub sync
+```
+
+`init` also copies the skills and instructions the agents of that computer already have into the hub. From then on, get what the other computer pushed:
+
+```sh
+agents-hub pull --dry-run   # what would come
+agents-hub pull             # get it and sync the agents
+```
+
+- Changes made on both computers are merged. If they conflict, the merge is cancelled, the hub stays as it was and `pull` names the files.
+- Uncommitted changes are never overwritten. When they are in the way, `pull` stops and names them: `agents-hub push` commits them, then pull again.
+- With autosync off, `pull` changes only the hub and leaves the agents to `agents-hub sync`.
 
 ### Settings
 

@@ -9,6 +9,7 @@ import { registerDoctorCommand } from './commands/doctor'
 import { registerEjectCommand } from './commands/eject'
 import { registerImportCommand } from './commands/import'
 import { registerInitCommand } from './commands/init'
+import { registerPullCommand } from './commands/pull'
 import { registerPushCommand } from './commands/push'
 import { registerRemoteCommand } from './commands/remote'
 import { registerRemoveCommand } from './commands/remove'
@@ -55,6 +56,7 @@ export function createProgram(
   registerDoctorCommand(program, io, setExitCode)
   registerRemoteCommand(program, io, setExitCode)
   registerPushCommand(program, io, setExitCode)
+  registerPullCommand(program, io, setExitCode)
   registerSettingsCommand(program, io, setExitCode)
 
   program.allowExcessArguments().action(async () => {
