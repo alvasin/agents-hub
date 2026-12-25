@@ -1,38 +1,12 @@
 import { parse, stringify, type TomlTable } from 'smol-toml'
 import type { McpDefinition } from '../../adapters/mcp-support'
-import { hashDefinition } from './definition-hash'
 
 export function parseToml(text: string): TomlTable {
   return parse(text, { integersAsBigInt: 'asNeeded' })
 }
 
-// Replaces the tables of one server, or removes them when there is no definition. The rest of
-// the text, comments included, stays as it is.
-//
-// One mistake in config.toml breaks the whole Codex, not just this server. So the text is parsed
-// before and after the edit, and an edit that changes anything else is refused.
-export function setTomlServer(
-  text: string,
-  serversKey: string,
-  name: string,
-  definition: McpDefinition | undefined,
-): string {
-  const expected = parseToml(text)
-  setServer(expected, serversKey, name, definition)
-
-  const edited = editText(text, serversKey, name, definition)
-
-  const isAsExpected = hashParsed(edited, serversKey) === hashDocument(expected, serversKey)
-  if (!isAsExpected) {
-    throw new Error(
-      `Cannot change the server "${name}" without touching other settings, the file is left as is`,
-    )
-  }
-
-  return edited
-}
-
-function editText(
+// Replaces the tables of one server. The rest of the text, comments included, stays as it is.
+export function editToml(
   text: string,
   serversKey: string,
   name: string,
@@ -97,7 +71,7 @@ function cutServer(
   return { before: before.join('\n'), after: after.join('\n') }
 }
 
-// A line inside a multi-line string may look like a header too. Then the check in setTomlServer
+// A line inside a multi-line string may look like a header too. Then the check in setServer
 // refuses the edit.
 function parseHeader(line: string): TomlTable | undefined {
   if (!line.trimStart().startsWith('[')) {
@@ -113,37 +87,9 @@ function parseHeader(line: string): TomlTable | undefined {
 
 function isServerHeader(header: TomlTable, serversKey: string, name: string): boolean {
   const servers = header[serversKey]
-
-  return isTable(servers) && Object.hasOwn(servers, name)
-}
-
-function setServer(
-  document: TomlTable,
-  serversKey: string,
-  name: string,
-  definition: McpDefinition | undefined,
-): void {
-  const current = document[serversKey]
-  const servers = isTable(current) ? current : {}
-
-  if (definition === undefined) {
-    delete servers[name]
-  } else {
-    servers[name] = definition as TomlTable
+  if (typeof servers !== 'object') {
+    return false
   }
 
-  document[serversKey] = servers
-}
-
-function hashParsed(text: string, serversKey: string): string {
-  return hashDocument(parseToml(text), serversKey)
-}
-
-// The table of servers comes and goes with its last server, so an empty one means none.
-function hashDocument(document: TomlTable, serversKey: string): string {
-  return hashDefinition({ [serversKey]: {}, ...document })
-}
-
-function isTable(value: unknown): value is TomlTable {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+  return Object.hasOwn(servers, name)
 }

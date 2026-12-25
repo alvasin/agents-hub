@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { parseToml, setTomlServer } from './edit-toml'
+import { parseToml } from './edit-toml'
+import { setServer } from './set-server'
 
 const USER_CONFIG = `# my settings
 model = "gpt" # the fast one
@@ -15,14 +16,14 @@ command = "mine"
 const github = { command: 'npx', args: ['-y', 'server'], env: { LEVEL: 'info' } }
 
 function set(text: string, definition?: Record<string, unknown>, name = 'github'): string {
-  return setTomlServer(text, 'mcp_servers', name, definition)
+  return setServer(text, { kind: 'toml-file', serversKey: 'mcp_servers' }, name, definition)
 }
 
 function readServer(text: string, name = 'github'): unknown {
   return (parseToml(text).mcp_servers as Record<string, unknown> | undefined)?.[name]
 }
 
-describe('setTomlServer', () => {
+describe('a server in a TOML file', () => {
   it('adds a server and leaves the text before it byte for byte', () => {
     const edited = set(USER_CONFIG, github)
 

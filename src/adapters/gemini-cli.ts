@@ -7,12 +7,14 @@ import {
   skillLinkEntries,
 } from './agent-files'
 import { agentsSharedAdapter } from './agents-shared'
+import { geminiCliMcp } from './gemini-cli-mcp'
 
 export const geminiCliAdapter: AgentAdapter = {
   id: 'gemini-cli',
   defaultHome: '~/.gemini',
   readsSkillsOf: [agentsSharedAdapter.id],
   importLayout: { instructionsFile: 'GEMINI.md', skillsDir: 'skills' },
+  mcp: geminiCliMcp,
   desiredState: (context) => [
     ...instructionEntries(context, 'GEMINI.md', composeInstructions),
     ...skillLinkEntries(context, join(context.home, 'skills')),

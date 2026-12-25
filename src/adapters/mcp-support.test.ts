@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest'
 import { getOsAdapter } from '../platform/os/os-adapter'
 import { claudeCodeMcp } from './claude-code-mcp'
 import { codexMcp } from './codex-mcp'
+import { copilotCliMcp } from './copilot-cli-mcp'
+import { geminiCliMcp } from './gemini-cli-mcp'
 import type { McpServer } from './mcp-support'
+import { opencodeMcp } from './opencode-mcp'
 
 const homeDir = join('/users', 'me')
 
@@ -52,6 +55,69 @@ describe('Codex MCP servers', () => {
     ['an sse server', remote({ transport: 'sse' })],
   ])('refuses %s', (_case, server) => {
     expect(codexMcp.translate(server).kind).toBe('unsupported')
+  })
+})
+
+describe('Gemini CLI MCP servers', () => {
+  it('keeps variables for Gemini CLI to read', () => {
+    expect(geminiCliMcp.translate(stdio({ args: ['${A}'], env: { T: '${T}' } }))).toEqual({
+      kind: 'supported',
+      definition: { command: 'npx', args: ['${A}'], env: { T: '${T}' } },
+    })
+    expect(geminiCliMcp.translate(remote({ transport: 'sse' }))).toEqual({
+      kind: 'supported',
+      definition: { type: 'sse', url: 'https://x.test', headers: {} },
+    })
+  })
+
+  it('refuses plain text that Gemini CLI would take for a variable', () => {
+    expect(geminiCliMcp.translate(stdio({ args: ['pa$word'] })).kind).toBe('unsupported')
+    expect(geminiCliMcp.translate(remote({ headers: { A: '$B' } })).kind).toBe('unsupported')
+  })
+})
+
+describe('Copilot CLI MCP servers', () => {
+  it('allows every tool of a server and keeps variables', () => {
+    expect(copilotCliMcp.translate(stdio({ env: { T: '${T}' } }))).toEqual({
+      kind: 'supported',
+      definition: { type: 'local', command: 'npx', args: [], env: { T: '${T}' }, tools: ['*'] },
+    })
+    expect(copilotCliMcp.translate(remote({ headers: { A: 'Bearer ${T}' } }))).toEqual({
+      kind: 'supported',
+      definition: {
+        type: 'http',
+        url: 'https://x.test',
+        headers: { A: 'Bearer ${T}' },
+        tools: ['*'],
+      },
+    })
+  })
+
+  it('refuses a variable in a url and plain text that looks like a variable', () => {
+    expect(copilotCliMcp.translate(remote({ url: 'https://x.test/${T}' })).kind).toBe('unsupported')
+    expect(copilotCliMcp.translate(stdio({ args: ['pa$word'] })).kind).toBe('unsupported')
+  })
+})
+
+describe('OpenCode MCP servers', () => {
+  it('writes variables in the form of OpenCode', () => {
+    expect(opencodeMcp.translate(stdio({ args: ['--k=${K}'], env: { T: '${T}' } }))).toEqual({
+      kind: 'supported',
+      definition: {
+        type: 'local',
+        command: ['npx', '--k={env:K}'],
+        environment: { T: '{env:T}' },
+      },
+    })
+    expect(opencodeMcp.translate(remote({ headers: { A: 'Bearer ${T}' } }))).toEqual({
+      kind: 'supported',
+      definition: { type: 'remote', url: 'https://x.test', headers: { A: 'Bearer {env:T}' } },
+    })
+  })
+
+  it('refuses sse and text that OpenCode would replace', () => {
+    expect(opencodeMcp.translate(remote({ transport: 'sse' })).kind).toBe('unsupported')
+    expect(opencodeMcp.translate(stdio({ args: ['{file:~/.key}'] })).kind).toBe('unsupported')
   })
 })
 

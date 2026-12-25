@@ -1,10 +1,15 @@
 import { readFile, realpath, stat } from 'node:fs/promises'
-import type { CommandMcpStore, McpDefinition, McpStore } from '../../adapters/mcp-support'
+import type {
+  CommandMcpStore,
+  FileMcpStore,
+  McpDefinition,
+  McpStore,
+} from '../../adapters/mcp-support'
 import { ignoreMissing } from '../../platform/ignore-missing'
 import { ProcessError, runProcess } from '../../platform/run-process'
 import { writeFileAtomic } from '../../platform/write-file-atomic'
 import { hashDefinition } from './definition-hash'
-import { parseToml, setTomlServer } from './edit-toml'
+import { isTable, parseConfig, setServer } from './set-server'
 
 export type RunProgram = typeof runProcess
 
@@ -12,26 +17,47 @@ export type McpServersState =
   { kind: 'readable'; servers: Map<string, unknown> } | { kind: 'unreadable' }
 
 export async function readServers(store: McpStore): Promise<McpServersState> {
-  const text = await readFile(store.path, 'utf8').catch(ignoreMissing)
-  if (text === undefined) {
-    return { kind: 'readable', servers: new Map() }
-  }
-
   try {
-    const document: unknown = store.kind === 'toml-file' ? parseToml(text) : JSON.parse(text)
-    if (!isObject(document)) {
-      return { kind: 'unreadable' }
+    const own = await readTable(store.path, [store.serversKey], store.kind)
+    const servers = new Map(Object.entries(own))
+
+    const overriddenBy = store.kind === 'json-with-command' ? [] : (store.overriddenBy ?? [])
+    for (const { path, keys } of overriddenBy) {
+      const others = await readTable(path, keys, store.kind)
+      for (const [name, definition] of Object.entries(others)) {
+        // Wrapped, so it never equals a definition of the hub and counts as the user's.
+        servers.set(name, { overriddenBy: definition })
+      }
     }
 
-    const servers = document[store.serversKey] ?? {}
-    if (isObject(servers)) {
-      return { kind: 'readable', servers: new Map(Object.entries(servers)) }
-    }
+    return { kind: 'readable', servers }
   } catch {
-    // Reported as unreadable below.
+    return { kind: 'unreadable' }
+  }
+}
+
+async function readTable(
+  path: string,
+  keys: string[],
+  kind: McpStore['kind'],
+): Promise<Record<string, unknown>> {
+  const text = await readFile(path, 'utf8').catch(ignoreMissing)
+  if (text === undefined) {
+    return {}
   }
 
-  return { kind: 'unreadable' }
+  let table: unknown = kind === 'json-with-command' ? JSON.parse(text) : parseConfig(kind, text)
+  for (const key of keys) {
+    if (!isTable(table)) {
+      break
+    }
+    table = table[key] ?? {}
+  }
+  if (!isTable(table)) {
+    throw new Error(`${path} has something else in place of servers`)
+  }
+
+  return table
 }
 
 export async function writeServer(
@@ -41,8 +67,8 @@ export async function writeServer(
   isReplacement: boolean,
   runProgram: RunProgram = runProcess,
 ): Promise<void> {
-  if (store.kind === 'toml-file') {
-    await editTomlFile(store.path, store.serversKey, name, definition)
+  if (store.kind !== 'json-with-command') {
+    await editFile(store, name, definition)
     return
   }
 
@@ -61,26 +87,25 @@ export async function removeServer(
   name: string,
   runProgram: RunProgram = runProcess,
 ): Promise<void> {
-  if (store.kind === 'toml-file') {
-    await editTomlFile(store.path, store.serversKey, name, undefined)
+  if (store.kind !== 'json-with-command') {
+    await editFile(store, name, undefined)
     return
   }
 
   await runStoreCommand(store, store.getRemoveArgs(name), runProgram)
 }
 
-async function editTomlFile(
-  path: string,
-  serversKey: string,
+async function editFile(
+  store: FileMcpStore,
   name: string,
   definition: McpDefinition | undefined,
 ): Promise<void> {
   // The file may be a link into a dotfiles folder: the link stays, its target changes.
-  const realPath = (await realpath(path).catch(ignoreMissing)) ?? path
+  const realPath = (await realpath(store.path).catch(ignoreMissing)) ?? store.path
   const text = (await readFile(realPath, 'utf8').catch(ignoreMissing)) ?? ''
   const stats = await stat(realPath).catch(ignoreMissing)
 
-  const edited = setTomlServer(text, serversKey, name, definition)
+  const edited = setServer(text, store, name, definition)
 
   // The file may hold tokens, so a private one must not become readable to others.
   const mode = stats === undefined ? 0o600 : stats.mode & 0o777
@@ -131,8 +156,4 @@ async function checkSaved(
   if (!isSame) {
     throw new Error(`"${store.program}" did not save the server as described, see ${store.path}`)
   }
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
