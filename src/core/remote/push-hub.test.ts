@@ -1,4 +1,12 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HubError } from '../../platform/errors'
@@ -120,6 +128,21 @@ describe('pushHub', { timeout: GIT_TEST_TIMEOUT }, () => {
   it('sends commits made by hand when there are no other changes', async () => {
     await connectFolder()
     await commitAll()
+
+    expect(await push()).toMatchObject({ kind: 'pushed', pushedCommits: 1 })
+  })
+
+  it('sees a change that keeps the size and the time of the file', async () => {
+    const skillFile = join(hubDir, 'skills', 'seo', 'SKILL.md')
+    const moment = new Date('2026-12-01T10:00:00Z')
+    await connectFolder()
+    await git('config', 'core.trustctime', 'false')
+    utimesSync(skillFile, moment, moment)
+    await commitAll()
+    await push()
+
+    writeHub('skills/seo/SKILL.md', '# SEO\n')
+    utimesSync(skillFile, moment, moment)
 
     expect(await push()).toMatchObject({ kind: 'pushed', pushedCommits: 1 })
   })
