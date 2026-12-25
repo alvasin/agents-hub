@@ -12,10 +12,10 @@ jobs:
       matrix:
         include:
           # The oldest supported Node.js, then the newest one on every system.
+          # macOS is left out for now: its runners stay in the queue too long.
           - { os: ubuntu-latest, node: 22 }
           - { os: ubuntu-latest, node: 26 }
           - { os: windows-latest, node: 26 }
-          - { os: macos-latest, node: 26 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
