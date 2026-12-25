@@ -1,21 +1,21 @@
 import { forgetSkill, setBuiltinSkills, setSourceSkills } from '../config/edit-config'
 import type { HubContext } from '../context'
-import { describeSource } from '../sources/restore-sources'
-import { readManifest } from '../state/manifest'
-import { moveToBackup } from '../state/move-to-backup'
-import { withSyncLock } from '../state/sync-lock'
-import { type SyncAfterChange, syncAfterChange } from '../sync/sync-after-change'
-import { type AgentSkillFolder, scanAgents } from './agent-folders'
-import { findSourceSkills } from './hub-skills'
-import { getSkills, type HubSkills } from './manage-skills'
-import type { Skill } from './skill'
+import { type AgentSkillFolder, scanAgents } from '../skills/agent-folders'
+import { getSkills, type HubSkills } from '../skills/get-skills'
+import { findSourceSkills } from '../skills/hub-skills'
+import type { Skill } from '../skills/skill'
 import {
   type BackedUpFolder,
   findOwnHubFolder,
   type HubFolder,
   moveAgentFolders,
-} from './skill-backups'
-import { removalNotConfirmed, skillUnknown, sourceWouldBeEmpty } from './skill-errors'
+} from '../skills/skill-backups'
+import { removalNotConfirmed, skillUnknown, sourceWouldBeEmpty } from '../skills/skill-errors'
+import { describeSource } from '../sources/restore-sources'
+import { readManifest } from '../state/manifest'
+import { moveToBackup } from '../state/move-to-backup'
+import { withSyncLock } from '../state/sync-lock'
+import { type SyncAfterChange, syncAfterChange } from '../sync/sync-after-change'
 
 // How the skill leaves the hub, checked before anything changes.
 type HubRemoval =

@@ -1,4 +1,4 @@
-import type { SkillRemoval } from '../../core/skills/remove-skill'
+import type { SkillRemoval } from '../../core/changes/remove-skill'
 import type { BackedUpFolder } from '../../core/skills/skill-backups'
 import type { AgentCopy, AgentCopyReason, LibrarySkill } from '../../core/skills/skill-library'
 import type { Theme } from './theme'

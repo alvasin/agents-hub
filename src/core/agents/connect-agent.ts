@@ -1,4 +1,4 @@
-import { isAutosyncOn } from '../autosync/autosync-state'
+import { chooseContent, listSkillChoices, type SkillChoice } from '../changes/keep-skill'
 import { duplicateTarget } from '../config/config-errors'
 import { addTarget, removeTargets } from '../config/edit-config'
 import { type HubConfig, loadHubConfig, SHARED_CONFIG_FILE } from '../config/load-config'
@@ -7,8 +7,8 @@ import { importAgents } from '../import/import-agents'
 import type { ImportPlan } from '../import/import-plan'
 import { pickInstructions, planImport } from '../import/plan-import'
 import { hasGitRepository, installSyncHooks } from '../init/git-hooks'
-import { chooseContent, listSkillChoices, type SkillChoice } from '../skills/keep-skill'
-import { getSkills } from '../skills/manage-skills'
+import { isAutosyncOn } from '../machine-settings'
+import { getSkills } from '../skills/get-skills'
 import type { BackedUpFolder } from '../skills/skill-backups'
 import {
   type AgentCopyReason,

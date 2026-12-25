@@ -11,7 +11,7 @@ import {
 } from '../../testing/two-agent-hub'
 import type { HubContext } from '../context'
 import { syncHub } from '../sync/sync-hub'
-import { getSkills } from './manage-skills'
+import { getSkills } from './get-skills'
 import { findSkillLibrary } from './skill-library'
 
 const tempDir = useTempDir('skill-library')

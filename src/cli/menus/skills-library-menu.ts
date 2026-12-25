@@ -1,5 +1,5 @@
 import type { HubContext } from '../../core/context'
-import { getSkills } from '../../core/skills/manage-skills'
+import { getSkills } from '../../core/skills/get-skills'
 import {
   canChooseContent,
   findSkillLibrary,

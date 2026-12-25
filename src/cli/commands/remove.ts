@@ -1,5 +1,5 @@
 import type { Command } from 'commander'
-import { removeSource } from '../../core/sources/manage-sources'
+import { removeSource } from '../../core/changes/manage-sources'
 import { hasFailedSync } from '../../core/sync/sync-after-change'
 import { toSyncJson } from '../output/sync-output'
 import type { CliIo } from '../runtime/cli-io'

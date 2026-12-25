@@ -1,14 +1,15 @@
 import type { Command } from 'commander'
-import type { HubContext } from '../../core/context'
-import { loadMachineSettings } from '../../core/machine-settings'
-import { type AgentSkill, findAgentSkills } from '../../core/skills/agent-skills'
-import { findSkillChoices, keepSkill } from '../../core/skills/keep-skill'
-import { getSkills, setSkillsEnabled } from '../../core/skills/manage-skills'
+import { setSkillsEnabled } from '../../core/changes/enable-skills'
+import { findSkillChoices, keepSkill } from '../../core/changes/keep-skill'
 import {
   planSkillRemoval,
   removeSkill,
   type SkillRemovalPlan,
-} from '../../core/skills/remove-skill'
+} from '../../core/changes/remove-skill'
+import type { HubContext } from '../../core/context'
+import { loadMachineSettings } from '../../core/machine-settings'
+import { type AgentSkill, findAgentSkills } from '../../core/skills/agent-skills'
+import { getSkills } from '../../core/skills/get-skills'
 import { findSkillLibrary } from '../../core/skills/skill-library'
 import { hasFailedSync } from '../../core/sync/sync-after-change'
 import { HubError } from '../../platform/errors'

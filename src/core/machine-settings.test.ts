@@ -5,6 +5,7 @@ import { getOsAdapter } from '../platform/os/os-adapter'
 import { useTempDir } from '../testing/temp-dir'
 import {
   getMachineSettingsFile,
+  isAutosyncOn,
   loadMachineSettings,
   type SettingsLookup,
   saveMachineSettings,
@@ -47,3 +48,27 @@ describe('machine settings', () => {
     await expect(loadMachineSettings(lookup)).rejects.toMatchObject({ code: 'SETTINGS_INVALID' })
   })
 })
+
+describe('isAutosyncOn', () => {
+  it('follows sync.auto until a choice is made on this computer', async () => {
+    expect(await isAutosyncOn(configWith(true), lookup)).toBe(true)
+    expect(await isAutosyncOn(configWith(false), lookup)).toBe(false)
+
+    await saveMachineSettings({ isDebug: true }, lookup)
+
+    expect(await isAutosyncOn(configWith(true), lookup)).toBe(true)
+    expect(await isAutosyncOn(configWith(false), lookup)).toBe(false)
+  })
+
+  it('prefers the choice made on this computer', async () => {
+    await saveMachineSettings({ isDebug: false, isAutosyncOn: false }, lookup)
+    expect(await isAutosyncOn(configWith(true), lookup)).toBe(false)
+
+    await saveMachineSettings({ isDebug: false, isAutosyncOn: true }, lookup)
+    expect(await isAutosyncOn(configWith(false), lookup)).toBe(true)
+  })
+})
+
+function configWith(auto: boolean) {
+  return { sync: { auto } }
+}

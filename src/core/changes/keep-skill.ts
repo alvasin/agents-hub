@@ -4,17 +4,22 @@ import { inspectPath } from '../../platform/links/inspect'
 import { resolvePath } from '../../platform/paths'
 import { addToWorkspace } from '../config/edit-config'
 import type { HubContext } from '../context'
+import { type AgentSkillFolder, scanAgents } from '../skills/agent-folders'
+import { copyFolder } from '../skills/copy-folder'
+import { getSkills, type HubSkills } from '../skills/get-skills'
+import type { Skill } from '../skills/skill'
+import { type BackedUpFolder, findOwnHubFolder, moveAgentFolders } from '../skills/skill-backups'
+import {
+  noLocalFolder,
+  nothingToChoose,
+  skillChoiceUnknown,
+  skillUnknown,
+} from '../skills/skill-errors'
+import { canChooseContent, findSkillLibrary } from '../skills/skill-library'
 import { readManifest } from '../state/manifest'
 import { copyToBackup } from '../state/move-to-backup'
 import { withSyncLock } from '../state/sync-lock'
 import { type SyncAfterChange, syncAfterChange } from '../sync/sync-after-change'
-import { type AgentSkillFolder, scanAgents } from './agent-folders'
-import { copyFolder } from './copy-folder'
-import { getSkills, type HubSkills } from './manage-skills'
-import type { Skill } from './skill'
-import { type BackedUpFolder, findOwnHubFolder, moveAgentFolders } from './skill-backups'
-import { noLocalFolder, nothingToChoose, skillChoiceUnknown, skillUnknown } from './skill-errors'
-import { canChooseContent, findSkillLibrary } from './skill-library'
 
 const HUB_CHOICE = 'hub'
 
