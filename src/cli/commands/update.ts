@@ -1,11 +1,13 @@
 import type { Command } from 'commander'
 import { updateSources } from '../../core/sources/manage-sources'
+import { hasFailedSync } from '../../core/sync/sync-after-change'
 import { renderSourceUpdates } from '../output/sources-output'
-import { hasFailures, renderSync } from '../output/sync-output'
+import { toSyncJson } from '../output/sync-output'
 import type { CliIo } from '../runtime/cli-io'
 import { createCliContext } from '../runtime/create-context'
-import { showSummary, withSpinner } from '../runtime/feedback'
+import { withSpinner } from '../runtime/feedback'
 import { EXIT_ERROR, EXIT_OK, runCommand } from '../runtime/run-command'
+import { showSync } from '../runtime/show-sync'
 
 const UPDATE_PROGRESS = {
   start: 'Updating sources',
@@ -38,29 +40,22 @@ export function registerUpdateCommand(
         const context = await createCliContext(options, io)
         const isDryRun = options.dryRun === true
         const query = args[0] === undefined ? undefined : String(args[0])
-        const { updates, outcomes } = await withSpinner(
+        const { updates, sync } = await withSpinner(
           io,
           options,
           isDryRun ? CHECK_PROGRESS : UPDATE_PROGRESS,
           () => updateSources(context, { query, dryRun: isDryRun, now: io.now() }),
-          (result) => hasFailures(result.outcomes),
+          (result) => hasFailedSync(result.sync),
         )
 
         if (options.json === true) {
-          io.stdout(JSON.stringify({ updates, targets: outcomes }, null, 2))
+          io.stdout(JSON.stringify({ updates, ...toSyncJson(sync) }, null, 2))
         } else {
-          showSummary(
-            io,
-            options,
-            [
-              ...renderSourceUpdates(updates, isDryRun, io.theme),
-              ...renderSync(outcomes, io.theme),
-            ],
-            isDryRun ? 'Plan' : 'Update',
-          )
+          const changes = renderSourceUpdates(updates, isDryRun, io.theme)
+          showSync(io, options, sync, isDryRun ? 'Plan' : 'Update', changes)
         }
 
-        if (hasFailures(outcomes)) {
+        if (hasFailedSync(sync)) {
           return EXIT_ERROR
         }
 

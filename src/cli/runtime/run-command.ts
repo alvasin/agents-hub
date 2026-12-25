@@ -42,8 +42,7 @@ export function reportError(io: CliIo, error: HubError, options: GlobalOptions):
   }
 
   if (options.json === true) {
-    const { code, message, details } = error
-    io.stdout(JSON.stringify({ error: { code, message, details } }, null, 2))
+    io.stdout(JSON.stringify({ error }, null, 2))
     return
   }
 

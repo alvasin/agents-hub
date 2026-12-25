@@ -5,13 +5,14 @@ import type { HubContext } from '../../core/context'
 import { getSkills } from '../../core/skills/manage-skills'
 import { findSkillLibrary, type LibrarySkill } from '../../core/skills/skill-library'
 import { readManifest } from '../../core/state/manifest'
+import { hasFailedTargets } from '../../core/sync/sync-after-change'
 import { syncHub } from '../../core/sync/sync-hub'
 import { renderAutosyncStatus } from '../output/autosync-output'
 import { renderLibrarySummary, toLibraryJson } from '../output/skill-library-output'
 import { renderStatus } from '../output/sync-output'
 import type { CliIo } from '../runtime/cli-io'
 import { createCliContext } from '../runtime/create-context'
-import { EXIT_OK, runCommand } from '../runtime/run-command'
+import { EXIT_ERROR, EXIT_OK, runCommand } from '../runtime/run-command'
 
 interface WorkspaceLibrary {
   workspace: string
@@ -51,7 +52,7 @@ export function registerStatusCommand(
           io.stdout(renderAutosyncStatus(autosync))
         }
 
-        return EXIT_OK
+        return hasFailedTargets(outcomes) ? EXIT_ERROR : EXIT_OK
       }),
     )
 }

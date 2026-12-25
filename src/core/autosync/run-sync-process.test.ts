@@ -47,6 +47,22 @@ describe('runSyncProcess', () => {
     expect(invalid).toEqual({ kind: 'failed', message: 'bad config' })
   })
 
+  it('reports an agent that could not be synced', async () => {
+    const run = await runScript(
+      printing(
+        {
+          targets: [
+            { kind: 'applied', result: { done: [], failures: [] } },
+            { kind: 'failed', targetId: 'codex', error: { code: 'CODE', message: 'no file' } },
+          ],
+        },
+        1,
+      ),
+    )
+
+    expect(run).toEqual({ kind: 'failed', message: 'codex: no file' })
+  })
+
   it('reports a crash and a tool that is gone', async () => {
     const crashed = await runScript('throw new Error("boom")')
     const missing = await runSyncProcess(

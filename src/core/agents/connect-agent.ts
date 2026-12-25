@@ -17,7 +17,7 @@ import {
   type LibrarySkill,
 } from '../skills/skill-library'
 import { readManifest } from '../state/manifest'
-import { syncHub, type TargetOutcome } from '../sync/sync-hub'
+import { type SyncAfterChange, syncAfterChange } from '../sync/sync-after-change'
 
 export interface SkillQuestion {
   name: string
@@ -46,7 +46,7 @@ export interface ConnectOptions {
 
 export interface Connection {
   backups: BackedUpFolder[]
-  outcomes: TargetOutcome[]
+  sync: SyncAfterChange
 }
 
 // Reads only: the agent is added to the config in memory.
@@ -130,9 +130,7 @@ export async function connectAgent(
     backups.push(...(await chooseContent(context, workspace, name, from, now)))
   }
 
-  const outcomes = await syncHub(context, { dryRun: false, targetIds: [], now })
-
-  return { backups, outcomes }
+  return { backups, sync: await syncAfterChange(context, now) }
 }
 
 function checkNotConnected(config: HubConfig, agentId: string): void {

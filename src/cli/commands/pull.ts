@@ -2,8 +2,7 @@ import type { Command } from 'commander'
 import type { HubContext } from '../../core/context'
 import { pullHub, type SyncAfterPull, syncAfterPull } from '../../core/remote/pull-hub'
 import {
-  describeFailedSync,
-  hasFailedSync,
+  hasFailedPullSync,
   renderPullOutcome,
   renderSyncAfterPull,
   toPullJson,
@@ -14,6 +13,7 @@ import { showSummary, withSpinner } from '../runtime/feedback'
 import type { GlobalOptions } from '../runtime/global-options'
 import { isInteractive } from '../runtime/interaction'
 import { EXIT_ERROR, EXIT_OK, runCommand } from '../runtime/run-command'
+import { showFailedSync } from '../runtime/show-sync'
 
 const SYNC_PROGRESS = {
   start: 'Syncing agents',
@@ -53,7 +53,7 @@ export function registerPullCommand(
           io.stdout(JSON.stringify(toPullJson(outcome, sync), null, 2))
         }
 
-        return hasFailedSync(sync) ? EXIT_ERROR : EXIT_OK
+        return hasFailedPullSync(sync) ? EXIT_ERROR : EXIT_OK
       }),
     )
 }
@@ -68,14 +68,14 @@ async function syncAgents(
     options,
     SYNC_PROGRESS,
     () => syncAfterPull(context, io.now()),
-    hasFailedSync,
+    hasFailedPullSync,
   )
   if (options.json === true) {
     return sync
   }
 
   if (sync.kind === 'failed') {
-    io.stderr(`${io.theme.error('error:')} ${describeFailedSync(sync.error)}`)
+    showFailedSync(io, sync.error)
   } else {
     showSummary(io, options, renderSyncAfterPull(sync, io.theme), 'Sync')
   }

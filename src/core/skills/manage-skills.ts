@@ -3,7 +3,7 @@ import { setWorkspaceSkills } from '../config/edit-config'
 import { type HubConfig, loadHubConfig } from '../config/load-config'
 import type { HubContext } from '../context'
 import { type RestoredSource, restoreSources } from '../sources/restore-sources'
-import { syncHub, type TargetOutcome } from '../sync/sync-hub'
+import { type SyncAfterChange, syncAfterChange } from '../sync/sync-after-change'
 import { findHubSkills } from './hub-skills'
 import type { Skill } from './skill'
 import { skillUnknown, workspaceRequired } from './skill-errors'
@@ -74,7 +74,7 @@ export async function setSkillsEnabled(
   names: string[],
   enabled: boolean,
   now: Date,
-): Promise<{ changed: string[]; outcomes: TargetOutcome[] }> {
+): Promise<{ changed: string[]; sync: SyncAfterChange }> {
   const state = await getSkills(context, workspace)
   for (const name of names) {
     if (!state.skills.some((skill) => skill.name === name)) {
@@ -86,7 +86,7 @@ export async function setSkillsEnabled(
     (name) => isSkillEnabled(state.selector, name) !== enabled,
   )
   if (changed.length === 0) {
-    return { changed, outcomes: [] }
+    return { changed, sync: { kind: 'synced', targets: [] } }
   }
 
   await setWorkspaceSkills(
@@ -94,7 +94,6 @@ export async function setSkillsEnabled(
     state.workspace,
     updateSelector(state.selector, changed, enabled),
   )
-  const outcomes = await syncHub(context, { dryRun: false, targetIds: [], now })
 
-  return { changed, outcomes }
+  return { changed, sync: await syncAfterChange(context, now) }
 }

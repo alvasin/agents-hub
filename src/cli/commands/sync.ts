@@ -1,6 +1,7 @@
 import type { Command } from 'commander'
+import { hasFailedTargets } from '../../core/sync/sync-after-change'
 import { syncHub } from '../../core/sync/sync-hub'
-import { collectCopyWarnings, hasFailures, renderSync } from '../output/sync-output'
+import { collectCopyWarnings, renderSync } from '../output/sync-output'
 import type { CliIo } from '../runtime/cli-io'
 import { createCliContext } from '../runtime/create-context'
 import { showSummary, withSpinner } from '../runtime/feedback'
@@ -61,7 +62,7 @@ export function registerSyncCommand(
               isAutomatic: options.auto === true,
               now: io.now(),
             }),
-          hasFailures,
+          hasFailedTargets,
         )
 
         if (options.json === true) {
@@ -76,7 +77,7 @@ export function registerSyncCommand(
           io.stdout(RELOAD_SKILLS_OUTPUT)
         }
 
-        if (hasFailures(outcomes)) {
+        if (hasFailedTargets(outcomes)) {
           return EXIT_ERROR
         }
 

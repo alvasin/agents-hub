@@ -1,0 +1,98 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { beforeEach, expect, it } from 'vitest'
+import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE } from '../../core/config/load-config'
+import { MANIFEST_FILE } from '../../core/state/manifest'
+import { useTempDir } from '../../testing/temp-dir'
+import { createTwoAgentHub, type TwoAgentHub, writeHubConfig } from '../../testing/two-agent-hub'
+import { createTheme } from '../output/theme'
+import { createProgram } from '../program'
+import type { CliIo } from '../runtime/cli-io'
+import { prompts } from '../runtime/prompts'
+
+const tempDir = useTempDir('failed-sync')
+let hub: TwoAgentHub
+
+beforeEach(() => {
+  hub = createTwoAgentHub(tempDir())
+})
+
+it('shows both the change and the failed sync', async () => {
+  breakManifest()
+
+  const { exitCode, stdout, stderr } = await run('skills', 'disable', 'seo')
+
+  expect(exitCode).toBe(1)
+  expect(stdout).toContain('disabled seo')
+  expect(stderr).toContain('The hub is changed, but the agents are not synced')
+  expect(readFileSync(join(hub.hubDir, SHARED_CONFIG_FILE), 'utf8')).toContain('seo')
+})
+
+it('puts the error next to the change in JSON', async () => {
+  breakManifest()
+
+  const { exitCode, stdout } = await run('--json', 'skills', 'disable', 'seo')
+
+  expect(exitCode).toBe(1)
+  expect(JSON.parse(stdout)).toEqual({
+    changed: ['seo'],
+    outcomes: [],
+    error: {
+      code: 'SYNC_MANIFEST_INVALID',
+      message: expect.stringContaining(MANIFEST_FILE),
+      details: expect.any(Object),
+    },
+  })
+})
+
+it('names the agent that was not synced, and syncs the other one', async () => {
+  breakClaudeWorkspace()
+
+  const status = await run('status')
+  const sync = await run('sync')
+  const quiet = await run('sync', '--quiet')
+
+  expect(status.exitCode).toBe(1)
+  expect(status.stdout).toContain('claude-code: not synced: ')
+  expect(sync.exitCode).toBe(1)
+  expect(sync.stdout).toContain('claude-code: not synced: ')
+  expect(sync.stdout).toContain('codex: 1 created')
+  expect(quiet).toMatchObject({ exitCode: 1, stdout: '' })
+  expect(quiet.stderr).toContain('target "claude-code" was not synced')
+})
+
+async function run(...args: string[]) {
+  const stdout: string[] = []
+  const stderr: string[] = []
+  let exitCode = 0
+  const io: CliIo = {
+    cwd: hub.hubDir,
+    homeDir: tempDir(),
+    env: {},
+    stdout: (line) => stdout.push(line),
+    stderr: (line) => stderr.push(line),
+    now: () => new Date('2026-12-25T10:00:00Z'),
+    prompts,
+    isInteractive: false,
+    theme: createTheme(false),
+  }
+
+  await createProgram(io, (code) => {
+    exitCode = code
+  }).parseAsync(['node', 'agents-hub', '--hub', hub.hubDir, ...args])
+
+  return { exitCode, stdout: stdout.join('\n'), stderr: stderr.join('\n') }
+}
+
+function breakManifest(): void {
+  mkdirSync(join(hub.hubDir, '.hub'), { recursive: true })
+  writeFileSync(join(hub.hubDir, MANIFEST_FILE), 'not json')
+}
+
+// Claude Code moves to a workspace whose instruction file does not exist.
+function breakClaudeWorkspace(): void {
+  writeHubConfig(hub.hubDir, 'personal: {}\n  broken: { instructions: [missing.md] }')
+  const path = join(hub.hubDir, LOCAL_CONFIG_FILE)
+  const text = readFileSync(path, 'utf8')
+  writeFileSync(path, text.replace('workspace: personal', 'workspace: broken'))
+}

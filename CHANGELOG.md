@@ -20,6 +20,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 ### Fixed
 
 - `init ~/my-hub` uses the home folder also in shells that pass `~` on as it is, such as Windows PowerShell. It used to create a folder named `~`.
+- One agent that cannot be synced, for example because an instruction file of its workspace is missing, no longer stops the others. `sync`, `status` and `doctor` name it and its error, and `sync` and `status` exit with code 1. In `--json` it has `kind: "failed"` and `error`.
+- When `skills enable`, `disable`, `keep` and `remove`, `remove` and `update` change the hub but the sync after them fails, they show both what they changed and the error. Before, only the error was shown, as if nothing had changed. In `--json` the error is in `error`, next to the change.
+- `remove` keeps the downloaded skills of a source until every agent is synced, so an agent is not left with broken links.
 
 ## [0.4.0] - 2026-12-25
 

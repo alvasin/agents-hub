@@ -28,6 +28,9 @@ const reportSchema = z.object({
           failures: z.array(z.object({ path: z.string(), error: z.string() })),
         })
         .optional(),
+      // Only an agent that could not be synced at all has these two.
+      targetId: z.string().optional(),
+      error: z.object({ message: z.string() }).optional(),
     }),
   ),
 })
@@ -66,6 +69,11 @@ function readReport(stdout: string, stderr: string): SyncRun {
   }
 
   const { targets } = report.data
+  const failedTarget = targets.find((target) => target.error !== undefined)
+  if (failedTarget?.error !== undefined) {
+    return { kind: 'failed', message: `${failedTarget.targetId}: ${failedTarget.error.message}` }
+  }
+
   const [failure] = targets.flatMap((target) => target.result?.failures ?? [])
   if (failure !== undefined) {
     return { kind: 'failed', message: `${failure.path}: ${failure.error}` }

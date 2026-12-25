@@ -1,6 +1,7 @@
 import type { PullOutcome, PullPreview, SyncAfterPull } from '../../core/remote/pull-hub'
+import { hasFailedSync } from '../../core/sync/sync-after-change'
 import { renderFileChanges } from './remote-output'
-import { collectCopyWarnings, hasFailures, renderSync } from './sync-output'
+import { collectCopyWarnings, renderSync } from './sync-output'
 import type { Theme } from './theme'
 
 export function renderPullOutcome(outcome: PullOutcome, theme: Theme): string[] {
@@ -70,23 +71,12 @@ export function renderSyncAfterPull(sync: SyncAfterPull, theme: Theme): string[]
   }
 }
 
-export function describeFailedSync(error: { code: string; message: string }): string {
-  const lines = ['The files are in the hub, but the agents are not synced:', error.message]
-
-  if (error.code === 'CONFIG_INVALID') {
-    lines.push('If the other computer has a newer agents-hub, update it here too.')
-  }
-  lines.push('Then run "agents-hub sync".')
-
-  return lines.join('\n')
-}
-
-export function hasFailedSync(sync: SyncAfterPull | undefined): boolean {
+export function hasFailedPullSync(sync: SyncAfterPull | undefined): boolean {
   if (sync === undefined || sync.kind === 'turned-off') {
     return false
   }
 
-  return sync.kind === 'failed' || hasFailures(sync.targets)
+  return hasFailedSync(sync)
 }
 
 export function toPullJson(
@@ -110,9 +100,7 @@ export function toPullJson(
       return { ...pulled, targets: sync.targets, warnings: collectCopyWarnings(sync.targets) }
     case 'turned-off':
       return { ...pulled, targets: [], warnings: [] }
-    case 'failed': {
-      const { code, message, details } = sync.error
-      return { ...pulled, targets: [], warnings: [], error: { code, message, details } }
-    }
+    case 'failed':
+      return { ...pulled, targets: [], warnings: [], error: sync.error }
   }
 }
