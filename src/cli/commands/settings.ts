@@ -5,7 +5,8 @@ import { loadMachineSettings, saveMachineSettings } from '../../core/machine-set
 import { HubError } from '../../platform/errors'
 import { printTurnedOff, printTurnedOn } from '../output/autosync-output'
 import type { CliIo } from '../runtime/cli-io'
-import { createCliContext, type GlobalOptions, getMachineLookup } from '../runtime/create-context'
+import { createCliContext, getMachineLookup } from '../runtime/create-context'
+import type { GlobalOptions } from '../runtime/global-options'
 import { getOwnCommand } from '../runtime/own-command'
 import { EXIT_ERROR, EXIT_OK, runCommand } from '../runtime/run-command'
 

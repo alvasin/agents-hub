@@ -1,6 +1,15 @@
-import type { AutosyncTurnedOff, AutosyncTurnedOn } from '../../core/autosync/switch-autosync'
+import type {
+  AutostartState,
+  AutosyncStatus,
+  WatcherState,
+} from '../../core/autosync/read-autosync-status'
+import type {
+  AutosyncStep,
+  AutosyncTurnedOff,
+  AutosyncTurnedOn,
+  StepFailure,
+} from '../../core/autosync/switch-autosync'
 import type { CliIo } from '../runtime/cli-io'
-import { renderAutosyncFailures } from './output'
 import type { Theme } from './theme'
 
 // The command, the menu and the setup wizard tell about the result in the same words.
@@ -56,4 +65,37 @@ function renderTurnedOff({ failures, removedHooks, isHubMissing }: AutosyncTurne
   }
 
   return lines
+}
+
+const AUTOSTART_TEXT = {
+  installed: 'autostart installed',
+  missing: 'autostart not installed',
+  unsupported: 'autostart not supported on this system',
+  unknown: 'autostart unknown',
+} satisfies Record<AutostartState, string>
+
+const WATCHER_TEXT = {
+  running: 'watcher running',
+  stopped: 'watcher not running',
+  unknown: 'watcher unknown',
+} satisfies Record<WatcherState, string>
+
+export function renderAutosyncStatus(status: AutosyncStatus): string {
+  const state = status.isOn ? 'on' : 'off'
+  const origin = status.isChosen ? '' : ' (not chosen here, follows sync.auto)'
+
+  return `Autosync: ${state}${origin}, ${AUTOSTART_TEXT[status.autostart]}, ${WATCHER_TEXT[status.watcher]}`
+}
+
+const AUTOSYNC_STEP_TEXT = {
+  choice: 'the setting was not saved',
+  autostart: 'autostart was not changed',
+  'git-hooks': 'git hooks of the hub were not installed',
+  'session-hooks': "some hooks stay in the agents' settings",
+} satisfies Record<AutosyncStep, string>
+
+export function renderAutosyncFailures(failures: StepFailure[], theme: Theme): string[] {
+  return failures.map(
+    ({ step, message }) => `${theme.error('error:')} ${AUTOSYNC_STEP_TEXT[step]}: ${message}`,
+  )
 }

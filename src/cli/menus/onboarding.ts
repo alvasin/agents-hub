@@ -9,7 +9,7 @@ import type {
   KeptVersion,
   SkillVersion,
   VersionConflict,
-} from '../../core/import/plan-import'
+} from '../../core/import/import-plan'
 import { hasGitRepository } from '../../core/init/git-hooks'
 import { createGitRepository } from '../../core/init/git-repository'
 import { findInstalledAgents, hasHubConfig, initHub } from '../../core/init/init-hub'
@@ -20,16 +20,15 @@ import { syncHub } from '../../core/sync/sync-hub'
 import { HubError } from '../../platform/errors'
 import { printTurnedOff, printTurnedOn } from '../output/autosync-output'
 import {
-  hasFailures,
   renderImportSummary,
   renderImportWarnings,
-  renderPlanSummary,
   renderSectionConflicts,
-  renderSync,
-} from '../output/output'
+} from '../output/import-output'
+import { hasFailures, renderPlanSummary, renderSync } from '../output/sync-output'
 import type { CliIo } from '../runtime/cli-io'
-import { createCliContext, type GlobalOptions } from '../runtime/create-context'
+import { createCliContext } from '../runtime/create-context'
 import { showSummary, withSpinner } from '../runtime/feedback'
+import type { GlobalOptions } from '../runtime/global-options'
 import { getOwnCommand } from '../runtime/own-command'
 import { reportError } from '../runtime/run-command'
 

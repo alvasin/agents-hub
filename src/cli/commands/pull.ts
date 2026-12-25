@@ -9,9 +9,10 @@ import {
   toPullJson,
 } from '../output/pull-output'
 import type { CliIo } from '../runtime/cli-io'
-import { createCliContext, type GlobalOptions } from '../runtime/create-context'
+import { createCliContext } from '../runtime/create-context'
 import { showSummary, withSpinner } from '../runtime/feedback'
-import { isInteractive } from '../runtime/prompts'
+import type { GlobalOptions } from '../runtime/global-options'
+import { isInteractive } from '../runtime/interaction'
 import { EXIT_ERROR, EXIT_OK, runCommand } from '../runtime/run-command'
 
 const SYNC_PROGRESS = {

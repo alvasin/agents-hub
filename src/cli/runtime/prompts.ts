@@ -1,7 +1,4 @@
 import * as clack from '@clack/prompts'
-import { HubError } from '../../platform/errors'
-import type { CliIo } from './cli-io'
-import type { GlobalOptions } from './create-context'
 
 export interface Spinner {
   stop(message: string, isFailure?: boolean): void
@@ -80,54 +77,4 @@ export const prompts: Prompts = {
     const answer = await clack.multiselect({ message, options, initialValues, required: false })
     return clack.isCancel(answer) ? undefined : answer
   },
-}
-
-export function quoteArgument(value: string): string {
-  if (/^[a-zA-Z0-9_./:@=-]+$/.test(value)) {
-    return value
-  }
-
-  return `'${value.replaceAll("'", "'\\''")}'`
-}
-
-export function isInteractive(io: CliIo, options: GlobalOptions): boolean {
-  return io.isInteractive && options.json !== true && options.interactive !== false
-}
-
-export async function askForMissing(
-  io: CliIo,
-  options: GlobalOptions,
-  value: string | undefined,
-  name: string,
-): Promise<string | undefined> {
-  if (value !== undefined) {
-    return value
-  }
-
-  if (!isInteractive(io, options)) {
-    throw new HubError('CLI_MISSING_ARGUMENT', `missing required argument '${name}'`)
-  }
-
-  const answer = await io.prompts.text(`Enter ${name}`)
-  if (answer === undefined) {
-    io.stdout('Cancelled.')
-  }
-
-  return answer
-}
-
-export function globalCommandOptions(options: GlobalOptions): string[] {
-  const args: string[] = []
-  if (options.hub !== undefined) {
-    args.push('--hub', options.hub)
-  }
-  if (options.verbose === true) {
-    args.push('--verbose')
-  }
-
-  return args
-}
-
-export function printCommand(io: CliIo, args: string[]): void {
-  io.stdout(io.theme.muted(`→ agents-hub ${args.map(quoteArgument).join(' ')}`))
 }

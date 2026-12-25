@@ -1,6 +1,6 @@
 import type { Command } from 'commander'
 import { syncHub } from '../../core/sync/sync-hub'
-import { collectCopyWarnings, hasFailures, renderSync } from '../output/output'
+import { collectCopyWarnings, hasFailures, renderSync } from '../output/sync-output'
 import type { CliIo } from '../runtime/cli-io'
 import { createCliContext } from '../runtime/create-context'
 import { showSummary, withSpinner } from '../runtime/feedback'

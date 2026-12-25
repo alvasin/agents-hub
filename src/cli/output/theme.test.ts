@@ -1,6 +1,6 @@
 import { stripVTControlCharacters } from 'node:util'
 import { describe, expect, it } from 'vitest'
-import { renderSearch } from './output'
+import { renderSearch } from './search-output'
 import { createTheme } from './theme'
 
 const ESC = '\u001b['

@@ -1,16 +1,13 @@
 import type { Command } from 'commander'
 import { addSource, toRemoteSource } from '../../core/sources/manage-sources'
 import { describeSource } from '../../core/sources/restore-sources'
-import { hasFailures, renderSync } from '../output/output'
+import { hasFailures, renderSync } from '../output/sync-output'
 import type { CliIo } from '../runtime/cli-io'
-import { createCliContext, type GlobalOptions } from '../runtime/create-context'
+import { createCliContext } from '../runtime/create-context'
 import { showSummary, withSpinner } from '../runtime/feedback'
-import {
-  askForMissing,
-  globalCommandOptions,
-  isInteractive,
-  printCommand,
-} from '../runtime/prompts'
+import type { GlobalOptions } from '../runtime/global-options'
+import { askForMissing, isInteractive } from '../runtime/interaction'
+import { globalCommandOptions, printCommand } from '../runtime/print-command'
 import { EXIT_ERROR, EXIT_OK, runCommand } from '../runtime/run-command'
 
 interface AddCommandOptions {

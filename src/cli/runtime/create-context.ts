@@ -7,17 +7,10 @@ import { createLogger, type LogLevel, type LogSink } from '../../platform/log/lo
 import { getOsAdapter } from '../../platform/os/os-adapter'
 import type { ColorRole } from '../output/theme'
 import type { CliIo } from './cli-io'
+import type { GlobalOptions } from './global-options'
 
-export const LOGS_DIR = join('.hub', 'logs')
+const LOGS_DIR = join('.hub', 'logs')
 const KEPT_LOG_DAYS = 14
-
-export interface GlobalOptions {
-  hub?: string
-  json?: boolean
-  interactive?: boolean
-  verbose?: boolean
-  quiet?: boolean
-}
 
 const LEVEL_ORDER = { debug: 0, info: 1, warn: 2, error: 3 } satisfies Record<LogLevel, number>
 

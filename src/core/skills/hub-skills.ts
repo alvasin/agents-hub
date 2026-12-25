@@ -56,7 +56,7 @@ export async function findSourceSkills(restored: RestoredSource, logger: Logger)
 }
 
 // The first skill with a given name wins; later ones are reported and ignored.
-export function mergeSkills(skillLists: Skill[][], logger: Logger): Skill[] {
+function mergeSkills(skillLists: Skill[][], logger: Logger): Skill[] {
   const skillsByName = new Map<string, Skill>()
 
   for (const skill of skillLists.flat()) {

@@ -3,7 +3,7 @@ import { setupRemote } from '../../core/remote/setup-remote'
 import { renderRemoteSetup } from '../output/remote-output'
 import type { CliIo } from '../runtime/cli-io'
 import { createCliContext } from '../runtime/create-context'
-import { askForMissing, isInteractive } from '../runtime/prompts'
+import { askForMissing, isInteractive } from '../runtime/interaction'
 import { EXIT_OK, runCommand } from '../runtime/run-command'
 import { printPushOutcome, runPush } from './run-push'
 

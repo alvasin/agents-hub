@@ -7,7 +7,7 @@ const marketplaceNameSchema = z
   .string()
   .regex(new RegExp(`^${NAME}$`), 'use latin letters, digits, ".", "_" and "-"')
 
-export const pluginIdSchema = z
+const pluginIdSchema = z
   .string()
   .regex(new RegExp(`^${NAME}@${NAME}$`), 'expected "plugin@marketplace"')
 

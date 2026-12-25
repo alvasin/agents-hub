@@ -1,6 +1,6 @@
 import type { Command } from 'commander'
 import { diagnoseHub } from '../../core/diagnose-hub'
-import { renderDiagnostics } from '../output/output'
+import { renderDiagnostics } from '../output/doctor-output'
 import type { CliIo } from '../runtime/cli-io'
 import { createCliContext } from '../runtime/create-context'
 import { EXIT_ERROR, EXIT_OK, runCommand } from '../runtime/run-command'

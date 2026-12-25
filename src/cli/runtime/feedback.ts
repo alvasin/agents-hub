@@ -1,6 +1,6 @@
 import type { CliIo } from './cli-io'
-import type { GlobalOptions } from './create-context'
-import { isInteractive } from './prompts'
+import type { GlobalOptions } from './global-options'
+import { isInteractive } from './interaction'
 
 interface ProgressMessages {
   start: string

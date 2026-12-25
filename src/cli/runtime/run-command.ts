@@ -1,7 +1,7 @@
 import type { Command } from 'commander'
 import { HubError } from '../../platform/errors'
 import type { CliIo } from './cli-io'
-import type { GlobalOptions } from './create-context'
+import type { GlobalOptions } from './global-options'
 
 export const EXIT_OK = 0
 export const EXIT_ERROR = 1

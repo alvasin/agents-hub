@@ -1,6 +1,6 @@
 import type { PullOutcome, PullPreview, SyncAfterPull } from '../../core/remote/pull-hub'
-import { collectCopyWarnings, hasFailures, renderSync } from './output'
 import { renderFileChanges } from './remote-output'
+import { collectCopyWarnings, hasFailures, renderSync } from './sync-output'
 import type { Theme } from './theme'
 
 export function renderPullOutcome(outcome: PullOutcome, theme: Theme): string[] {

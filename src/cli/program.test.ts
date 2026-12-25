@@ -11,7 +11,8 @@ import { useTempDir } from '../testing/temp-dir'
 import { createTheme } from './output/theme'
 import { createProgram } from './program'
 import { type CliIo, createProcessIo } from './runtime/cli-io'
-import { type Prompts, prompts, quoteArgument } from './runtime/prompts'
+import { quoteArgument } from './runtime/print-command'
+import { type Prompts, prompts } from './runtime/prompts'
 
 const tempDir = useTempDir('cli')
 let hubDir: string

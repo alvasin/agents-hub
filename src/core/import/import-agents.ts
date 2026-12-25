@@ -13,14 +13,8 @@ import { BACKUPS_DIR, backupEntry, getBackupRunName } from '../state/backup'
 import { type Manifest, readManifest, writeManifest } from '../state/manifest'
 import { withSyncLock } from '../state/sync-lock'
 import { selectTargets } from '../sync/sync-hub'
-import {
-  type ImportItem,
-  type ImportPlan,
-  type KeptVersion,
-  pickInstructions,
-  planImport,
-  type SkillItem,
-} from './plan-import'
+import type { ImportItem, ImportPlan, KeptVersion, SkillItem } from './import-plan'
+import { pickInstructions, planImport } from './plan-import'
 
 export interface ImportOptions {
   dryRun: boolean

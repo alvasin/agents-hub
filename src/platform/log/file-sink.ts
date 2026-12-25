@@ -5,7 +5,7 @@ import { formatLogRecord, type LogSink } from './logger'
 const LOG_FILE_PATTERN = /^(\d{4}-\d{2}-\d{2})\.log$/
 const DAY_IN_MS = 24 * 60 * 60 * 1000
 
-export function getLogFileName(date: Date): string {
+function getLogFileName(date: Date): string {
   const day = date.toISOString().slice(0, 10)
   return `${day}.log`
 }

@@ -23,8 +23,8 @@ import { registerWatchCommand } from './commands/watch'
 import { showMenu } from './menus/menu'
 import { runOnboarding } from './menus/onboarding'
 import { type CliIo, createProcessIo } from './runtime/cli-io'
-import type { GlobalOptions } from './runtime/create-context'
-import { isInteractive } from './runtime/prompts'
+import type { GlobalOptions } from './runtime/global-options'
+import { isInteractive } from './runtime/interaction'
 
 export function createProgram(
   io: CliIo = createProcessIo(),
