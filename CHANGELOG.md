@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-25
+
 ### Added
 
 - `agents-hub remote setup <url>` connects the hub to an existing git repository, and `agents-hub push` commits the hub's changes and sends them there, so the hub is backed up and can be used on another computer.
@@ -113,7 +115,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 - The Claude Code `SessionStart` hook now asks Claude Code to re-scan skills after `sync`, so skills changed at session start are available from the first prompt. The hook installed by an older version is replaced on the next `sync`.
 
-[Unreleased]: https://github.com/alvasin/agents-hub/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/alvasin/agents-hub/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/alvasin/agents-hub/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/alvasin/agents-hub/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/alvasin/agents-hub/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/alvasin/agents-hub/releases/tag/v0.1.0

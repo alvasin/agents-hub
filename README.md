@@ -32,6 +32,8 @@ agents-hub keeps one copy in a folder you own, usually a git repository, and lin
 - Find skills on [skills.sh](https://skills.sh) or GitHub, add a repository, and pin it to an exact commit in a lock file.
 - Git hooks in the hub and a Claude Code session hook run `sync` for you.
 - Autosync runs `sync` after every change: in the background on Windows and Linux, or with `watch` in a terminal.
+- A skill you install into one agent reaches the others: the next `sync` copies it into the hub.
+- `push` saves the hub to your own git repository, after checking it for secrets and for who can see the repository.
 - `eject` turns every link back into a plain copy.
 - The first run opens a setup wizard: it finds your agents, collects what they already have into the hub, and shows the plan before applying it.
 - The optional `agents-hub` skill teaches your agents to manage the hub themselves through the CLI.
