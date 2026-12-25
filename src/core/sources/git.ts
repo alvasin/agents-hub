@@ -1,39 +1,12 @@
 import { mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
+import { runGit } from '../../platform/git'
 import { inspectPath } from '../../platform/links/inspect'
-import { ProcessError, runProcess } from '../../platform/run-process'
-import { gitNotFound } from './source-errors'
-
-// Errors other than a missing git stay ProcessError, so the caller can name the source.
-async function git(args: string[], cwd?: string): Promise<string> {
-  try {
-    return await runProcess('git', args, cwd, getIsolatedGitEnvironment())
-  } catch (error) {
-    if (error instanceof ProcessError && error.failure.isNotFound) {
-      throw gitNotFound()
-    }
-
-    throw error
-  }
-}
-
-// Git hooks export GIT_DIR, GIT_INDEX_FILE and the like. Sync runs from the hub's own hooks,
-// so without this every command would act on the hub repository instead of the cache.
-export function getIsolatedGitEnvironment(): NodeJS.ProcessEnv {
-  const environment: NodeJS.ProcessEnv = {}
-
-  for (const [name, value] of Object.entries(process.env)) {
-    if (!name.toUpperCase().startsWith('GIT_')) {
-      environment[name] = value
-    }
-  }
-
-  return environment
-}
+import { ProcessError } from '../../platform/run-process'
 
 // The commit a branch or tag points to now. Without a ref, the default branch.
 export async function resolveRef(url: string, ref: string | undefined): Promise<string> {
-  const output = await git(['ls-remote', url, ref ?? 'HEAD'])
+  const output = await runGit(['ls-remote', url, ref ?? 'HEAD'])
   const commit = output.split(/\s/)[0]
   if (commit === undefined || commit === '') {
     throw new ProcessError({ isNotFound: false, message: `ref "${ref ?? 'HEAD'}" not found` })
@@ -47,9 +20,9 @@ export async function checkoutCommit(dir: string, url: string, commit: string): 
   await rm(dir, { recursive: true, force: true })
   await mkdir(dir, { recursive: true })
 
-  await git(['init', '--quiet'], dir)
-  await git(['fetch', '--quiet', '--depth', '1', url, commit], dir)
-  await git(['-c', 'advice.detachedHead=false', 'checkout', '--quiet', 'FETCH_HEAD'], dir)
+  await runGit(['init', '--quiet'], dir)
+  await runGit(['fetch', '--quiet', '--depth', '1', url, commit], dir)
+  await runGit(['-c', 'advice.detachedHead=false', 'checkout', '--quiet', 'FETCH_HEAD'], dir)
 }
 
 // Undefined when the folder is missing or is not a downloaded source.
@@ -60,7 +33,7 @@ export async function getCheckedOutCommit(dir: string): Promise<string | undefin
     return undefined
   }
 
-  const output = await git(['rev-parse', 'HEAD'], dir).catch((error: unknown) => {
+  const output = await runGit(['rev-parse', 'HEAD'], dir).catch((error: unknown) => {
     if (error instanceof ProcessError) {
       return undefined
     }

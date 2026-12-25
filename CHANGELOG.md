@@ -28,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 - Skills agents ship themselves (Codex `.system`, Claude `synced`) are left entirely to the agent: the skills library, `skills list` and the setup wizard no longer show them.
 - Sync does not link a hub skill into an agent that ships a skill with the same name, so the agent does not show it twice; `status` and `doctor` say so.
 - The menu entry Manage skills is now Skills library. It has the same groups as `skills list`, tells why a skill is not shared, and offers what can be done with it: sync, choose which content to keep, disable, enable or remove. Integrated skills such as `agents-hub` come first in the accent color.
+- `init` adds a `.gitattributes` file to the hub if there is none, so git keeps line endings as they are. With `core.autocrlf` a clone on another computer used to get different bytes, and the same skill looked like a different one.
 
 ### Removed
 
@@ -40,6 +41,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 - `import` compares an agent's skill with every skill of the hub, also those from connected repositories. A different copy in an agent used to get into the hub's `skills/` folder unasked and replace the repository's version for all agents.
 - `import` no longer takes the hub's own skills for the agent's when the agent's whole `skills` folder is a link into the hub. The next sync used to replace such a skill in the hub with a link to itself, leaving it only in backups.
 - When a crashed run left its lock behind, two commands started at the same moment could both take it over and change the hub together. Only one does now, the other reports that the hub is busy.
+- `init` on an existing hub no longer creates `instructions/AGENTS.md` when you renamed or removed it.
+- Downloading connected repositories respects your git sign-in variables, such as `GIT_SSH_COMMAND` and `GIT_ASKPASS`. They used to be ignored.
 
 ## [0.3.0] - 2026-12-19
 

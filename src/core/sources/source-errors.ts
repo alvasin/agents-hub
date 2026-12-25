@@ -1,12 +1,5 @@
 import { HubError } from '../../platform/errors'
 
-export function gitNotFound(): HubError {
-  return new HubError(
-    'GIT_NOT_FOUND',
-    'git is not installed or not on PATH: it is needed to download remote skill sources',
-  )
-}
-
 export function sourceUnavailable(sourceId: string, reason: string): HubError {
   return new HubError(
     'SOURCE_UNAVAILABLE',

@@ -1,12 +1,15 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { runGit } from '../../platform/git'
+import { commitSkills, GIT_TEST_TIMEOUT } from '../../testing/git-repo'
 import { useTempDir } from '../../testing/temp-dir'
 import { createTestContext } from '../../testing/test-context'
 import { loadHubConfig, SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
 import { findHubDir } from '../hub-location'
 import { installSyncHooks } from './git-hooks'
+import { createGitRepository } from './git-repository'
 import { findInstalledAgents, hasHubConfig, initHub } from './init-hub'
 
 const tempDir = useTempDir('init')
@@ -57,6 +60,8 @@ describe('initHub', () => {
     expect(readHubFile(SHARED_CONFIG_FILE)).not.toContain('claude-code')
     expect(readHubFile(SHARED_CONFIG_FILE)).not.toContain('agents-shared')
     expect(readHubFile('.gitignore')).toBe('.hub/\nagents-hub.local.yaml\n')
+    expect(readHubFile('.gitattributes')).toBe('* -text\n')
+    expect(readHubFile('instructions/AGENTS.md')).toBe('# Instructions for all agents\n')
     expect(result.hooks).toBeUndefined()
     expect(await findHubDir({ cwd: tempDir(), ...context })).toBe(hubDir)
   })
@@ -71,6 +76,46 @@ describe('initHub', () => {
     expect(readHubFile(SHARED_CONFIG_FILE)).toBe('version: 1\nworkspaces: {}\n')
     expect(readHubFile('.gitignore')).toBe('node_modules/\n.hub/\nagents-hub.local.yaml\n')
     expect(result.created).not.toContain(join(hubDir, SHARED_CONFIG_FILE))
+  })
+
+  it('does not bring back the instructions template the user renamed', async () => {
+    mkdirSync(join(hubDir, 'instructions'), { recursive: true })
+    writeFileSync(join(hubDir, 'instructions', 'rules.md'), '# rules\n')
+    writeFileSync(
+      join(hubDir, SHARED_CONFIG_FILE),
+      'version: 1\nworkspaces:\n  personal:\n    instructions: [instructions/rules.md]\n',
+    )
+
+    const result = await initHub(context)
+
+    expect(existsSync(join(hubDir, 'instructions', 'AGENTS.md'))).toBe(false)
+    expect(result.created).not.toContain(join(hubDir, 'instructions', 'AGENTS.md'))
+  })
+
+  it('leaves the .gitattributes of the user alone', async () => {
+    mkdirSync(hubDir)
+    writeFileSync(join(hubDir, '.gitattributes'), '*.md text\n')
+
+    const result = await initHub(context)
+
+    expect(readHubFile('.gitattributes')).toBe('*.md text\n')
+    expect(result.created).not.toContain(join(hubDir, '.gitattributes'))
+  })
+
+  it('keeps line endings in a clone made with core.autocrlf', {
+    timeout: GIT_TEST_TIMEOUT,
+  }, async () => {
+    await createGitRepository(hubDir)
+    await initHub(context)
+    const skills = { unix: '# unix\n', windows: '# windows\r\n' }
+    await commitSkills(hubDir, skills)
+
+    const cloneDir = join(tempDir(), 'clone')
+    await runGit(['-c', 'core.autocrlf=true', 'clone', '--quiet', hubDir, cloneDir])
+
+    for (const [name, text] of Object.entries(skills)) {
+      expect(readFileSync(join(cloneDir, 'skills', name, 'SKILL.md'), 'utf8')).toBe(text)
+    }
   })
 
   it('installs auto sync hooks in a git repository but leaves a foreign hook', async () => {
