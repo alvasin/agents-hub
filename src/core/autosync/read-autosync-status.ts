@@ -2,8 +2,7 @@ import { isInstanceRunning } from '../../platform/instance/single-instance'
 import type { Autostart } from '../../platform/os/autostart/autostart'
 import type { HubConfig } from '../config/load-config'
 import type { HubContext } from '../context'
-import { loadMachineSettings, type SettingsLookup } from '../machine-settings'
-import { isAutosyncOn } from './autosync-state'
+import { isAutosyncOn, loadMachineSettings, type SettingsLookup } from '../machine-settings'
 
 // "unknown" means that the system did not answer; the reason is in the log.
 export type AutostartState = 'installed' | 'missing' | 'unsupported' | 'unknown'

@@ -72,6 +72,17 @@ export async function saveMachineSettings(
   return path
 }
 
+// The choice made on this computer wins. Until there is one, sync.auto of the hub decides, as it
+// did before the setting existed.
+export async function isAutosyncOn(
+  config: { sync: { auto: boolean } },
+  lookup: SettingsLookup,
+): Promise<boolean> {
+  const settings = await loadMachineSettings(lookup)
+
+  return settings.isAutosyncOn ?? config.sync.auto
+}
+
 function isOptionalBoolean(value: unknown): value is boolean | undefined {
   return value === undefined || typeof value === 'boolean'
 }

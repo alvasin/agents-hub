@@ -1,4 +1,4 @@
-import type { SourceUpdate } from '../../core/sources/manage-sources'
+import type { SourceUpdate } from '../../core/changes/manage-sources'
 import type { Theme } from './theme'
 
 export function renderSourceUpdates(

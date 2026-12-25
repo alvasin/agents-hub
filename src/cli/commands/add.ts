@@ -1,5 +1,5 @@
 import type { Command } from 'commander'
-import { addSource, toRemoteSource } from '../../core/sources/manage-sources'
+import { addSource, toRemoteSource } from '../../core/changes/manage-sources'
 import { describeSource } from '../../core/sources/restore-sources'
 import { hasFailedTargets } from '../../core/sync/sync-after-change'
 import { renderSync } from '../output/sync-output'

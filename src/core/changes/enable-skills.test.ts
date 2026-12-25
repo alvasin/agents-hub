@@ -1,23 +1,12 @@
-import { describe, expect, it } from 'vitest'
-import { updateSelector } from './manage-skills'
-
-describe('updateSelector', () => {
-  it('disables and re-enables skills across selector forms', () => {
-    expect(updateSelector('*', ['seo'], false)).toEqual({ exclude: ['seo'] })
-    expect(updateSelector({ exclude: ['seo'] }, ['seo'], true)).toBe('*')
-    expect(updateSelector(['seo', 'git'], ['seo'], false)).toEqual(['git'])
-    expect(updateSelector(['git'], ['seo'], true)).toEqual(['git', 'seo'])
-  })
-})
-
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { beforeEach } from 'vitest'
+import { beforeEach, expect, it } from 'vitest'
 import { useTempDir } from '../../testing/temp-dir'
 import { createTestContext } from '../../testing/test-context'
-import { getSkills, setSkillsEnabled } from './manage-skills'
+import { getSkills } from '../skills/get-skills'
+import { setSkillsEnabled } from './enable-skills'
 
-const tempDir = useTempDir('manage-skills')
+const tempDir = useTempDir('enable-skills')
 beforeEach(() => {
   mkdirSync(join(tempDir(), 'skills', 'seo'), { recursive: true })
   writeFileSync(join(tempDir(), 'skills', 'seo', 'SKILL.md'), '# SEO')

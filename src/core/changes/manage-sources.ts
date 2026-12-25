@@ -8,13 +8,13 @@ import { addRemoteSource, removeRemoteSource } from '../config/edit-config'
 import { loadHubConfig, SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
 import { findSourceSkills } from '../skills/hub-skills'
+import { checkoutCommit, getCacheDir, resolveRef } from '../sources/git'
+import { readSourceLock, writeSourceLock } from '../sources/lock-file'
+import { describeSource, type RestoredSource, restoreSources } from '../sources/restore-sources'
+import { sourceExists, sourceUnknown } from '../sources/source-errors'
 import { withSyncLock } from '../state/sync-lock'
 import { hasFailedSync, type SyncAfterChange, syncAfterChange } from '../sync/sync-after-change'
 import { syncHub, type TargetOutcome } from '../sync/sync-hub'
-import { checkoutCommit, getCacheDir, resolveRef } from './git'
-import { readSourceLock, writeSourceLock } from './lock-file'
-import { describeSource, type RestoredSource, restoreSources } from './restore-sources'
-import { sourceExists, sourceUnknown } from './source-errors'
 
 export interface SourceArguments {
   ref?: string

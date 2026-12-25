@@ -10,9 +10,10 @@ import {
   isExcluded,
   scanAgents,
 } from './agent-folders'
-import { type HubSkills, isSkillEnabled } from './manage-skills'
+import type { HubSkills } from './get-skills'
 import { hasSameContent } from './same-content'
 import type { Skill } from './skill'
+import { isSkillEnabled } from './skill-selector'
 
 export type SkillGroup = 'shared' | 'agent-only' | 'different-content' | 'disabled'
 

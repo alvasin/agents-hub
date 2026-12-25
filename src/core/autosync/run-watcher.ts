@@ -4,8 +4,7 @@ import { createLogger } from '../../platform/log/logger'
 import { createFolderWatcher, type FolderWatcher } from '../../platform/watch-folders'
 import { type HubConfig, loadHubConfig } from '../config/load-config'
 import type { HubContext } from '../context'
-import { loadMachineSettings } from '../machine-settings'
-import { isAutosyncOn } from './autosync-state'
+import { isAutosyncOn, loadMachineSettings } from '../machine-settings'
 import type { SyncRun } from './run-sync-process'
 import {
   createSchedule,

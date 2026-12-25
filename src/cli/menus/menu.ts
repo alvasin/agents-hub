@@ -1,8 +1,11 @@
 import { type Command, CommanderError } from 'commander'
-import { isAutosyncOn } from '../../core/autosync/autosync-state'
 import { loadHubConfig } from '../../core/config/load-config'
 import type { HubContext } from '../../core/context'
-import { loadMachineSettings, type MachineSettings } from '../../core/machine-settings'
+import {
+  isAutosyncOn,
+  loadMachineSettings,
+  type MachineSettings,
+} from '../../core/machine-settings'
 import { describeSource } from '../../core/sources/restore-sources'
 import { HubError } from '../../platform/errors'
 import type { CliIo } from '../runtime/cli-io'

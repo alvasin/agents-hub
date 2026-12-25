@@ -1,9 +1,9 @@
 import { HubError, toExpectedError } from '../../platform/errors'
 import { runGit } from '../../platform/git'
 import { ProcessError } from '../../platform/run-process'
-import { isAutosyncOn } from '../autosync/autosync-state'
 import { loadHubConfig } from '../config/load-config'
 import type { HubContext } from '../context'
+import { isAutosyncOn } from '../machine-settings'
 import { withSyncLock } from '../state/sync-lock'
 import { type SyncAfterChange, syncAfterChange } from '../sync/sync-after-change'
 import {

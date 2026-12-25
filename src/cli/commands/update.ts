@@ -1,5 +1,5 @@
 import type { Command } from 'commander'
-import { updateSources } from '../../core/sources/manage-sources'
+import { updateSources } from '../../core/changes/manage-sources'
 import { hasFailedSync } from '../../core/sync/sync-after-change'
 import { renderSourceUpdates } from '../output/sources-output'
 import { toSyncJson } from '../output/sync-output'
