@@ -106,7 +106,7 @@ export function describeNewCommits(count: number): string {
 export function remoteHasChanges(commitCount: number): HubError {
   return new HubError(
     'REMOTE_HAS_CHANGES',
-    `The remote has ${describeNewCommits(commitCount)}, nothing was sent. Your changes are committed on this computer. Run "git pull" in the hub, then push again.`,
+    `The remote has ${describeNewCommits(commitCount)}, nothing was sent. Your changes are committed on this computer. Run "agents-hub pull", then push again.`,
     { commits: commitCount },
   )
 }
