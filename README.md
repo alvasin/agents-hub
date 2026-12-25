@@ -304,7 +304,9 @@ sync:
   collect: true
 ```
 
-A **workspace** is a set of instructions and skills. A **target** connects one agent to one workspace.
+A **workspace** is a set of instructions, skills and plugins. A **target** connects one agent to one workspace.
+
+The defaults differ: a workspace without `skills` gets every skill, and a workspace without `plugins` gets no plugins.
 
 To connect an agent you installed later, run `agents-hub` and open Agents. It lists the agents the hub manages and those it found on this computer. Before connecting, it shows what the agent gets and which of its skills every agent will get, and asks about skills with different content. Nothing changes until you confirm.
 
