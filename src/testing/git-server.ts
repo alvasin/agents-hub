@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { getIsolatedGitEnvironment } from '../platform/git'
 
 export interface GitServer {
   url: string
@@ -42,7 +43,7 @@ function runGitBackend(rootDir: string, request: IncomingMessage, response: Serv
   const { pathname, search } = new URL(request.url ?? '/', 'http://localhost')
   const backend = spawn('git', ['http-backend'], {
     env: {
-      ...process.env,
+      ...getIsolatedGitEnvironment(),
       GIT_PROJECT_ROOT: rootDir,
       GIT_HTTP_EXPORT_ALL: '1',
       GIT_PROTOCOL: String(request.headers['git-protocol'] ?? ''),
