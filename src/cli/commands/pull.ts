@@ -1,6 +1,6 @@
 import type { Command } from 'commander'
 import type { HubContext } from '../../core/context'
-import { pullHub, type SyncAfterPull, syncAfterPull } from '../../core/remote/pull-hub'
+import { pullHub, type SyncAfterPull, syncAfterPull } from '../../core/remote/pull/pull-hub'
 import {
   hasFailedPullSync,
   renderPullOutcome,

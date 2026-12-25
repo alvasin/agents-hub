@@ -1,5 +1,5 @@
-import { HubError } from '../../platform/errors'
-import { hideSecrets } from './find-secrets'
+import { HubError } from '../../../platform/errors'
+import { hideSecrets } from '../../secrets/find-secrets'
 
 export function pullUnavailable(reason: string): HubError {
   const safeReason = hideSecrets(reason)

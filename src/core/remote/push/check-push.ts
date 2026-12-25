@@ -1,18 +1,18 @@
 import { join, posix, win32 } from 'node:path'
-import { runGit, runGitQuery } from '../../platform/git'
-import { readGitBlobs } from '../../platform/git-blobs'
-import { isInsideDir } from '../../platform/paths'
-import type { HubConfig } from '../config/load-config'
-import type { HubContext } from '../context'
-import { IGNORED_ENTRIES } from '../init/init-hub'
-import { findHubSkills } from '../skills/hub-skills'
-import { findSecrets, hideSecrets, isSecretFile, type SecretKind } from './find-secrets'
+import { runGit, runGitQuery } from '../../../platform/git'
+import { readGitBlobs } from '../../../platform/git-blobs'
+import { isInsideDir } from '../../../platform/paths'
+import type { HubConfig } from '../../config/load-config'
+import type { HubContext } from '../../context'
+import { IGNORED_ENTRIES } from '../../init/init-hub'
+import { findSecrets, hideSecrets, isSecretFile, type SecretKind } from '../../secrets/find-secrets'
+import { findHubSkills } from '../../skills/hub-skills'
 import {
   listUnpushedFiles,
   listUnpushedMessages,
   NESTED_REPOSITORY_MODE,
   type TreeFile,
-} from './hub-repository'
+} from '../hub-repository'
 
 export interface SecretFinding {
   kind: SecretKind

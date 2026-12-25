@@ -1,11 +1,11 @@
-import { HubError, toExpectedError } from '../../platform/errors'
-import { runGit } from '../../platform/git'
-import { ProcessError } from '../../platform/run-process'
-import { loadHubConfig } from '../config/load-config'
-import type { HubContext } from '../context'
-import { isAutosyncOn } from '../machine-settings'
-import { withSyncLock } from '../state/sync-lock'
-import { type SyncAfterChange, syncAfterChange } from '../sync/sync-after-change'
+import { HubError, toExpectedError } from '../../../platform/errors'
+import { runGit } from '../../../platform/git'
+import { ProcessError } from '../../../platform/run-process'
+import { loadHubConfig } from '../../config/load-config'
+import type { HubContext } from '../../context'
+import { isAutosyncOn } from '../../machine-settings'
+import { withSyncLock } from '../../state/sync-lock'
+import { type SyncAfterChange, syncAfterChange } from '../../sync/sync-after-change'
 import {
   assertGitIdentity,
   assertHubRepository,
@@ -22,14 +22,14 @@ import {
   listUntrackedFiles,
   readBranch,
   readOriginUrl,
-} from './hub-repository'
+} from '../hub-repository'
+import { gitFailed } from '../remote-errors'
 import {
   pullBlockedByLocalChanges,
   pullConflict,
   pullHistoryUnrelated,
   pullUnavailable,
 } from './pull-errors'
-import { gitFailed } from './remote-errors'
 
 export interface PullOptions {
   dryRun?: boolean
