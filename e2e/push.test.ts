@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { getIsolatedGitEnvironment } from '../src/platform/git'
 import { createBareRepo, writeTestGitConfig } from '../src/testing/git-repo'
 import { type GitServer, startGitServer } from '../src/testing/git-server'
 import { useTempDir } from '../src/testing/temp-dir'
@@ -119,17 +120,21 @@ async function expectError(code: string, ...args: string[]): Promise<void> {
   expect(JSON.parse(stdout)).toMatchObject({ error: { code } })
 }
 
+// Without the isolation, a run from a git hook would commit to the repository of the project.
 function git(...args: string[]): void {
   execFileSync('git', args, {
     cwd: hubDir,
-    env: { ...process.env, HOME: homeDir, USERPROFILE: homeDir },
+    env: { ...getIsolatedGitEnvironment(), HOME: homeDir, USERPROFILE: homeDir },
     stdio: 'ignore',
   })
 }
 
 function listServerFiles(): string[] {
   const args = ['--git-dir', serverDir, 'log', '--all', '--name-only', '--format=']
-  const output = execFileSync('git', args, { encoding: 'utf8' })
+  const output = execFileSync('git', args, {
+    env: getIsolatedGitEnvironment(),
+    encoding: 'utf8',
+  })
 
   return [...new Set(output.split('\n').filter((line) => line !== ''))].sort()
 }
