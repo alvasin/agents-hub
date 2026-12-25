@@ -1,5 +1,5 @@
 import type { Command } from 'commander'
-import { HubError } from '../platform/errors'
+import { HubError } from '../../platform/errors'
 import type { CliIo } from './cli-io'
 import type { GlobalOptions } from './create-context'
 

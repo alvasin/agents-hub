@@ -1,4 +1,4 @@
-import type { ToolCommand } from '../core/autosync/run-sync-process'
+import type { ToolCommand } from '../../core/autosync/run-sync-process'
 
 // How this very process was started, so that another one can be started the same way.
 export function getOwnCommand(): ToolCommand {

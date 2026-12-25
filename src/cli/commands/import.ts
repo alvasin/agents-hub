@@ -1,9 +1,9 @@
 import type { Command } from 'commander'
 import { importAgents } from '../../core/import/import-agents'
-import type { CliIo } from '../cli-io'
-import { createCliContext } from '../create-context'
-import { renderImport } from '../output'
-import { EXIT_OK, runCommand } from '../run-command'
+import { renderImport } from '../output/output'
+import type { CliIo } from '../runtime/cli-io'
+import { createCliContext } from '../runtime/create-context'
+import { EXIT_OK, runCommand } from '../runtime/run-command'
 
 interface ImportCommandOptions {
   dryRun?: boolean

@@ -1,17 +1,17 @@
-import type { HubContext } from '../core/context'
+import type { HubContext } from '../../core/context'
 import {
   type PushApproval,
   type PushOptions,
   type PushOutcome,
   type PushPreview,
   pushHub,
-} from '../core/remote/push-hub'
-import { pushNotConfirmed, remoteNotVerified, remotePublic } from '../core/remote/remote-errors'
-import type { HubError } from '../platform/errors'
-import type { CliIo } from './cli-io'
-import type { GlobalOptions } from './create-context'
-import { isInteractive } from './prompts'
-import { renderPushOutcome, renderPushPreview } from './remote-output'
+} from '../../core/remote/push-hub'
+import { pushNotConfirmed, remoteNotVerified, remotePublic } from '../../core/remote/remote-errors'
+import type { HubError } from '../../platform/errors'
+import { renderPushOutcome, renderPushPreview } from '../output/remote-output'
+import type { CliIo } from '../runtime/cli-io'
+import type { GlobalOptions } from '../runtime/create-context'
+import { isInteractive } from '../runtime/prompts'
 
 // Runs the push, asks what the core needs answered, and runs it again: everything is checked
 // anew, and a change made while the user was reading brings the question back.

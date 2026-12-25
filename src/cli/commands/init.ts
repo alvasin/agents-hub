@@ -4,12 +4,12 @@ import type { ImportPlan } from '../../core/import/plan-import'
 import type { HookResult } from '../../core/init/git-hooks'
 import { initHub } from '../../core/init/init-hub'
 import { cloneHub } from '../../core/remote/clone-hub'
-import type { CliIo } from '../cli-io'
-import { createCliContext } from '../create-context'
-import { DEFAULT_HUB_DIR, runOnboarding } from '../onboarding'
-import { renderImport } from '../output'
-import { isInteractive } from '../prompts'
-import { EXIT_OK, runCommand } from '../run-command'
+import { DEFAULT_HUB_DIR, runOnboarding } from '../menus/onboarding'
+import { renderImport } from '../output/output'
+import type { CliIo } from '../runtime/cli-io'
+import { createCliContext } from '../runtime/create-context'
+import { isInteractive } from '../runtime/prompts'
+import { EXIT_OK, runCommand } from '../runtime/run-command'
 
 interface InitCommandOptions {
   import?: boolean

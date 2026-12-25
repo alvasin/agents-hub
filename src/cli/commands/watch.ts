@@ -12,10 +12,10 @@ import { loadMachineSettings } from '../../core/machine-settings'
 import { HubError } from '../../platform/errors'
 import { claimInstance } from '../../platform/instance/single-instance'
 import { findPackageDir } from '../../platform/package-dir'
-import type { CliIo } from '../cli-io'
-import { createCliContext } from '../create-context'
-import { getOwnCommand } from '../own-command'
-import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
+import type { CliIo } from '../runtime/cli-io'
+import { createCliContext } from '../runtime/create-context'
+import { getOwnCommand } from '../runtime/own-command'
+import { EXIT_ERROR, EXIT_OK, runCommand } from '../runtime/run-command'
 
 const STOP_MESSAGES = {
   stopped: 'Stopped watching.',

@@ -1,27 +1,24 @@
-import { getAutostart } from '../core/autosync/read-autosync-status'
-import { turnAutosyncOff, turnAutosyncOn } from '../core/autosync/switch-autosync'
-import { setBuiltinSkills } from '../core/config/edit-config'
-import { loadHubConfig } from '../core/config/load-config'
-import type { HubContext } from '../core/context'
-import { downloadHubSkills, importAgents } from '../core/import/import-agents'
+import { getAutostart } from '../../core/autosync/read-autosync-status'
+import { turnAutosyncOff, turnAutosyncOn } from '../../core/autosync/switch-autosync'
+import { setBuiltinSkills } from '../../core/config/edit-config'
+import { loadHubConfig } from '../../core/config/load-config'
+import type { HubContext } from '../../core/context'
+import { downloadHubSkills, importAgents } from '../../core/import/import-agents'
 import type {
   ImportItem,
   KeptVersion,
   SkillVersion,
   VersionConflict,
-} from '../core/import/plan-import'
-import { hasGitRepository } from '../core/init/git-hooks'
-import { createGitRepository } from '../core/init/git-repository'
-import { findInstalledAgents, hasHubConfig, initHub } from '../core/init/init-hub'
-import { loadMachineSettings } from '../core/machine-settings'
-import { cloneHub } from '../core/remote/clone-hub'
-import { AGENTS_HUB_SKILL } from '../core/skills/builtin-skills'
-import { syncHub } from '../core/sync/sync-hub'
-import { HubError } from '../platform/errors'
-import { printTurnedOff, printTurnedOn } from './autosync-output'
-import type { CliIo } from './cli-io'
-import { createCliContext, type GlobalOptions } from './create-context'
-import { showSummary, withSpinner } from './feedback'
+} from '../../core/import/plan-import'
+import { hasGitRepository } from '../../core/init/git-hooks'
+import { createGitRepository } from '../../core/init/git-repository'
+import { findInstalledAgents, hasHubConfig, initHub } from '../../core/init/init-hub'
+import { loadMachineSettings } from '../../core/machine-settings'
+import { cloneHub } from '../../core/remote/clone-hub'
+import { AGENTS_HUB_SKILL } from '../../core/skills/builtin-skills'
+import { syncHub } from '../../core/sync/sync-hub'
+import { HubError } from '../../platform/errors'
+import { printTurnedOff, printTurnedOn } from '../output/autosync-output'
 import {
   hasFailures,
   renderImportSummary,
@@ -29,9 +26,12 @@ import {
   renderPlanSummary,
   renderSectionConflicts,
   renderSync,
-} from './output'
-import { getOwnCommand } from './own-command'
-import { reportError } from './run-command'
+} from '../output/output'
+import type { CliIo } from '../runtime/cli-io'
+import { createCliContext, type GlobalOptions } from '../runtime/create-context'
+import { showSummary, withSpinner } from '../runtime/feedback'
+import { getOwnCommand } from '../runtime/own-command'
+import { reportError } from '../runtime/run-command'
 
 export const DEFAULT_HUB_DIR = '~/agents-hub'
 

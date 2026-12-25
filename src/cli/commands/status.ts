@@ -6,11 +6,11 @@ import { getSkills } from '../../core/skills/manage-skills'
 import { findSkillLibrary, type LibrarySkill } from '../../core/skills/skill-library'
 import { readManifest } from '../../core/state/manifest'
 import { syncHub } from '../../core/sync/sync-hub'
-import type { CliIo } from '../cli-io'
-import { createCliContext } from '../create-context'
-import { renderAutosyncStatus, renderStatus } from '../output'
-import { EXIT_OK, runCommand } from '../run-command'
-import { renderLibrarySummary, toLibraryJson } from '../skill-library-output'
+import { renderAutosyncStatus, renderStatus } from '../output/output'
+import { renderLibrarySummary, toLibraryJson } from '../output/skill-library-output'
+import type { CliIo } from '../runtime/cli-io'
+import { createCliContext } from '../runtime/create-context'
+import { EXIT_OK, runCommand } from '../runtime/run-command'
 
 interface WorkspaceLibrary {
   workspace: string

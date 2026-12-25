@@ -1,6 +1,6 @@
-import type { SkillRemoval } from '../core/skills/remove-skill'
-import type { BackedUpFolder } from '../core/skills/skill-backups'
-import type { AgentCopy, AgentCopyReason, LibrarySkill } from '../core/skills/skill-library'
+import type { SkillRemoval } from '../../core/skills/remove-skill'
+import type { BackedUpFolder } from '../../core/skills/skill-backups'
+import type { AgentCopy, AgentCopyReason, LibrarySkill } from '../../core/skills/skill-library'
 import type { Theme } from './theme'
 
 const DESCRIPTION_WIDTH = 60

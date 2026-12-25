@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Command } from 'commander'
 import { describe, expect, it } from 'vitest'
-import { createProcessIo } from './cli-io'
 import { createProgram } from './program'
+import { createProcessIo } from './runtime/cli-io'
 
 // The built-in agents-hub skill teaches agents the CLI. These checks keep it in step with the
 // commands, so a renamed command or option fails here instead of misleading every agent.

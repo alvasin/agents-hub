@@ -1,12 +1,12 @@
 import { join } from 'node:path'
-import type { HubContext } from '../core/context'
-import { findHubDir } from '../core/hub-location'
-import { loadMachineSettings, type SettingsLookup } from '../core/machine-settings'
-import { createFileSink, removeOldLogFiles } from '../platform/log/file-sink'
-import { createLogger, type LogLevel, type LogSink } from '../platform/log/logger'
-import { getOsAdapter } from '../platform/os/os-adapter'
+import type { HubContext } from '../../core/context'
+import { findHubDir } from '../../core/hub-location'
+import { loadMachineSettings, type SettingsLookup } from '../../core/machine-settings'
+import { createFileSink, removeOldLogFiles } from '../../platform/log/file-sink'
+import { createLogger, type LogLevel, type LogSink } from '../../platform/log/logger'
+import { getOsAdapter } from '../../platform/os/os-adapter'
+import type { ColorRole } from '../output/theme'
 import type { CliIo } from './cli-io'
-import type { ColorRole } from './theme'
 
 export const LOGS_DIR = join('.hub', 'logs')
 const KEPT_LOG_DAYS = 14

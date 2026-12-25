@@ -1,6 +1,6 @@
-import type { PluginFailure } from '../core/plugins/agent-program'
-import type { MarketplaceStep, PluginPlan, PluginStep } from '../core/plugins/plan-plugins'
-import type { PluginSyncResult, PluginTargetOutcome } from '../core/plugins/sync-plugins'
+import type { PluginFailure } from '../../core/plugins/agent-program'
+import type { MarketplaceStep, PluginPlan, PluginStep } from '../../core/plugins/plan-plugins'
+import type { PluginSyncResult, PluginTargetOutcome } from '../../core/plugins/sync-plugins'
 import type { Theme } from './theme'
 
 export function renderPluginSync(result: PluginSyncResult, theme: Theme): string[] {

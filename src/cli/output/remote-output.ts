@@ -1,8 +1,8 @@
-import type { PushWarning } from '../core/remote/check-push'
-import type { FileChange } from '../core/remote/hub-repository'
-import type { PushOutcome, PushPreview } from '../core/remote/push-hub'
-import { describeFinding, describeNewCommits } from '../core/remote/remote-errors'
-import type { RemoteSetup } from '../core/remote/setup-remote'
+import type { PushWarning } from '../../core/remote/check-push'
+import type { FileChange } from '../../core/remote/hub-repository'
+import type { PushOutcome, PushPreview } from '../../core/remote/push-hub'
+import { describeFinding, describeNewCommits } from '../../core/remote/remote-errors'
+import type { RemoteSetup } from '../../core/remote/setup-remote'
 import type { ColorRole, Theme } from './theme'
 
 const MAX_LISTED_FILES = 50

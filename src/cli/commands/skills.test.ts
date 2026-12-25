@@ -4,11 +4,11 @@ import { expect, it } from 'vitest'
 import { saveMachineSettings } from '../../core/machine-settings'
 import { getOsAdapter } from '../../platform/os/os-adapter'
 import { useTempDir } from '../../testing/temp-dir'
-import type { CliIo } from '../cli-io'
+import { renderLibrary, shortenDescription } from '../output/skill-library-output'
+import { createTheme } from '../output/theme'
 import { createProgram } from '../program'
-import { prompts } from '../prompts'
-import { renderLibrary, shortenDescription } from '../skill-library-output'
-import { createTheme } from '../theme'
+import type { CliIo } from '../runtime/cli-io'
+import { prompts } from '../runtime/prompts'
 
 const tempDir = useTempDir('skills-cli')
 

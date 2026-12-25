@@ -1,10 +1,10 @@
 import type { Command } from 'commander'
 import { ejectAgents } from '../../core/eject/eject-agents'
-import { renderEjected } from '../agents-output'
-import type { CliIo } from '../cli-io'
-import { createCliContext } from '../create-context'
-import { renderAutosyncFailures, renderEjectPlan } from '../output'
-import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
+import { renderEjected } from '../output/agents-output'
+import { renderAutosyncFailures, renderEjectPlan } from '../output/output'
+import type { CliIo } from '../runtime/cli-io'
+import { createCliContext } from '../runtime/create-context'
+import { EXIT_ERROR, EXIT_OK, runCommand } from '../runtime/run-command'
 
 interface EjectCommandOptions {
   dryRun?: boolean

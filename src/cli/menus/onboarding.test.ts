@@ -1,26 +1,26 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
-import { loadHubConfig, SHARED_CONFIG_FILE } from '../core/config/load-config'
-import { getHubPathFile } from '../core/hub-location'
-import { loadMachineSettings } from '../core/machine-settings'
-import { inspectPath } from '../platform/links/inspect'
-import { getOsAdapter } from '../platform/os/os-adapter'
-import { createFakeAutostart, type FakeAutostart } from '../testing/fake-autostart'
-import { commitSkills, createSkillRepo, GIT_TEST_TIMEOUT } from '../testing/git-repo'
-import { useTempDir } from '../testing/temp-dir'
-import type { CliIo } from './cli-io'
-import { createCliContext } from './create-context'
-import { createProgram } from './program'
-import type { Prompts } from './prompts'
-import { createTheme } from './theme'
+import { loadHubConfig, SHARED_CONFIG_FILE } from '../../core/config/load-config'
+import { getHubPathFile } from '../../core/hub-location'
+import { loadMachineSettings } from '../../core/machine-settings'
+import { inspectPath } from '../../platform/links/inspect'
+import { getOsAdapter } from '../../platform/os/os-adapter'
+import { createFakeAutostart, type FakeAutostart } from '../../testing/fake-autostart'
+import { commitSkills, createSkillRepo, GIT_TEST_TIMEOUT } from '../../testing/git-repo'
+import { useTempDir } from '../../testing/temp-dir'
+import { createTheme } from '../output/theme'
+import { createProgram } from '../program'
+import type { CliIo } from '../runtime/cli-io'
+import { createCliContext } from '../runtime/create-context'
+import type { Prompts } from '../runtime/prompts'
 
 // Setup and the menu can switch autosync. The autostart is replaced for the whole file, so that no
 // test can reach the real one.
 const system = vi.hoisted(() => ({ autostart: undefined as FakeAutostart | undefined }))
 
-vi.mock('../platform/os/os-adapter', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../platform/os/os-adapter')>()
+vi.mock('../../platform/os/os-adapter', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../platform/os/os-adapter')>()
 
   return {
     ...original,

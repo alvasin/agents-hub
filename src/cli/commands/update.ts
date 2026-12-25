@@ -1,10 +1,10 @@
 import type { Command } from 'commander'
 import { updateSources } from '../../core/sources/manage-sources'
-import type { CliIo } from '../cli-io'
-import { createCliContext } from '../create-context'
-import { showSummary, withSpinner } from '../feedback'
-import { hasFailures, renderSourceUpdates, renderSync } from '../output'
-import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
+import { hasFailures, renderSourceUpdates, renderSync } from '../output/output'
+import type { CliIo } from '../runtime/cli-io'
+import { createCliContext } from '../runtime/create-context'
+import { showSummary, withSpinner } from '../runtime/feedback'
+import { EXIT_ERROR, EXIT_OK, runCommand } from '../runtime/run-command'
 
 const UPDATE_PROGRESS = {
   start: 'Updating sources',

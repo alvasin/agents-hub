@@ -1,5 +1,5 @@
-import type { AutosyncTurnedOff, AutosyncTurnedOn } from '../core/autosync/switch-autosync'
-import type { CliIo } from './cli-io'
+import type { AutosyncTurnedOff, AutosyncTurnedOn } from '../../core/autosync/switch-autosync'
+import type { CliIo } from '../runtime/cli-io'
 import { renderAutosyncFailures } from './output'
 import type { Theme } from './theme'
 

@@ -1,6 +1,6 @@
 import { homedir } from 'node:os'
+import { createTheme, type Theme } from '../output/theme'
 import { type Prompts, prompts } from './prompts'
-import { createTheme, type Theme } from './theme'
 
 const ERASE_LINE = '\r\u001b[2K'
 
