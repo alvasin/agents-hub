@@ -1,13 +1,10 @@
 import { join } from 'node:path'
-import type { AdapterNotice } from '../../adapters/agent-adapter'
-import { getAdapter } from '../../adapters/registry'
-import { HubError } from '../../platform/errors'
+import { HubError, toExpectedError } from '../../platform/errors'
 import type { CreateLink } from '../../platform/links/link-directory'
 import { isAutosyncOn } from '../autosync/autosync-state'
 import { type HubConfig, loadHubConfig, type Target } from '../config/load-config'
 import type { HubContext } from '../context'
 import type { RunProgram } from '../mcp/server-store'
-import { findAgentSkillFolders } from '../skills/agent-skills'
 import { restoreBuiltinSkills } from '../skills/builtin-skills'
 import { findHubSkills } from '../skills/hub-skills'
 import type { Skill } from '../skills/skill'
@@ -15,21 +12,17 @@ import { type RestoredSource, restoreSources } from '../sources/restore-sources'
 import { BACKUPS_DIR, KEPT_BACKUP_RUNS, removeOldBackups } from '../state/backup'
 import { type Manifest, readManifest } from '../state/manifest'
 import { withSyncLock } from '../state/sync-lock'
-import { hasHome, resolveTargetHome } from '../state/target-home'
-import { type ResolvedWorkspace, resolveWorkspace } from '../workspaces/resolve-workspace'
-import { type AdoptInput, adoptSameFolders } from './adopt-folders'
+import { adoptSameFolders } from './adopt-folders'
 import { type ApplyResult, applyPlan } from './apply-plan'
-import {
-  type CollectedSkill,
-  enableCollected,
-  findNewSkills,
-  type NewSkills,
-  takeSkills,
-  type WaitingSkill,
-} from './collect-skills'
-import type { McpTarget } from './plan-mcp'
+import { findNewSkills, takeSkills } from './collect-skills'
 import { planTarget, type TargetPlan } from './plan-target'
-import { prepareMcp } from './prepare-mcp'
+import {
+  type PreparedTarget,
+  prepareTargets,
+  type ReadyTarget,
+  type SkippedTarget,
+  type TargetReport,
+} from './prepare-targets'
 import { unknownTarget } from './sync-errors'
 
 export interface SyncOptions {
@@ -43,29 +36,14 @@ export interface SyncOptions {
   runProgram?: RunProgram
 }
 
-interface OutcomeBase {
+interface OutcomeBase extends TargetReport {
   plan: TargetPlan
-  notices: AdapterNotice[]
-  // Skills this target gave to the hub; on a dry run, skills it would give.
-  collected: CollectedSkill[]
-  // New skills of this target that may still be copying; only an automatic run leaves them.
-  waiting: WaitingSkill[]
 }
 
 export type TargetOutcome =
   | (OutcomeBase & { kind: 'planned' })
   | (OutcomeBase & { kind: 'applied'; result: ApplyResult })
-  | { kind: 'home-missing'; targetId: string; home: string }
-
-interface ReadyTarget extends AdoptInput {
-  kind: 'ready'
-  mcp?: McpTarget
-  notices: AdapterNotice[]
-  collected: CollectedSkill[]
-  waiting: WaitingSkill[]
-}
-
-type PreparedTarget = ReadyTarget | { kind: 'home-missing'; targetId: string; home: string }
+  | SkippedTarget
 
 // An installer may still be writing a folder that changed this recently.
 const SETTLE_TIME_MS = 5_000
@@ -197,110 +175,6 @@ export function selectTargets(targets: Target[], targetIds: string[]): Target[] 
   })
 }
 
-async function prepareTargets(
-  loadedConfig: HubConfig,
-  hubSkills: Skill[],
-  { collected, waiting }: NewSkills,
-  targets: Target[],
-  context: HubContext,
-): Promise<PreparedTarget[]> {
-  const log = context.logger.child('sync')
-  const config = enableCollected(loadedConfig, collected)
-  const collectedSkills = collected.map(({ name, destination }) => ({
-    name,
-    dir: destination,
-    origin: { kind: 'local' as const },
-  }))
-  const skills = [...hubSkills, ...collectedSkills]
-  const pendingDirs = new Map(collected.map((skill) => [skill.destination, skill.source]))
-  const workspaces = new Map<string, ResolvedWorkspace>()
-  const configuredAgents = config.targets.map((target) => target.agent)
-  const prepared: PreparedTarget[] = []
-
-  for (const target of targets) {
-    const adapter = getAdapter(target.agent)
-    const home = resolveTargetHome(target.home, adapter, context)
-
-    // Creating a missing home would fake an install, so the target is skipped.
-    if (!(await hasHome(home))) {
-      log.warn(`target "${target.id}" skipped: ${home} does not exist`)
-      prepared.push({ kind: 'home-missing', targetId: target.id, home })
-      continue
-    }
-
-    const workspace = await getWorkspace(target.workspace, config, skills, workspaces, context)
-    // A skill the agent already ships would show up twice, so that agent keeps its own.
-    const agentSkillNames = new Set(
-      (await findAgentSkillFolders(home, adapter, log)).map((folder) => folder.name),
-    )
-    const shippedSkills = workspace.skills.filter((skill) => agentSkillNames.has(skill.name))
-    const placedSkills = workspace.skills.filter((skill) => !agentSkillNames.has(skill.name))
-    const targetContext = {
-      targetId: target.id,
-      home,
-      instructions: workspace.instructions,
-      skills: placedSkills.map((skill) => ({ name: skill.name, dir: skill.dir })),
-      options: target.options,
-      configuredAgents,
-      isAutoSync: config.sync.auto,
-    }
-    const desired = adapter.desiredState(targetContext)
-    const mcp = prepareMcp(adapter, home, config.mcp, context)
-    const notices = [
-      ...(adapter.notices?.(targetContext) ?? []),
-      ...shippedSkills.map((skill) => createShippedSkillNotice(skill.name, target.id)),
-      ...mcp.notices,
-    ]
-    prepared.push({
-      kind: 'ready',
-      targetId: target.id,
-      home,
-      desired,
-      mcp: mcp.target,
-      notices,
-      pendingDirs,
-      collected: collected.filter((skill) => skill.targetId === target.id),
-      waiting: waiting.filter((skill) => skill.targetId === target.id),
-    })
-  }
-
-  return prepared
-}
-
-export const SKILL_BUILT_INTO_AGENT = 'SKILL_BUILT_INTO_AGENT'
-
-function createShippedSkillNotice(name: string, targetId: string): AdapterNotice {
-  return {
-    code: SKILL_BUILT_INTO_AGENT,
-    message: `skill "${name}" is not linked into ${targetId}: the agent ships its own`,
-  }
-}
-
-// Several targets often share a workspace, so it is resolved once.
-async function getWorkspace(
-  name: string,
-  config: HubConfig,
-  skills: Skill[],
-  cache: Map<string, ResolvedWorkspace>,
-  context: HubContext,
-): Promise<ResolvedWorkspace> {
-  const cached = cache.get(name)
-  if (cached !== undefined) {
-    return cached
-  }
-
-  // The config loader has already checked that every target's workspace exists.
-  const workspace = config.workspaces[name]
-  if (workspace === undefined) {
-    throw new Error(`workspace "${name}" is missing from a validated config`)
-  }
-
-  const resolved = await resolveWorkspace(name, workspace, skills, context)
-  cache.set(name, resolved)
-
-  return resolved
-}
-
 async function planTargets(
   prepared: PreparedTarget[],
   manifest: Manifest,
@@ -309,15 +183,14 @@ async function planTargets(
   const outcomes: TargetOutcome[] = []
 
   for (const target of prepared) {
-    if (target.kind === 'home-missing') {
-      outcomes.push(target)
+    const planned = await planPrepared(target, manifest, context)
+    if (planned.kind !== 'planned') {
+      outcomes.push(planned)
       continue
     }
 
-    const { targetId, home, desired, mcp, notices, collected, waiting } = target
-    const adopted = await adoptSameFolders(target, manifest, context)
-    const plan = await planTarget(targetId, home, desired, adopted, context, mcp)
-    outcomes.push({ kind: 'planned', plan, notices, collected, waiting })
+    const { plan } = planned
+    outcomes.push({ kind: 'planned', plan, ...getReport(planned.target) })
   }
 
   return outcomes
@@ -329,24 +202,62 @@ async function applyTargets(
   context: HubContext,
   options: SyncOptions,
 ): Promise<TargetOutcome[]> {
+  const log = context.logger.child('sync')
   let manifest = initialManifest
   const outcomes: TargetOutcome[] = []
 
   for (const target of prepared) {
-    if (target.kind === 'home-missing') {
-      outcomes.push(target)
+    const planned = await planPrepared(target, manifest, context)
+    if (planned.kind === 'failed') {
+      log.error(`target "${planned.targetId}" was not synced: ${planned.error.message}`)
+    }
+    if (planned.kind !== 'planned') {
+      outcomes.push(planned)
       continue
     }
 
-    const { targetId, home, desired, mcp, notices, collected, waiting } = target
-    const adopted = await adoptSameFolders(target, manifest, context)
-    const plan = await planTarget(targetId, home, desired, adopted, context, mcp)
+    // Not caught: a manifest that could not be written makes going on with the others unsafe.
+    const { plan, adopted } = planned
+    const { mcp } = planned.target
     const applied = await applyPlan(plan, adopted, context, { ...options, mcp })
     manifest = applied.manifest
-    outcomes.push({ kind: 'applied', plan, result: applied.result, notices, collected, waiting })
+    outcomes.push({
+      kind: 'applied',
+      plan,
+      result: applied.result,
+      ...getReport(planned.target),
+    })
   }
 
   await removeOldBackups(join(context.hubDir, BACKUPS_DIR), KEPT_BACKUP_RUNS)
 
   return outcomes
+}
+
+type PlannedTarget =
+  { kind: 'planned'; target: ReadyTarget; plan: TargetPlan; adopted: Manifest } | SkippedTarget
+
+// Reads only, so one agent that cannot be planned is left as it was and the others go on.
+async function planPrepared(
+  target: PreparedTarget,
+  manifest: Manifest,
+  context: HubContext,
+): Promise<PlannedTarget> {
+  if (target.kind !== 'ready') {
+    return target
+  }
+
+  const { targetId, home, desired, mcp } = target
+  try {
+    const adopted = await adoptSameFolders(target, manifest, context)
+    const plan = await planTarget(targetId, home, desired, adopted, context, mcp)
+
+    return { kind: 'planned', target, plan, adopted }
+  } catch (error) {
+    return { kind: 'failed', targetId, home, error: toExpectedError(error) }
+  }
+}
+
+function getReport({ notices, collected, waiting }: ReadyTarget): TargetReport {
+  return { notices, collected, waiting }
 }

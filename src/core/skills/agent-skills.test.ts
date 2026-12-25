@@ -6,7 +6,8 @@ import { createTestContext } from '../../testing/test-context'
 import { LOCAL_CONFIG_FILE, loadHubConfig, SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
 import { importAgents } from '../import/import-agents'
-import { SKILL_BUILT_INTO_AGENT, syncHub } from '../sync/sync-hub'
+import { SKILL_BUILT_INTO_AGENT } from '../sync/prepare-targets'
+import { syncHub } from '../sync/sync-hub'
 import { findAgentSkills } from './agent-skills'
 
 const tempDir = useTempDir('agent-skills')

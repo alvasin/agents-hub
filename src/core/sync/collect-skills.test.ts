@@ -206,19 +206,17 @@ function writeConfig(workspace: string, sync = ''): void {
 
 function getCollected(outcomes: TargetOutcome[]): string[] {
   return outcomes.flatMap((outcome) =>
-    outcome.kind === 'home-missing'
-      ? []
-      : outcome.collected.map((skill) => `${skill.targetId}: ${skill.name}`),
+    'plan' in outcome ? outcome.collected.map((skill) => `${skill.targetId}: ${skill.name}`) : [],
   )
 }
 
 function getPlans(outcomes: TargetOutcome[]): unknown[] {
-  return outcomes.map((outcome) => (outcome.kind === 'home-missing' ? [] : outcome.plan.operations))
+  return outcomes.map((outcome) => ('plan' in outcome ? outcome.plan.operations : []))
 }
 
 function getOps(outcomes: TargetOutcome[]): string[] {
   const ops = outcomes.flatMap((outcome) =>
-    outcome.kind === 'home-missing' ? [] : outcome.plan.operations.map((operation) => operation.op),
+    'plan' in outcome ? outcome.plan.operations.map((operation) => operation.op) : [],
   )
 
   return [...new Set(ops)]

@@ -1,11 +1,11 @@
-import { HubError } from '../../platform/errors'
+import { HubError, toExpectedError } from '../../platform/errors'
 import { runGit } from '../../platform/git'
 import { ProcessError } from '../../platform/run-process'
 import { isAutosyncOn } from '../autosync/autosync-state'
 import { loadHubConfig } from '../config/load-config'
 import type { HubContext } from '../context'
 import { withSyncLock } from '../state/sync-lock'
-import { syncHub, type TargetOutcome } from '../sync/sync-hub'
+import { type SyncAfterChange, syncAfterChange } from '../sync/sync-after-change'
 import {
   assertGitIdentity,
   assertHubRepository,
@@ -57,10 +57,7 @@ export type PullOutcome =
   | { kind: 'nothing-to-pull' | 'planned'; preview: PullPreview }
   | { kind: 'pulled'; preview: PullPreview; commit: string }
 
-export type SyncAfterPull =
-  | { kind: 'synced'; targets: TargetOutcome[] }
-  | { kind: 'turned-off' }
-  | { kind: 'failed'; error: HubError }
+export type SyncAfterPull = SyncAfterChange | { kind: 'turned-off' }
 
 // Either all the new commits are in the hub afterwards, or the hub is as it was before.
 // Agents are not touched: see syncAfterPull.
@@ -87,18 +84,11 @@ export async function syncAfterPull(context: HubContext, now: Date): Promise<Syn
     if (!(await isAutosyncOn(config, context))) {
       return { kind: 'turned-off' }
     }
-
-    return {
-      kind: 'synced',
-      targets: await syncHub(context, { dryRun: false, targetIds: [], now }),
-    }
   } catch (error) {
-    if (error instanceof HubError) {
-      return { kind: 'failed', error }
-    }
-
-    throw error
+    return { kind: 'failed', error: toExpectedError(error) }
   }
+
+  return syncAfterChange(context, now)
 }
 
 async function fetchAndMerge(context: HubContext, options: PullOptions): Promise<PullOutcome> {

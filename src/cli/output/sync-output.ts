@@ -7,7 +7,10 @@ import type { ConflictKind } from '../../core/sync/entry-state'
 import type { CleanupOperation, Operation, PlacementOperation } from '../../core/sync/operation'
 import type { TargetPlan } from '../../core/sync/plan-target'
 import { MCP_AGENT_UNSUPPORTED, MCP_SERVER_UNSUPPORTED } from '../../core/sync/prepare-mcp'
-import { SKILL_BUILT_INTO_AGENT, type TargetOutcome } from '../../core/sync/sync-hub'
+import { SKILL_BUILT_INTO_AGENT } from '../../core/sync/prepare-targets'
+import type { SyncAfterChange } from '../../core/sync/sync-after-change'
+import type { TargetOutcome } from '../../core/sync/sync-hub'
+import type { HubError } from '../../platform/errors'
 import { countSkills } from './count-skills'
 import type { Theme } from './theme'
 
@@ -34,6 +37,9 @@ export function renderSync(outcomes: TargetOutcome[], theme: Theme): string[] {
     switch (outcome.kind) {
       case 'home-missing':
         lines.push(theme.muted(`${outcome.targetId}: skipped, ${outcome.home} does not exist`))
+        break
+      case 'failed':
+        lines.push(renderFailedTarget(outcome.targetId, outcome.error, theme))
         break
       case 'planned':
         lines.push(
@@ -134,6 +140,10 @@ export function renderStatus(
       lines.push(theme.muted(`${outcome.targetId}: not installed, ${outcome.home} does not exist`))
       continue
     }
+    if (outcome.kind === 'failed') {
+      lines.push(renderFailedTarget(outcome.targetId, outcome.error, theme))
+      continue
+    }
 
     const { plan } = outcome
     const upToDateCount = plan.operations.filter((operation) => operation.op === 'keep').length
@@ -193,10 +203,29 @@ export function collectCopyWarnings(outcomes: TargetOutcome[]): CopyWarning[] {
   })
 }
 
-export function hasFailures(outcomes: TargetOutcome[]): boolean {
-  return outcomes.some(
-    (outcome) => outcome.kind === 'applied' && outcome.result.failures.length > 0,
-  )
+function renderFailedTarget(targetId: string, error: HubError, theme: Theme): string {
+  return `${theme.accent(targetId)}: ${theme.error(`not synced: ${error.message}`)}`
+}
+
+export function describeFailedSync(error: HubError): string {
+  const lines = ['The hub is changed, but the agents are not synced:', error.message]
+
+  if (error.code === 'CONFIG_INVALID') {
+    lines.push('If another computer has a newer agents-hub, update it here too.')
+  }
+  lines.push('Then run "agents-hub sync".')
+
+  return lines.join('\n')
+}
+
+// The error stands next to what the command has done, so scripts can tell it from a command
+// that changed nothing.
+export function toSyncJson(sync: SyncAfterChange): { targets: TargetOutcome[]; error?: HubError } {
+  if (sync.kind === 'failed') {
+    return { targets: [], error: sync.error }
+  }
+
+  return { targets: sync.targets }
 }
 
 function renderApplied(plan: TargetPlan, result: ApplyResult, theme: Theme): string[] {

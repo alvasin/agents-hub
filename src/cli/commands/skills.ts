@@ -10,6 +10,7 @@ import {
   type SkillRemovalPlan,
 } from '../../core/skills/remove-skill'
 import { findSkillLibrary } from '../../core/skills/skill-library'
+import { hasFailedSync } from '../../core/sync/sync-after-change'
 import { HubError } from '../../platform/errors'
 import { selectSkillChoice } from '../menus/select-skill-choice'
 import {
@@ -19,14 +20,14 @@ import {
   shortenDescription,
   toLibraryJson,
 } from '../output/skill-library-output'
-import { hasFailures, renderSync } from '../output/sync-output'
+import { toSyncJson } from '../output/sync-output'
 import type { Theme } from '../output/theme'
 import type { CliIo } from '../runtime/cli-io'
 import { createCliContext, getMachineLookup } from '../runtime/create-context'
-import { showSummary } from '../runtime/feedback'
 import type { GlobalOptions } from '../runtime/global-options'
 import { isInteractive } from '../runtime/interaction'
 import { EXIT_ERROR, EXIT_OK, runCommand } from '../runtime/run-command'
+import { showSync } from '../runtime/show-sync'
 
 type Options = { workspace?: string; yes?: boolean; from?: string }
 
@@ -87,7 +88,7 @@ export function registerSkillsCommand(
         runCommand<Options>(io, setExitCode, async (options, args) => {
           const context = await createCliContext(options, io)
           const names = args[0] as string[]
-          const result = await setSkillsEnabled(
+          const { changed, sync } = await setSkillsEnabled(
             context,
             options.workspace,
             names,
@@ -95,20 +96,21 @@ export function registerSkillsCommand(
             io.now(),
           )
           if (options.json) {
-            io.stdout(JSON.stringify(result, null, 2))
-            return hasFailures(result.outcomes) ? EXIT_ERROR : EXIT_OK
+            const { targets: outcomes, error } = toSyncJson(sync)
+            io.stdout(JSON.stringify({ changed, outcomes, error }, null, 2))
+            return hasFailedSync(sync) ? EXIT_ERROR : EXIT_OK
           }
 
           for (const name of names) {
-            if (result.changed.includes(name)) {
+            if (changed.includes(name)) {
               io.stdout(`${verb}d ${name}`)
             } else {
               io.stdout(`${name} is already ${enabled ? 'enabled' : 'disabled'}`)
             }
           }
-          showSummary(io, options, renderSync(result.outcomes, io.theme), 'Sync')
+          showSync(io, options, sync, 'Sync')
 
-          return hasFailures(result.outcomes) ? EXIT_ERROR : EXIT_OK
+          return hasFailedSync(sync) ? EXIT_ERROR : EXIT_OK
         }),
       )
   }
@@ -128,25 +130,19 @@ export function registerSkillsCommand(
           return EXIT_OK
         }
 
-        const { backups, outcomes } = await keepSkill(
-          context,
-          options.workspace,
-          name,
-          from,
-          io.now(),
-        )
+        const { backups, sync } = await keepSkill(context, options.workspace, name, from, io.now())
         if (options.json) {
-          io.stdout(JSON.stringify({ kept: name, from, backups, targets: outcomes }, null, 2))
-          return hasFailures(outcomes) ? EXIT_ERROR : EXIT_OK
+          io.stdout(JSON.stringify({ kept: name, from, backups, ...toSyncJson(sync) }, null, 2))
+          return hasFailedSync(sync) ? EXIT_ERROR : EXIT_OK
         }
 
         io.stdout(`kept ${name} from ${from}`)
         for (const line of renderBackups(backups, io.theme)) {
           io.stdout(line)
         }
-        showSummary(io, options, renderSync(outcomes, io.theme), 'Sync')
+        showSync(io, options, sync, 'Sync')
 
-        return hasFailures(outcomes) ? EXIT_ERROR : EXIT_OK
+        return hasFailedSync(sync) ? EXIT_ERROR : EXIT_OK
       }),
     )
   group
@@ -172,23 +168,23 @@ export function registerSkillsCommand(
         const removal = await removeSkill(context, options.workspace, name, io.now(), {
           isConfirmed,
         })
-        const { outcomes, backups, leftFolders } = removal
+        const { sync, backups, leftFolders } = removal
         if (options.json) {
           const left = leftFolders.map(({ targetId, path, handsOff }) => ({
             target: targetId,
             path,
             reason: handsOff,
           }))
-          io.stdout(JSON.stringify({ removed: name, backups, left, targets: outcomes }, null, 2))
-          return hasFailures(outcomes) ? EXIT_ERROR : EXIT_OK
+          io.stdout(JSON.stringify({ removed: name, backups, left, ...toSyncJson(sync) }, null, 2))
+          return hasFailedSync(sync) ? EXIT_ERROR : EXIT_OK
         }
 
         for (const line of renderRemoval(name, removal, io.theme)) {
           io.stdout(line)
         }
-        showSummary(io, options, renderSync(outcomes, io.theme), 'Sync')
+        showSync(io, options, sync, 'Sync')
 
-        return hasFailures(outcomes) ? EXIT_ERROR : EXIT_OK
+        return hasFailedSync(sync) ? EXIT_ERROR : EXIT_OK
       }),
     )
 }

@@ -7,7 +7,7 @@ import type { HubContext } from '../context'
 import { readManifest } from '../state/manifest'
 import { copyToBackup } from '../state/move-to-backup'
 import { withSyncLock } from '../state/sync-lock'
-import { syncHub, type TargetOutcome } from '../sync/sync-hub'
+import { type SyncAfterChange, syncAfterChange } from '../sync/sync-after-change'
 import { type AgentSkillFolder, scanAgents } from './agent-folders'
 import { copyFolder } from './copy-folder'
 import { getSkills, type HubSkills } from './manage-skills'
@@ -29,7 +29,7 @@ export interface SkillChoice {
 
 export interface KeptSkill {
   backups: BackedUpFolder[]
-  outcomes: TargetOutcome[]
+  sync: SyncAfterChange
 }
 
 interface SkillConflict {
@@ -81,9 +81,8 @@ export async function keepSkill(
   now: Date,
 ): Promise<KeptSkill> {
   const backups = await chooseContent(context, workspace, name, from, now)
-  const outcomes = await syncHub(context, { dryRun: false, targetIds: [], now })
 
-  return { backups, outcomes }
+  return { backups, sync: await syncAfterChange(context, now) }
 }
 
 // Leaves the agents without the skill until the next sync links it.

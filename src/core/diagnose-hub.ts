@@ -4,7 +4,8 @@ import { type HubConfig, loadHubConfig } from './config/load-config'
 import type { HubContext } from './context'
 import { loadMachineSettings } from './machine-settings'
 import { readManifest } from './state/manifest'
-import { SKILL_BUILT_INTO_AGENT, syncHub, type TargetOutcome } from './sync/sync-hub'
+import { SKILL_BUILT_INTO_AGENT } from './sync/prepare-targets'
+import { syncHub, type TargetOutcome } from './sync/sync-hub'
 
 export type DiagnosticLevel = 'ok' | 'warn' | 'error'
 
@@ -53,6 +54,11 @@ function diagnoseOutcome(outcome: TargetOutcome): Diagnostic[] {
         targetId: outcome.targetId,
       },
     ]
+  }
+
+  if (outcome.kind === 'failed') {
+    const { targetId, error } = outcome
+    return [{ level: 'error', code: error.code, message: error.message, targetId }]
   }
 
   const { targetId, home, operations } = outcome.plan

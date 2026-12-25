@@ -4,13 +4,14 @@ import { loadHubConfig } from '../../core/config/load-config'
 import type { HubContext } from '../../core/context'
 import { ejectAgents } from '../../core/eject/eject-agents'
 import { loadMachineSettings } from '../../core/machine-settings'
+import { hasFailedSync } from '../../core/sync/sync-after-change'
 import { renderConnectionPlan, renderDisconnection } from '../output/agents-output'
 import { renderBackups } from '../output/skill-library-output'
-import { hasFailures, renderSync } from '../output/sync-output'
 import type { CliIo } from '../runtime/cli-io'
-import { showSummary, withSpinner } from '../runtime/feedback'
+import { withSpinner } from '../runtime/feedback'
 import type { GlobalOptions } from '../runtime/global-options'
 import type { SelectOption } from '../runtime/prompts'
+import { showSync } from '../runtime/show-sync'
 import { selectSkillChoice } from './select-skill-choice'
 
 const BACK = 'back'
@@ -118,7 +119,7 @@ async function connect(
     return
   }
 
-  const { backups, outcomes } = await withSpinner(
+  const { backups, sync } = await withSpinner(
     io,
     options,
     {
@@ -127,14 +128,9 @@ async function connect(
       failure: `${agent.id} is in the config, but sync failed`,
     },
     () => connectAgent(context, { agentId: agent.id, workspace, keptSkills, now: io.now() }),
-    (connection) => hasFailures(connection.outcomes),
+    (connection) => hasFailedSync(connection.sync),
   )
-  showSummary(
-    io,
-    options,
-    [...renderBackups(backups, io.theme), ...renderSync(outcomes, io.theme)],
-    'Sync',
-  )
+  showSync(io, options, sync, 'Sync', renderBackups(backups, io.theme))
 
   const { isAutosyncOn } = await loadMachineSettings(context)
   if (isAutosyncOn === false) {

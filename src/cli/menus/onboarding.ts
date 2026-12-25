@@ -16,6 +16,7 @@ import { findInstalledAgents, hasHubConfig, initHub } from '../../core/init/init
 import { loadMachineSettings } from '../../core/machine-settings'
 import { cloneHub } from '../../core/remote/clone-hub'
 import { AGENTS_HUB_SKILL } from '../../core/skills/builtin-skills'
+import { hasFailedTargets } from '../../core/sync/sync-after-change'
 import { syncHub } from '../../core/sync/sync-hub'
 import { HubError } from '../../platform/errors'
 import { printTurnedOff, printTurnedOn } from '../output/autosync-output'
@@ -24,7 +25,7 @@ import {
   renderImportWarnings,
   renderSectionConflicts,
 } from '../output/import-output'
-import { hasFailures, renderPlanSummary, renderSync } from '../output/sync-output'
+import { renderPlanSummary, renderSync } from '../output/sync-output'
 import type { CliIo } from '../runtime/cli-io'
 import { createCliContext } from '../runtime/create-context'
 import { showSummary, withSpinner } from '../runtime/feedback'
@@ -333,11 +334,11 @@ async function connectAgents(
     options,
     { start: 'Syncing agents', success: 'Sync complete', failure: 'Failed to sync agents' },
     () => syncHub(context, { dryRun: false, targetIds: [], now: io.now() }),
-    hasFailures,
+    hasFailedTargets,
   )
   showSummary(io, options, renderSync(outcomes, io.theme), 'Sync')
 
-  return hasFailures(outcomes) ? 'failed' : 'connected'
+  return hasFailedTargets(outcomes) ? 'failed' : 'connected'
 }
 
 async function offerAutosync(io: CliIo, context: HubContext): Promise<void> {

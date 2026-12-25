@@ -4,7 +4,7 @@ import { describeSource } from '../sources/restore-sources'
 import { readManifest } from '../state/manifest'
 import { moveToBackup } from '../state/move-to-backup'
 import { withSyncLock } from '../state/sync-lock'
-import { syncHub, type TargetOutcome } from '../sync/sync-hub'
+import { type SyncAfterChange, syncAfterChange } from '../sync/sync-after-change'
 import { type AgentSkillFolder, scanAgents } from './agent-folders'
 import { findSourceSkills } from './hub-skills'
 import { getSkills, type HubSkills } from './manage-skills'
@@ -37,7 +37,7 @@ export interface SkillRemovalPlan {
 export interface SkillRemoval {
   backups: BackedUpFolder[]
   leftFolders: AgentSkillFolder[]
-  outcomes: TargetOutcome[]
+  sync: SyncAfterChange
 }
 
 // Reads only.
@@ -85,9 +85,8 @@ export async function removeSkill(
 
     return { backups: moved, leftFolders: plan.leftFolders }
   })
-  const outcomes = await syncHub(context, { dryRun: false, targetIds: [], now })
 
-  return { backups, leftFolders, outcomes }
+  return { backups, leftFolders, sync: await syncAfterChange(context, now) }
 }
 
 async function planHubRemoval(

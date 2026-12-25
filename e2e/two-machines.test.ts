@@ -140,7 +140,7 @@ describe('built CLI: one hub on two machines', () => {
 
     expect(result.exitCode).toBe(1)
     expect(result.stdout).toContain('pulled 1 commit')
-    expect(result.stderr).toContain('The files are in the hub, but the agents are not synced')
+    expect(result.stderr).toContain('The hub is changed, but the agents are not synced')
     expect(result.stderr).toContain('newer agents-hub')
     expect(existsSync(join(first.skillsDir, 'notes'))).toBe(false)
   })

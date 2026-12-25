@@ -9,6 +9,7 @@ import { loadHubConfig, SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
 import { findSourceSkills } from '../skills/hub-skills'
 import { withSyncLock } from '../state/sync-lock'
+import { hasFailedSync, type SyncAfterChange, syncAfterChange } from '../sync/sync-after-change'
 import { syncHub, type TargetOutcome } from '../sync/sync-hub'
 import { checkoutCommit, getCacheDir, resolveRef } from './git'
 import { readSourceLock, writeSourceLock } from './lock-file'
@@ -86,16 +87,19 @@ export async function removeSource(
   context: HubContext,
   query: string,
   now: Date,
-): Promise<{ id: string; outcomes: TargetOutcome[] }> {
+): Promise<{ id: string; sync: SyncAfterChange }> {
   const config = await loadHubConfig(context)
   const { index, id } = findSource(config.sources.remote, query)
 
   await removeRemoteSource(context, index)
   // Sync drops the source from the lock file and removes the links to its skills.
-  const outcomes = await syncHub(context, { dryRun: false, targetIds: [], now })
-  await rm(getCacheDir(context.hubDir, id), { recursive: true, force: true })
+  const sync = await syncAfterChange(context, now)
+  // An agent that was not synced still links into the downloaded copy.
+  if (!hasFailedSync(sync)) {
+    await rm(getCacheDir(context.hubDir, id), { recursive: true, force: true })
+  }
 
-  return { id, outcomes }
+  return { id, sync }
 }
 
 // Moves sources to the newest commit of their ref. Only this command changes the lock:
@@ -103,7 +107,7 @@ export async function removeSource(
 export async function updateSources(
   context: HubContext,
   options: { query?: string; dryRun: boolean; now: Date },
-): Promise<{ updates: SourceUpdate[]; outcomes: TargetOutcome[] }> {
+): Promise<{ updates: SourceUpdate[]; sync: SyncAfterChange }> {
   const config = await loadHubConfig(context)
   let selected = config.sources.remote
   if (options.query !== undefined) {
@@ -137,12 +141,10 @@ export async function updateSources(
   })
 
   if (options.dryRun || updates.length === 0) {
-    return { updates, outcomes: [] }
+    return { updates, sync: { kind: 'synced', targets: [] } }
   }
 
-  const outcomes = await syncHub(context, { dryRun: false, targetIds: [], now: options.now })
-
-  return { updates, outcomes }
+  return { updates, sync: await syncAfterChange(context, options.now) }
 }
 
 async function updateSource(
