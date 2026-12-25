@@ -99,10 +99,14 @@ export function remoteUnavailable(reason: string): HubError {
   )
 }
 
+export function describeNewCommits(count: number): string {
+  return count === 1 ? '1 new commit' : `${count} new commits`
+}
+
 export function remoteHasChanges(commitCount: number): HubError {
   return new HubError(
     'REMOTE_HAS_CHANGES',
-    `The remote has ${commitCount} new commits, nothing was sent. Your changes are committed on this computer. Run "git pull" in the hub, then push again.`,
+    `The remote has ${describeNewCommits(commitCount)}, nothing was sent. Your changes are committed on this computer. Run "git pull" in the hub, then push again.`,
     { commits: commitCount },
   )
 }

@@ -1,7 +1,7 @@
 import type { PushWarning } from '../core/remote/check-push'
 import type { FileChange } from '../core/remote/hub-repository'
 import type { PushOutcome, PushPreview } from '../core/remote/push-hub'
-import { describeFinding } from '../core/remote/remote-errors'
+import { describeFinding, describeNewCommits } from '../core/remote/remote-errors'
 import type { RemoteSetup } from '../core/remote/setup-remote'
 import type { ColorRole, Theme } from './theme'
 
@@ -27,6 +27,8 @@ const WARNING_TEXT = {
   'absolute-path': 'an absolute path in the config, other computers may not have it',
   'large-file': 'larger than 50 MB, the server may refuse it',
   'gitignore-updated': 'missing in .gitignore, push adds it',
+  'unrelated-branch':
+    'a branch with other content is already in this repository, check that the address is right',
 } satisfies Record<PushWarning['kind'], string>
 
 export function renderRemoteSetup(setup: RemoteSetup, isDryRun: boolean, theme: Theme): string[] {
@@ -118,7 +120,9 @@ function renderIncoming({ incomingCommits }: PushPreview, theme: Theme): string[
   }
 
   return [
-    theme.warning(`The remote has ${incomingCommits} new commits: run "git pull" in the hub.`),
+    theme.warning(
+      `The remote has ${describeNewCommits(incomingCommits)}: run "git pull" in the hub.`,
+    ),
   ]
 }
 

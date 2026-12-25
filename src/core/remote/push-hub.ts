@@ -34,6 +34,7 @@ import {
   fetchOrigin,
   findCommit,
   findCommonCommit,
+  findUnrelatedBranch,
   listTree,
   NESTED_REPOSITORY_MODE,
   readBranch,
@@ -235,6 +236,8 @@ async function buildPreview(
   const state: HubState = { head, tree, changes }
 
   const { baseCommit, incomingCommits } = await compareWithRemote(hubDir, branch, head)
+  // Once the hub's own branch is on the server, the address is known to be right.
+  const branchWarnings = baseCommit === undefined ? await checkOtherBranches(hubDir, head) : []
   const changedPaths = new Set(changes.map((change) => change.path))
   const newFiles = files.filter((file) => changedPaths.has(file.path))
   const content = await checkContent(hubDir, newFiles, head)
@@ -270,6 +273,7 @@ async function buildPreview(
     secrets: content.secrets,
     problems,
     warnings: [
+      ...branchWarnings,
       ...missingEntries.map((path) => ({ kind: 'gitignore-updated' as const, path })),
       ...cloneCheck.warnings,
       ...findAbsolutePaths(config),
@@ -369,6 +373,18 @@ async function compareWithRemote(
     baseCommit,
     incomingCommits: await countCommits(hubDir, [remoteCommit, `^${baseCommit}`]),
   }
+}
+
+async function checkOtherBranches(
+  hubDir: string,
+  head: string | undefined,
+): Promise<PushWarning[]> {
+  const branch = await findUnrelatedBranch(hubDir, head)
+  if (branch === undefined) {
+    return []
+  }
+
+  return [{ kind: 'unrelated-branch', path: hideSecrets(branch) }]
 }
 
 async function commitTree(hubDir: string, state: HubState, options: PushOptions): Promise<void> {

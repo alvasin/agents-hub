@@ -30,7 +30,8 @@ export interface HubProblem {
 }
 
 export interface PushWarning {
-  kind: 'git-clone' | 'absolute-path' | 'large-file' | 'gitignore-updated'
+  kind: 'git-clone' | 'absolute-path' | 'large-file' | 'gitignore-updated' | 'unrelated-branch'
+  // The name of the branch for 'unrelated-branch'.
   path: string
 }
 

@@ -146,6 +146,26 @@ export async function findCommonCommit(
   return (await runGitQuery(['merge-base', first, second], hubDir))?.trim()
 }
 
+// A branch of the server that shares no history with the hub: a sign of someone else's repository.
+export async function findUnrelatedBranch(
+  hubDir: string,
+  head: string | undefined,
+): Promise<string | undefined> {
+  const args = ['for-each-ref', '--format=%(refname:lstrip=3)', 'refs/remotes/origin']
+  const branches = (await runGit(args, hubDir)).split('\n').filter((branch) => branch !== '')
+
+  for (const branch of branches) {
+    const ref = `refs/remotes/origin/${branch}`
+    const isRelated =
+      head !== undefined && (await findCommonCommit(hubDir, head, ref)) !== undefined
+    if (!isRelated) {
+      return branch
+    }
+  }
+
+  return undefined
+}
+
 export async function countUnpushedCommits(hubDir: string, commit: string): Promise<number> {
   return countCommits(hubDir, [commit, '--not', '--remotes=origin'])
 }
