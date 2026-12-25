@@ -15,7 +15,7 @@ pnpm build
 pnpm test:e2e           # run the built CLI in a temporary home (needs pnpm build)
 ```
 
-Install the git hooks once with `pnpm hooks` (lefthook): before a commit Biome checks and fixes the staged files and `pnpm typecheck` runs, the commit message is checked by commitlint, and `pnpm test` runs before a push. CI runs the full set of checks, including `pnpm build`.
+Install the git hooks once with `pnpm hooks` (lefthook): before a commit Biome checks and fixes the staged files and `pnpm typecheck` runs, the commit message is checked by commitlint, and before a push `pnpm test` runs in parallel with `pnpm build` and `pnpm test:e2e`. CI runs the full set of checks on Linux, Windows and macOS.
 
 ### The agents-hub skill
 

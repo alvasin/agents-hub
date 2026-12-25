@@ -14,6 +14,9 @@ commit-msg:
       run: pnpm commitlint --edit {1}
 
 pre-push:
+  parallel: true
   commands:
     test:
       run: pnpm test
+    e2e:
+      run: pnpm build && pnpm test:e2e
