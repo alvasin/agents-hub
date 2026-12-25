@@ -1,4 +1,5 @@
 import type { OsAdapter } from '../../platform/os/os-adapter'
+import { isSameAddress } from './entry-address'
 import type { Manifest, ManifestEntry, ManifestTarget } from './manifest'
 
 type IsSamePath = OsAdapter['isSamePath']
@@ -36,7 +37,9 @@ export function putEntry(
   isSamePath: IsSamePath,
 ): Manifest {
   const target = getTarget(manifest, targetId)
-  const otherEntries = target.entries.filter((existing) => !isSamePath(existing.path, entry.path))
+  const otherEntries = target.entries.filter(
+    (existing) => !isSameAddress(existing, entry, isSamePath),
+  )
 
   return withTarget(manifest, targetId, { ...target, entries: [...otherEntries, entry] })
 }
@@ -44,11 +47,11 @@ export function putEntry(
 export function dropEntry(
   manifest: Manifest,
   targetId: string,
-  path: string,
+  entry: ManifestEntry,
   isSamePath: IsSamePath,
 ): Manifest {
   const target = getTarget(manifest, targetId)
-  const entries = target.entries.filter((existing) => !isSamePath(existing.path, path))
+  const entries = target.entries.filter((existing) => !isSameAddress(existing, entry, isSamePath))
 
   return withTarget(manifest, targetId, { ...target, entries })
 }

@@ -69,7 +69,7 @@ function diagnoseOutcome(outcome: TargetOutcome): Diagnostic[] {
       diagnostics.push({
         level: 'warn',
         code: 'ENTRY_CONFLICT',
-        message: `${operation.path} is left as is (${operation.reason})`,
+        message: `${describePlace(operation)} is left as is (${operation.reason})`,
         targetId,
       })
     }
@@ -92,6 +92,14 @@ function diagnoseOutcome(outcome: TargetOutcome): Diagnostic[] {
   }
 
   return diagnostics
+}
+
+function describePlace({ path, server }: { path: string; server?: string }): string {
+  if (server === undefined) {
+    return path
+  }
+
+  return `MCP server "${server}" in ${path}`
 }
 
 async function diagnoseManifest(context: HubContext): Promise<Diagnostic[]> {

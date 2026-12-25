@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parse, YAMLParseError } from 'yaml'
 import { z } from 'zod'
+import type { McpServer } from '../../adapters/mcp-support'
 import type { Logger } from '../../platform/log/logger'
 import type { HubContext } from '../context'
 import {
@@ -38,6 +39,7 @@ export interface HubConfig {
   workspaces: Record<string, Workspace>
   targets: Target[]
   sync: SharedConfig['sync']
+  mcp: Record<string, McpServer>
 }
 
 export async function loadHubConfig(context: HubContext): Promise<HubConfig> {
@@ -72,7 +74,13 @@ export async function loadHubConfig(context: HubContext): Promise<HubConfig> {
   checkTargetWorkspaces(targets, shared.workspaces)
   log.debug(`targets: ${describeTargets(targets)}`)
 
-  return { sources: shared.sources, workspaces: shared.workspaces, targets, sync: shared.sync }
+  return {
+    sources: shared.sources,
+    workspaces: shared.workspaces,
+    targets,
+    sync: shared.sync,
+    mcp: local.mcp,
+  }
 }
 
 async function readConfigFile(path: string): Promise<string | undefined> {

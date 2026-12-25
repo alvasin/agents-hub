@@ -7,6 +7,15 @@ import { manifestInvalid } from './sync-errors'
 
 export const MANIFEST_FILE = join('.hub', 'manifest.json')
 
+const mcpServerSchema = z.strictObject({
+  kind: z.literal('mcp-server'),
+  path: z.string(),
+  name: z.string(),
+  hash: z.string(),
+  // The agent had this very server before the hub did.
+  isAdopted: z.literal(true).optional(),
+})
+
 // Hashes record what the hub wrote, so a later change on disk means the user edited it.
 const manifestEntrySchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('file'), path: z.string(), hash: z.string() }),
@@ -26,6 +35,8 @@ const manifestEntrySchema = z.discriminatedUnion('kind', [
     listPath: z.array(z.string()).min(1),
     marker: z.string().min(1),
   }),
+  // Our server inside a file of the agent, which may lie outside its home.
+  mcpServerSchema,
 ])
 
 const manifestHomeSchema = z.strictObject({
@@ -44,6 +55,9 @@ const manifestSchema = z.strictObject({
 })
 
 export type ManifestEntry = z.infer<typeof manifestEntrySchema>
+export type McpServerRecord = z.infer<typeof mcpServerSchema>
+// An entry that stands at its path on its own, unlike a server inside a file of the agent.
+export type PathEntry = Exclude<ManifestEntry, McpServerRecord>
 export type ManifestHome = z.infer<typeof manifestHomeSchema>
 export type ManifestTarget = z.infer<typeof manifestTargetSchema>
 export type Manifest = z.infer<typeof manifestSchema>

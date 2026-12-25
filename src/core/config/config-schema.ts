@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { mcpServersSchema } from './mcp-schema'
 
 const nameSchema = z.string().min(1)
 
@@ -70,6 +71,8 @@ export const sharedConfigSchema = z.strictObject({
 
 export const localConfigSchema = z.strictObject({
   targets: z.array(localTargetSchema).default([]),
+  // Only here: a server often comes with a token, and this file is not committed.
+  mcp: mcpServersSchema.default({}),
 })
 
 export type SharedConfig = z.infer<typeof sharedConfigSchema>

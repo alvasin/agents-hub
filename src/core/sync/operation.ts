@@ -6,11 +6,11 @@ import type {
   Placement,
   PlacementKind,
 } from './entry-state'
-import type { ManifestEntry } from './manifest'
+import type { ManifestEntry, McpServerRecord } from './manifest'
 
 export interface PlacementOperation {
   op: 'create' | 'update' | 'keep'
-  entry: DesiredEntry
+  entry: DesiredEntry | McpServerRecord
   // A foreign file is saved to backups before it is replaced.
   backup: boolean
 }
@@ -24,6 +24,8 @@ export interface CleanupOperation {
 export interface SkipOperation {
   op: 'skip'
   path: string
+  // Set when only this MCP server inside the file is skipped.
+  server?: string
   reason: ConflictKind
 }
 
