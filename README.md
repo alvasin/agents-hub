@@ -31,7 +31,7 @@ agents-hub keeps one copy in a folder you own, usually a git repository, and lin
 - `--dry-run` shows the plan before anything changes. Files the hub did not create are left alone, or backed up before they are replaced.
 - Find skills on [skills.sh](https://skills.sh) or GitHub, add a repository, and pin it to an exact commit in a lock file.
 - Git hooks in the hub and a Claude Code session hook run `sync` for you.
-- Autosync runs `sync` after every change: in the background on Windows, or with `watch` in a terminal.
+- Autosync runs `sync` after every change: in the background on Windows and Linux, or with `watch` in a terminal.
 - `eject` turns every link back into a plain copy.
 - The first run opens a setup wizard: it finds your agents, collects what they already have into the hub, and shows the plan before applying it.
 - The optional `agents-hub` skill teaches your agents to manage the hub themselves through the CLI.
@@ -183,8 +183,9 @@ agents-hub settings autosync on    # or off
 With autosync on, agents-hub watches the hub's folders and the skill folders of your agents, and runs `sync` about two seconds after the last change. The setup wizard asks about it, and the menu has it too. The choice belongs to this computer and does not travel with the hub.
 
 - On Windows it runs in the background without a window. A Task Scheduler task of your user starts it when you sign in and again within five minutes if it stops. No admin rights are needed.
-- On macOS and Linux there is no background process yet: only the git hooks of the hub and the Claude Code session hook sync. For every change, keep `agents-hub watch` open in a terminal and stop it with Ctrl+C.
-- `off` stops the background process, removes the task and takes the session hook out of the agent's settings. Disconnecting the last agent with `eject` turns autosync off too.
+- On Linux it runs as a systemd service of your user: it starts when you log in and again within five minutes if it stops. The service remembers `PATH` and the agents' folder variables such as `CODEX_HOME`; turn autosync on again after you change them.
+- On macOS, and on Linux without systemd, there is no background process yet: only the git hooks of the hub and the Claude Code session hook sync. For every change, keep `agents-hub watch` open in a terminal and stop it with Ctrl+C.
+- `off` stops the background process, removes the task or service and takes the session hook out of the agent's settings. Disconnecting the last agent with `eject` turns autosync off too.
 - `agents-hub status` shows whether it is on and running.
 
 How it syncs:
@@ -308,7 +309,7 @@ agents-hub eject
 
 To disconnect a single agent, use Agents in the menu or `agents-hub eject --target codex`. The other agents stay connected.
 
-Before you uninstall the package, run `agents-hub settings autosync off`: uninstalling does not remove the Task Scheduler task.
+Before you uninstall the package, run `agents-hub settings autosync off`: uninstalling does not remove the Task Scheduler task or the systemd service.
 
 ## Roadmap
 

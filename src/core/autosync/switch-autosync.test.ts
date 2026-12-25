@@ -48,7 +48,16 @@ describe('turnAutosyncOn', () => {
     expect(result).toMatchObject({ autostart: 'installed', failures: [] })
     expect(result.gitHooks.map((hook) => hook.change)).toEqual(['installed', 'installed'])
     expect(await readChoice()).toBe(true)
-    expect(autostart.command).toEqual(WATCH_COMMAND)
+    expect(autostart.command).toMatchObject(WATCH_COMMAND)
+  })
+
+  it('passes on the variables that decide where a sync looks, and no others', async () => {
+    const env = { ...context.environment.env, PATH: '/bin', CODEX_HOME: '/codex', TOKEN: 'secret' }
+
+    await turnAutosyncOn({ ...context, environment: { ...context.environment, env } }, TOOL)
+
+    expect(autostart.command?.env).toMatchObject({ PATH: '/bin', CODEX_HOME: '/codex' })
+    expect(autostart.command?.env).not.toHaveProperty('TOKEN')
   })
 
   it('can be repeated and keeps the other settings', async () => {

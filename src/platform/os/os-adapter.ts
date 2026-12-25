@@ -16,7 +16,7 @@ export interface OsAdapter {
   getInstanceAddress(configDir: string): InstanceAddress
   isSamePath(first: string, second: string): boolean
   // One per config folder, like the running copy. Undefined where it is not supported.
-  getAutostart?(configDir: string): Autostart
+  getAutostart?(configDir: string): Autostart | undefined
 }
 
 export function getOsAdapter(platform: NodeJS.Platform = process.platform): OsAdapter {
