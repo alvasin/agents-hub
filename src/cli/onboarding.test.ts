@@ -3,8 +3,10 @@ import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadHubConfig, SHARED_CONFIG_FILE } from '../core/config/load-config'
 import { getHubPathFile } from '../core/hub-location'
+import { loadMachineSettings } from '../core/machine-settings'
 import { inspectPath } from '../platform/links/inspect'
 import { getOsAdapter } from '../platform/os/os-adapter'
+import { createFakeAutostart, type FakeAutostart } from '../testing/fake-autostart'
 import { GIT_TEST_TIMEOUT } from '../testing/git-repo'
 import { useTempDir } from '../testing/temp-dir'
 import type { CliIo } from './cli-io'
@@ -13,12 +15,34 @@ import { createProgram } from './program'
 import type { Prompts } from './prompts'
 import { createTheme } from './theme'
 
+// Setup and the menu can switch autosync. The autostart is replaced for the whole file, so that no
+// test can reach the real one.
+const system = vi.hoisted(() => ({ autostart: undefined as FakeAutostart | undefined }))
+
+vi.mock('../platform/os/os-adapter', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../platform/os/os-adapter')>()
+
+  return {
+    ...original,
+    getOsAdapter: () => {
+      const os = { ...original.getOsAdapter() }
+      delete os.getAutostart
+      const { autostart } = system
+
+      return autostart === undefined ? os : { ...os, getAutostart: () => autostart }
+    },
+  }
+})
+
 const tempDir = useTempDir('onboarding')
+let autostart: FakeAutostart
 let io: CliIo
 let hubDir: string
 let pathFile: string
 
 beforeEach(() => {
+  autostart = createFakeAutostart()
+  system.autostart = autostart
   const homeDir = join(tempDir(), 'home')
   const configDir = join(tempDir(), 'config')
   const env = { APPDATA: configDir, XDG_CONFIG_HOME: configDir }
@@ -437,4 +461,115 @@ describe('onboarding', () => {
       expect(existsSync(pathFile)).toBe(false)
     },
   )
+})
+
+describe('autosync question', () => {
+  let claudeSettings: string
+
+  beforeEach(() => {
+    claudeSettings = join(io.homeDir, '.claude', 'settings.json')
+    mkdirSync(join(io.homeDir, '.claude'))
+    vi.mocked(io.prompts.multiselect).mockResolvedValue(['claude-code'])
+  })
+
+  // Git, the agents-hub skill, applying the plan, autosync.
+  function answerAutosync(answer: boolean | undefined): void {
+    vi.mocked(io.prompts.confirm)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(answer)
+  }
+
+  async function readChoice(): Promise<boolean | undefined> {
+    return (await loadMachineSettings(await createCliContext({}, io))).isAutosyncOn
+  }
+
+  function expectCompleteSetup(): void {
+    expect(io.prompts.note).toHaveBeenLastCalledWith(
+      expect.arrayContaining(['agents-hub settings autosync on|off to change autosync']),
+      'Setup complete',
+    )
+  }
+
+  it('turns autosync on', async () => {
+    answerAutosync(true)
+
+    await run()
+
+    expect(io.prompts.confirm).toHaveBeenLastCalledWith(
+      'Turn on autosync? It syncs after every change, runs in the background and starts with the system. Turn it off any time: agents-hub settings autosync off',
+    )
+    expect(io.stdout).toHaveBeenCalledWith(
+      'autosync on: it runs in the background and starts with the system',
+    )
+    expect(autostart.command?.args.at(-1)).toBe('watch')
+    expect(await readChoice()).toBe(true)
+    expect(readFileSync(claudeSettings, 'utf8')).toContain('sync --auto')
+    expectCompleteSetup()
+  })
+
+  it('turns autosync off and removes the hooks when declined', async () => {
+    answerAutosync(false)
+
+    await run()
+
+    expect(io.stdout).toHaveBeenCalledWith('autosync off: from now on only you start a sync')
+    expect(await readChoice()).toBe(false)
+    expect(readFileSync(claudeSettings, 'utf8')).not.toContain('sync --auto')
+    expectCompleteSetup()
+  })
+
+  it('saves no choice when cancelled and still completes the setup', async () => {
+    answerAutosync(undefined)
+
+    await run()
+
+    expect(await readChoice()).toBeUndefined()
+    expect(autostart.command).toBeUndefined()
+    expect(readFileSync(claudeSettings, 'utf8')).toContain('sync --auto')
+    expectCompleteSetup()
+  })
+
+  it('says that only hooks sync where autostart is not supported', async () => {
+    system.autostart = undefined
+    answerAutosync(true)
+
+    await run()
+
+    expect(io.prompts.confirm).toHaveBeenLastCalledWith(
+      'Turn on autosync? Only hooks of the agents and git will sync: background sync is not supported on this system yet. Turn it off any time: agents-hub settings autosync off',
+    )
+    expect(io.stdout).toHaveBeenCalledWith(
+      'autosync on, but only hooks sync, there is no background process',
+    )
+    expect(io.stderr).not.toHaveBeenCalled()
+  })
+
+  it('warns about a failure and completes the setup', async () => {
+    autostart.error = new Error('access denied')
+    answerAutosync(true)
+
+    await run()
+
+    expect(vi.mocked(io.stderr).mock.calls.flat()).toEqual([
+      'error: autostart was not changed: access denied',
+      'warning: The agents are connected, but autosync was not fully turned on. Try again: agents-hub settings autosync on',
+    ])
+    expectCompleteSetup()
+    expect(io.prompts.select).toHaveBeenCalledOnce()
+  })
+
+  it('does not ask again after a choice on this computer', async () => {
+    answerAutosync(false)
+    await run()
+    vi.mocked(io.prompts.confirm).mockClear()
+    // The hub exists now: the agents-hub skill, applying the plan.
+    vi.mocked(io.prompts.confirm).mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+
+    await run(['init'])
+
+    expect(io.prompts.confirm).toHaveBeenCalledTimes(2)
+    expect(await readChoice()).toBe(false)
+  })
 })

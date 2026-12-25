@@ -117,6 +117,7 @@ describe('main menu', () => {
       '  create AGENTS.md',
       `  create ${join('skills', 'seo')}`,
       'Skills: 1 shared',
+      expect.stringMatching(/^Autosync: on \(not chosen here/),
     ])
     expect(choices).toEqual([])
   })
@@ -491,6 +492,7 @@ describe('status command', () => {
       '  1 up to date',
       '  update AGENTS.md',
       'Skills: 1 shared',
+      expect.stringMatching(/^Autosync: on \(not chosen here/),
     ])
   })
 
@@ -499,7 +501,10 @@ describe('status command', () => {
 
     const result = await run(['--hub', hubDir, 'status'])
 
-    expect(result.stdout).toEqual(['No agents are connected. Run "agents-hub" to set them up.'])
+    expect(result.stdout).toEqual([
+      'No agents are connected. Run "agents-hub" to set them up.',
+      expect.stringMatching(/^Autosync: on \(not chosen here/),
+    ])
   })
 })
 

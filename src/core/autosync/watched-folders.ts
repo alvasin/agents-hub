@@ -9,6 +9,14 @@ import { resolveTargetHome } from '../sync/target-home'
 // The hub's own files here change on every run and never need a sync.
 const IGNORED_HUB_NAMES = ['.hub', '.git']
 
+// The tool's own log folder and what a running watcher keeps next to the settings.
+const IGNORED_SETTINGS_NAMES = ['logs', 'watch.sock', 'watch.sock.lock', 'watch.sock.lock.takeover']
+
+// Where the user turns autosync off.
+export function getSettingsFolder({ os, environment }: HubContext): WatchedFolder {
+  return { path: os.getConfigDir(environment), ignoredNames: IGNORED_SETTINGS_NAMES }
+}
+
 // Only these folders, not what is inside them: agents see edits of a skill through the link.
 export function getWatchedFolders(config: HubConfig, context: HubContext): WatchedFolder[] {
   const { hubDir, environment, os } = context

@@ -8,6 +8,7 @@ import { useTempDir } from '../../testing/temp-dir'
 import { createTestContext, createTestLogger, type TestLogger } from '../../testing/test-context'
 import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
+import { saveMachineSettings } from '../machine-settings'
 import { BACKUPS_DIR, getBackupRunName, KEPT_BACKUP_RUNS } from './backup'
 import { MANIFEST_FILE, readManifest } from './manifest'
 import { type SyncOptions, syncHub } from './sync-hub'
@@ -53,6 +54,7 @@ targets:
 
   testLogger = createTestLogger()
   context = createTestContext(hubDir, testLogger)
+  context.environment = { homeDir: tempDir(), env: {} }
 })
 
 describe('syncHub', () => {
@@ -92,6 +94,25 @@ describe('syncHub', () => {
 
     expect(automatic).toEqual([])
     expect(manual).toHaveLength(2)
+  })
+
+  it('follows the choice made on this computer instead of sync.auto', async () => {
+    const settingsPath = join(claudeHome, 'settings.json')
+    await syncHub(context, options)
+    expect(readFileSync(settingsPath, 'utf8')).toContain('sync --auto')
+
+    await saveMachineSettings({ isDebug: false, isAutosyncOn: false }, context)
+    expect(await syncHub(context, { ...options, isAutomatic: true })).toEqual([])
+    await syncHub(context, options)
+    const hasHook =
+      existsSync(settingsPath) && readFileSync(settingsPath, 'utf8').includes('--auto')
+    expect(hasHook).toBe(false)
+
+    const sharedPath = join(hubDir, SHARED_CONFIG_FILE)
+    writeFileSync(sharedPath, `${readFileSync(sharedPath, 'utf8')}sync: { auto: false }\n`)
+    await saveMachineSettings({ isDebug: false, isAutosyncOn: true }, context)
+    expect(await syncHub(context, { ...options, isAutomatic: true })).toHaveLength(2)
+    expect(readFileSync(settingsPath, 'utf8')).toContain('sync --auto')
   })
 
   it('replaces the SessionStart hook installed by an older version', async () => {

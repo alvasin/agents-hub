@@ -39,6 +39,11 @@ export async function claimInstance(
   }
 }
 
+// Only asks: unlike claimInstance it never takes the place, not even for a moment.
+export function isInstanceRunning(address: InstanceAddress): Promise<boolean> {
+  return isAnswering(address.path)
+}
+
 async function claimSocketFile(path: string): Promise<Instance | undefined> {
   if (await isAnswering(path)) {
     return undefined

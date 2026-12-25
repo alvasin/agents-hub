@@ -33,6 +33,12 @@ describe('machine settings', () => {
     expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({ debug: true })
   })
 
+  it('keeps the autosync choice next to the other settings', async () => {
+    await saveMachineSettings({ isDebug: false, isAutosyncOn: false }, lookup)
+
+    expect(await loadMachineSettings(lookup)).toEqual({ isDebug: false, isAutosyncOn: false })
+  })
+
   it('rejects a file it cannot read', async () => {
     const path = getMachineSettingsFile(lookup)
     mkdirSync(join(path, '..'), { recursive: true })

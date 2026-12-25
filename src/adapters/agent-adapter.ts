@@ -51,7 +51,7 @@ export interface TargetContext {
   options: Record<string, unknown>
   // Agents of every target in the config, for rules that span targets.
   configuredAgents: string[]
-  // sync.auto from the config: agent hooks that run sync exist only while it is on.
+  // Whether autosync is on for this computer: agent hooks that run sync exist only while it is on.
   isAutoSync: boolean
 }
 

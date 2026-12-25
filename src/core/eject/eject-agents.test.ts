@@ -10,11 +10,17 @@ import { dirname, join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { hashDirectory } from '../../platform/hash'
 import { inspectPath } from '../../platform/links/inspect'
+import { createFakeAutostart, createTestOs, type FakeAutostart } from '../../testing/fake-autostart'
 import { useTempDir } from '../../testing/temp-dir'
 import { createTestContext } from '../../testing/test-context'
 import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
 import { installSyncHooks } from '../init/git-hooks'
+import {
+  getMachineSettingsFile,
+  loadMachineSettings,
+  saveMachineSettings,
+} from '../machine-settings'
 import { MANIFEST_FILE, readManifest, writeManifest } from '../sync/manifest'
 import { syncHub } from '../sync/sync-hub'
 import { SYNC_LOCK_FILE } from '../sync/sync-lock'
@@ -29,6 +35,7 @@ let config: string
 let local: string
 let source: string
 let skill: string
+let autostart: FakeAutostart
 
 beforeEach(() => {
   hub = join(temp(), 'hub')
@@ -37,7 +44,13 @@ beforeEach(() => {
   local = join(hub, LOCAL_CONFIG_FILE)
   source = join(hub, 'instructions', 'base rules.md')
   skill = join(hub, 'skills', 'review')
-  context = createTestContext(hub)
+  autostart = createFakeAutostart()
+  const configHome = join(temp(), 'config')
+  context = {
+    ...createTestContext(hub),
+    environment: { homeDir: temp(), env: { APPDATA: configHome, XDG_CONFIG_HOME: configHome } },
+    os: createTestOs(autostart),
+  }
 
   mkdirSync(dirname(source), { recursive: true })
   mkdirSync(skill, { recursive: true })
@@ -184,6 +197,63 @@ describe('ejectAgents', () => {
     expect(existsSync(join(gitHooks, 'post-merge'))).toBe(true)
   })
 
+  it('turns autosync off with the last agent, and a preview only says so', async () => {
+    await turnAutosyncOnWithCodex()
+
+    const one = await ejectAgents(context, { ...writeOptions, targetIds: ['codex'] })
+    expect(one.autosync).toEqual({ isTurnedOff: false, failures: [] })
+    expect(await loadMachineSettings(context)).toMatchObject({ isAutosyncOn: true })
+    expect(autostart.command).toBeDefined()
+
+    const preview = await ejectAgents(context, { ...writeOptions, dryRun: true })
+    expect(preview.autosync).toEqual({ isTurnedOff: true, failures: [] })
+    expect(await loadMachineSettings(context)).toMatchObject({ isAutosyncOn: true })
+    expect(autostart.command).toBeDefined()
+
+    const last = await ejectAgents(context, writeOptions)
+    expect(last).toEqual(preview)
+    expect(await loadMachineSettings(context)).toMatchObject({ isAutosyncOn: false })
+    expect(autostart.command).toBeUndefined()
+  })
+
+  it('turns autosync off before it replaces a link', async () => {
+    await turnAutosyncOnWithCodex()
+    await syncHub(context, { ...writeOptions, targetIds: ['claude-code'] })
+    const linkedSkill = join(home, 'skills', 'review')
+    let kindAtRemoval = ''
+    const remove = autostart.remove
+    autostart.remove = async () => {
+      kindAtRemoval = (await inspectPath(linkedSkill)).kind
+      await remove()
+    }
+
+    await ejectAgents(context, writeOptions)
+
+    expect(kindAtRemoval).toBe('link')
+    expect((await inspectPath(linkedSkill)).kind).toBe('directory')
+  })
+
+  it('disconnects the last agent although autostart cannot be removed', async () => {
+    await turnAutosyncOnWithCodex()
+    autostart.error = new Error('access denied')
+
+    const result = await ejectAgents(context, writeOptions)
+
+    expect(result.autosync).toEqual({
+      isTurnedOff: true,
+      failures: [{ step: 'autostart', message: 'access denied' }],
+    })
+    expect(await loadMachineSettings(context)).toMatchObject({ isAutosyncOn: false })
+    expect(readFileSync(local, 'utf8')).toBe('targets: []\n')
+  })
+
+  it('makes no choice about autosync for a user who never made one', async () => {
+    const result = await ejectAgents(context, writeOptions)
+
+    expect(result.autosync).toEqual({ isTurnedOff: false, failures: [] })
+    expect(existsSync(getMachineSettingsFile(context))).toBe(false)
+  })
+
   it('previews without the sync lock, but a real run waits for it', async () => {
     const lock = join(hub, SYNC_LOCK_FILE)
 
@@ -211,3 +281,12 @@ describe('ejectAgents', () => {
     expect(readFileSync(local, 'utf8')).toContain('claude-code')
   })
 })
+
+async function turnAutosyncOnWithCodex(): Promise<void> {
+  writeFileSync(
+    config,
+    `${readFileSync(config, 'utf8')}targets:\n  - { agent: codex, workspace: personal }\n`,
+  )
+  await saveMachineSettings({ isDebug: false, isAutosyncOn: true }, context)
+  await autostart.install({ program: 'node', args: ['watch'] })
+}

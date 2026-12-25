@@ -31,7 +31,7 @@ agents-hub keeps one copy in a folder you own, usually a git repository, and lin
 - `--dry-run` shows the plan before anything changes. Files the hub did not create are left alone, or backed up before they are replaced.
 - Find skills on [skills.sh](https://skills.sh) or GitHub, add a repository, and pin it to an exact commit in a lock file.
 - Git hooks in the hub and a Claude Code session hook run `sync` for you.
-- `watch` runs `sync` after every change while it is open in a terminal.
+- Autosync runs `sync` after every change: in the background on Windows, or with `watch` in a terminal.
 - `eject` turns every link back into a plain copy.
 - The first run opens a setup wizard: it finds your agents, collects what they already have into the hub, and shows the plan before applying it.
 - The optional `agents-hub` skill teaches your agents to manage the hub themselves through the CLI.
@@ -118,7 +118,7 @@ agents-hub/
 | `skills <action>` | List, enable, disable, keep or remove skills in a workspace          |
 | `remote setup`    | Connect the hub to an existing git repository                        |
 | `push`            | Check the hub for secrets, commit it and send it to that repository  |
-| `settings`        | Show or change this computer's settings, such as debug mode          |
+| `settings`        | Show or change this computer's settings, such as autosync            |
 | `eject`           | Make agents independent of the hub                                   |
 
 `sync`, `import`, `update`, `eject`, `remote setup` and `push` take `--dry-run`, and every command takes `--json` for scripts. Run `agents-hub <command> --help` for all options.
@@ -174,18 +174,25 @@ Install a skill the way you are used to, for example with Codex `skill-installer
 
 Set `sync.collect: false` in the config to turn this off.
 
-### Syncing on every change
+### Autosync
 
 ```sh
-agents-hub watch
+agents-hub settings autosync on    # or off
 ```
 
-It stays open in the terminal, watches the hub's folders and the skill folders of your agents, and runs `sync` about two seconds after the last change. Stop it with Ctrl+C. It does not start with the computer.
+With autosync on, agents-hub watches the hub's folders and the skill folders of your agents, and runs `sync` about two seconds after the last change. The setup wizard asks about it, and the menu has it too. The choice belongs to this computer and does not travel with the hub.
 
-- Only one runs on a computer. A second one says so and exits.
+- On Windows it runs in the background without a window. A Task Scheduler task of your user starts it when you sign in and again within five minutes if it stops. No admin rights are needed.
+- On macOS and Linux there is no background process yet: only the git hooks of the hub and the Claude Code session hook sync. For every change, keep `agents-hub watch` open in a terminal and stop it with Ctrl+C.
+- `off` stops the background process, removes the task and takes the session hook out of the agent's settings. Disconnecting the last agent with `eject` turns autosync off too.
+- `agents-hub status` shows whether it is on and running.
+
+How it syncs:
+
+- Only one watcher runs on a computer. A second one says so and exits.
 - It takes a new skill once its files stop changing.
 - After a failed sync it waits 1, then 5, then 30 minutes. It also syncs every 30 minutes in case the system lost an event.
-- It never goes online, and it stops when you set `sync.auto: false`.
+- It never goes online.
 
 What it did is in `.hub/logs`.
 
@@ -214,8 +221,9 @@ The check knows common kinds of secrets, not all of them, so look at the list be
 Preferences of this computer live outside the hub, in `settings.json` in the tool's config folder (`%APPDATA%\agents-hub` on Windows, `~/.config/agents-hub` elsewhere), so they do not travel with the hub's git repository. Change them in the menu under Settings or with a command:
 
 ```sh
-agents-hub settings            # show them
-agents-hub settings debug on   # skills list shows agent skills; the detailed log goes to the terminal
+agents-hub settings               # show them
+agents-hub settings autosync on   # sync by itself, see Autosync
+agents-hub settings debug on      # skills list shows agent skills; the detailed log goes to the terminal
 ```
 
 ## Config
@@ -269,7 +277,7 @@ targets:
   - { id: codex-work, agent: codex, workspace: work }
 
 sync:
-  auto: true # let git hooks, session hooks and watch run sync
+  auto: true # used only on computers where autosync was never turned on or off
   collect: true # take skills installed into one agent and share them with all
 ```
 
@@ -299,6 +307,8 @@ agents-hub eject
 `eject` replaces every link with a real copy, writes instructions out as standalone files, and removes the hooks the hub installed. Your agents keep working exactly as before, just without the hub.
 
 To disconnect a single agent, use Agents in the menu or `agents-hub eject --target codex`. The other agents stay connected.
+
+Before you uninstall the package, run `agents-hub settings autosync off`: uninstalling does not remove the Task Scheduler task.
 
 ## Roadmap
 

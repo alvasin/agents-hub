@@ -52,4 +52,16 @@ describe('os adapter', () => {
     expect(getOsAdapter('linux').isSamePath('/home/Me', '/home/me')).toBe(false)
     expect(getOsAdapter('linux').isSamePath('/home/me/', '/home/me')).toBe(true)
   })
+
+  it('keeps the running copy of every config folder on Windows apart', () => {
+    const windows = getOsAdapter('win32')
+
+    const first = windows.getInstanceAddress('C:\\Data\\agents-hub')
+    const sameFolder = windows.getInstanceAddress('c:/data/agents-hub/')
+    const other = windows.getInstanceAddress('C:\\Other\\agents-hub')
+
+    expect(first.path).toMatch(/^\\\\\.\\pipe\\agents-hub-[0-9a-f]{32}$/)
+    expect(sameFolder).toEqual(first)
+    expect(other).not.toEqual(first)
+  })
 })

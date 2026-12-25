@@ -46,7 +46,7 @@ from remote sources and are kept up to date by the CLI.
 - Remove a whole remote source: `agents-hub remove owner/repo`
 - Create a skill: write `skills/<name>/SKILL.md` in the hub, then sync
 - Connect changes to the agents: `agents-hub sync --dry-run`, then `agents-hub sync`
-- Sync on every change: `agents-hub watch`. It keeps running until it is stopped, so do not start it yourself: suggest that the user runs it in a terminal
+- Sync on every change: autosync, a setting of the user's computer. `agents-hub status` shows whether it is on. Do not switch it yourself: suggest that the user runs `agents-hub settings autosync on` or `off`. Where there is no background process, `agents-hub watch` does the same in a terminal; it keeps running until it is stopped, so do not start it yourself either
 - Check for problems: `agents-hub doctor`
 - Save the hub to its git remote: `agents-hub push --dry-run`, show the user the files, the findings and who can see the repository, wait for a yes, then `agents-hub push`. When it stops at a secret or at a public or unchecked repository, tell the user what it found. Never add `--allow`, `--allow-public` or `--allow-unverified` on your own: only when the user asked for exactly that after seeing the warning
 

@@ -1,8 +1,13 @@
 import { Argument, type Command } from 'commander'
+import { turnAutosyncOff, turnAutosyncOn } from '../../core/autosync/switch-autosync'
+import type { HubContext } from '../../core/context'
 import { loadMachineSettings, saveMachineSettings } from '../../core/machine-settings'
+import { HubError } from '../../platform/errors'
+import { printTurnedOff, printTurnedOn } from '../autosync-output'
 import type { CliIo } from '../cli-io'
-import { getMachineLookup } from '../create-context'
-import { EXIT_OK, runCommand } from '../run-command'
+import { createCliContext, type GlobalOptions, getMachineLookup } from '../create-context'
+import { getOwnCommand } from '../own-command'
+import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
 
 export function registerSettingsCommand(
   program: Command,
@@ -16,11 +21,14 @@ export function registerSettingsCommand(
       runCommand(io, setExitCode, async (options) => {
         const settings = await loadMachineSettings(getMachineLookup(io))
         if (options.json) {
-          io.stdout(JSON.stringify({ debug: settings.isDebug }, null, 2))
+          // null: not chosen on this computer.
+          const autosync = settings.isAutosyncOn ?? null
+          io.stdout(JSON.stringify({ debug: settings.isDebug, autosync }, null, 2))
           return EXIT_OK
         }
 
-        io.stdout(`debug  ${settings.isDebug ? 'on' : 'off'}`)
+        io.stdout(`debug     ${settings.isDebug ? 'on' : 'off'}`)
+        io.stdout(`autosync  ${describeAutosync(settings.isAutosyncOn)}`)
         return EXIT_OK
       }),
     )
@@ -44,4 +52,69 @@ export function registerSettingsCommand(
         return EXIT_OK
       }),
     )
+
+  group
+    .command('autosync')
+    .addArgument(new Argument('<state>').choices(['on', 'off']))
+    .description('sync by itself: in the background and from hooks')
+    .action(
+      runCommand(io, setExitCode, (options, args) => {
+        if (args[0] === 'on') {
+          return runAutosyncOn(io, options)
+        }
+
+        return runAutosyncOff(io, options)
+      }),
+    )
+}
+
+async function runAutosyncOn(io: CliIo, options: GlobalOptions): Promise<number> {
+  const context = await createCliContext(options, io)
+  const result = await turnAutosyncOn(context, getOwnCommand())
+  const exitCode = result.failures.length > 0 ? EXIT_ERROR : EXIT_OK
+
+  if (options.json === true) {
+    io.stdout(JSON.stringify({ autosync: true, ...result }, null, 2))
+    return exitCode
+  }
+
+  printTurnedOn(io, result)
+
+  return exitCode
+}
+
+async function runAutosyncOff(io: CliIo, options: GlobalOptions): Promise<number> {
+  const hub = await findHub(io, options)
+  const result = await turnAutosyncOff(getMachineLookup(io), hub)
+  const exitCode = result.failures.length > 0 ? EXIT_ERROR : EXIT_OK
+
+  if (options.json === true) {
+    io.stdout(JSON.stringify({ autosync: false, ...result }, null, 2))
+    return exitCode
+  }
+
+  printTurnedOff(io, result)
+
+  return exitCode
+}
+
+// Autosync can be turned off after the hub is gone.
+async function findHub(io: CliIo, options: GlobalOptions): Promise<HubContext | undefined> {
+  try {
+    return await createCliContext(options, io)
+  } catch (error) {
+    if (error instanceof HubError && error.code === 'HUB_NOT_FOUND') {
+      return undefined
+    }
+
+    throw error
+  }
+}
+
+function describeAutosync(isAutosyncOn: boolean | undefined): string {
+  if (isAutosyncOn === undefined) {
+    return 'not chosen, follows sync.auto in agents-hub.yaml'
+  }
+
+  return isAutosyncOn ? 'on' : 'off'
 }

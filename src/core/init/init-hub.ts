@@ -4,6 +4,7 @@ import { listAdapters } from '../../adapters/registry'
 import { ignoreMissing } from '../../platform/ignore-missing'
 import { inspectPath } from '../../platform/links/inspect'
 import { writeFileAtomic } from '../../platform/write-file-atomic'
+import { isAutosyncOn } from '../autosync/autosync-state'
 import { LOCAL_CONFIG_FILE, loadHubConfig, SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
 import { saveHubLocation } from '../hub-location'
@@ -52,7 +53,7 @@ export async function initHub(context: HubContext, options?: InitOptions): Promi
     return { created, pathFile }
   }
 
-  if (config.sync.auto) {
+  if (await isAutosyncOn(config, context)) {
     return { created, pathFile, hooks: await installSyncHooks(hubDir) }
   }
 

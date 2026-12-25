@@ -8,6 +8,7 @@ import { createTestContext } from '../../testing/test-context'
 import { loadHubConfig, SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
 import { findHubDir } from '../hub-location'
+import { saveMachineSettings } from '../machine-settings'
 import { installSyncHooks } from './git-hooks'
 import { createGitRepository } from './git-repository'
 import { findInstalledAgents, hasHubConfig, initHub } from './init-hub'
@@ -154,6 +155,16 @@ describe('initHub', () => {
       `${readHubFile(SHARED_CONFIG_FILE).replace('auto: true', 'auto: false')}`,
     )
 
+    const result = await initHub(context)
+
+    expect(result.hooks?.map((hook) => hook.change)).toEqual(['removed', 'removed'])
+  })
+
+  it('follows the autosync choice of this computer', async () => {
+    mkdirSync(join(hubDir, '.git', 'hooks'), { recursive: true })
+    await initHub(context)
+
+    await saveMachineSettings({ isDebug: false, isAutosyncOn: false }, context)
     const result = await initHub(context)
 
     expect(result.hooks?.map((hook) => hook.change)).toEqual(['removed', 'removed'])

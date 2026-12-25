@@ -3,6 +3,7 @@ import type { AdapterNotice } from '../../adapters/agent-adapter'
 import { getAdapter } from '../../adapters/registry'
 import { HubError } from '../../platform/errors'
 import type { CreateLink } from '../../platform/links/link-directory'
+import { isAutosyncOn } from '../autosync/autosync-state'
 import { type HubConfig, loadHubConfig, type Target } from '../config/load-config'
 import type { HubContext } from '../context'
 import { findAgentSkillFolders } from '../skills/agent-skills'
@@ -32,7 +33,7 @@ export interface SyncOptions {
   dryRun: boolean
   // Empty means every target in the config.
   targetIds: string[]
-  // Set by hooks: the run does nothing when the config turns auto sync off.
+  // Set by hooks: the run does nothing when autosync is off.
   isAutomatic?: boolean
   now: Date
   createLink?: CreateLink
@@ -75,7 +76,7 @@ export function syncHub(context: HubContext, options: SyncOptions): Promise<Targ
 }
 
 async function previewSync(context: HubContext, options: SyncOptions): Promise<TargetOutcome[]> {
-  const config = await loadHubConfig(context)
+  const config = await loadSyncConfig(context)
   if (isTurnedOff(config, options, context)) {
     return []
   }
@@ -90,10 +91,18 @@ async function previewSync(context: HubContext, options: SyncOptions): Promise<T
   return planTargets(prepared, manifest, context)
 }
 
+// With sync.auto as it works on this computer, so that the settings are read once per run.
+async function loadSyncConfig(context: HubContext): Promise<HubConfig> {
+  const config = await loadHubConfig(context)
+  const isAuto = await isAutosyncOn(config, context)
+
+  return { ...config, sync: { ...config.sync, auto: isAuto } }
+}
+
 // The config is read here, under the lock: one read earlier could still list agents that
 // another command has just disconnected.
 async function syncLocked(context: HubContext, options: SyncOptions): Promise<TargetOutcome[]> {
-  const config = await loadHubConfig(context)
+  const config = await loadSyncConfig(context)
   if (isTurnedOff(config, options, context)) {
     return []
   }
@@ -124,7 +133,7 @@ function isTurnedOff(config: HubConfig, options: SyncOptions, context: HubContex
     return false
   }
 
-  context.logger.child('sync').debug('automatic sync is turned off in the config')
+  context.logger.child('sync').debug('autosync is turned off')
   return true
 }
 

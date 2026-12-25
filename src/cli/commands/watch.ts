@@ -1,19 +1,29 @@
+import { readFile, realpath } from 'node:fs/promises'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import type { Command } from 'commander'
-import { runSyncProcess, type ToolCommand } from '../../core/autosync/run-sync-process'
+import packageJson from '../../../package.json' with { type: 'json' }
+import { isAutosyncOn } from '../../core/autosync/autosync-state'
+import { runSyncProcess } from '../../core/autosync/run-sync-process'
 import { type FinishedRun, runWatcher, type StopReason } from '../../core/autosync/run-watcher'
 import { loadHubConfig } from '../../core/config/load-config'
 import type { HubContext } from '../../core/context'
+import { loadMachineSettings } from '../../core/machine-settings'
 import { HubError } from '../../platform/errors'
 import { claimInstance } from '../../platform/instance/single-instance'
+import { findPackageDir } from '../../platform/package-dir'
 import type { CliIo } from '../cli-io'
 import { createCliContext } from '../create-context'
+import { getOwnCommand } from '../own-command'
 import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
 
 const STOP_MESSAGES = {
   stopped: 'Stopped watching.',
-  'auto-sync-off': 'Stopped watching: sync.auto was turned off in agents-hub.yaml.',
   'hub-missing': 'Stopped watching: the hub folder is gone.',
-} satisfies Record<StopReason, string>
+  updated:
+    'Stopped watching: agents-hub was updated. The new version starts by itself if autostart is on; otherwise run "agents-hub watch" again.',
+  'tool-missing': 'Stopped watching: agents-hub was removed or is being updated.',
+} satisfies Record<Exclude<StopReason, 'auto-sync-off'>, string>
 
 export function registerWatchCommand(
   program: Command,
@@ -31,8 +41,8 @@ export function registerWatchCommand(
         }
 
         const config = await loadHubConfig(context)
-        if (!config.sync.auto) {
-          throw autoSyncOff()
+        if (!(await isAutosyncOn(config, context))) {
+          throw new HubError('AUTO_SYNC_OFF', await explainOff(context))
         }
 
         const address = context.os.getInstanceAddress(context.os.getConfigDir(context.environment))
@@ -47,11 +57,18 @@ export function registerWatchCommand(
           const reason = await runWatcher(context, {
             runSync: () => runSyncProcess(getOwnCommand(), context.hubDir),
             onRun: (run) => reportRun(run, context, io, print),
+            readVersion: () => readInstalledVersion(process.argv[1]),
             signal: createStopSignal(),
           })
-          print(reason, STOP_MESSAGES[reason])
+          const message =
+            reason === 'auto-sync-off'
+              ? `Stopped watching. ${await explainOff(context)}`
+              : STOP_MESSAGES[reason]
+          print(reason, message)
 
-          return reason === 'hub-missing' ? EXIT_ERROR : EXIT_OK
+          const isFailure = reason === 'hub-missing' || reason === 'tool-missing'
+
+          return isFailure ? EXIT_ERROR : EXIT_OK
         } finally {
           await instance.release()
         }
@@ -107,15 +124,31 @@ function createStopSignal(): AbortSignal {
   return controller.signal
 }
 
-function getOwnCommand(): ToolCommand {
-  const script = process.argv.slice(1, 2)
+async function explainOff(context: HubContext): Promise<string> {
+  const settings = await loadMachineSettings(context)
+  if (settings.isAutosyncOn === false) {
+    return 'Autosync is turned off on this computer. Turn it on with "agents-hub settings autosync on".'
+  }
 
-  return { program: process.execPath, args: [...process.execArgv, ...script] }
+  return 'Autosync is turned off: sync.auto is false in agents-hub.yaml. Set it to true, or turn autosync on for this computer with "agents-hub settings autosync on".'
 }
 
-function autoSyncOff(): HubError {
-  return new HubError(
-    'AUTO_SYNC_OFF',
-    'Automatic sync is turned off: sync.auto is false in agents-hub.yaml. Turn it on to use "agents-hub watch".',
-  )
+// Goes through the path the tool was started with: package managers may put a new version into
+// another folder and only move the link to it.
+export async function readInstalledVersion(
+  script: string | undefined,
+): Promise<string | undefined> {
+  if (script === undefined) {
+    return undefined
+  }
+
+  try {
+    const packageDir = await findPackageDir(pathToFileURL(await realpath(script)).href)
+    const installed = JSON.parse(await readFile(join(packageDir, 'package.json'), 'utf8'))
+
+    // While the package is replaced, the search may end at a package.json above it.
+    return installed.name === packageJson.name ? installed.version : undefined
+  } catch {
+    return undefined
+  }
 }

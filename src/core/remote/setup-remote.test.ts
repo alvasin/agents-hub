@@ -5,6 +5,7 @@ import { runGit } from '../../platform/git'
 import { createBareRepo, GIT_TEST_TIMEOUT, writeTestGitConfig } from '../../testing/git-repo'
 import { useTempDir } from '../../testing/temp-dir'
 import { createTestContext } from '../../testing/test-context'
+import { saveMachineSettings } from '../machine-settings'
 import { setupRemote } from './setup-remote'
 
 const tempDir = useTempDir('remote')
@@ -43,6 +44,26 @@ describe('setupRemote', { timeout: GIT_TEST_TIMEOUT }, () => {
 
     expect(await setupRemote(context, serverDir)).toMatchObject({ created: false })
   })
+
+  it.each([
+    { isAutosyncOn: false, auto: true },
+    { isAutosyncOn: true, auto: false },
+  ])(
+    'follows the autosync choice of this computer: $isAutosyncOn',
+    async ({ isAutosyncOn, auto }) => {
+      writeFileSync(
+        join(hubDir, 'agents-hub.yaml'),
+        `version: 1\nworkspaces: {}\nsync:\n  auto: ${auto}\n`,
+      )
+      const environment = { homeDir: join(tempDir(), 'home'), env: {} }
+      const context = { ...createTestContext(hubDir), environment }
+      await saveMachineSettings({ isDebug: false, isAutosyncOn }, context)
+
+      await setupRemote(context, serverDir)
+
+      expect(existsSync(join(hubDir, '.git', 'hooks', 'post-merge'))).toBe(isAutosyncOn)
+    },
+  )
 
   it('does not replace another remote', async () => {
     const context = createTestContext(hubDir)

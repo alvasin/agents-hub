@@ -3,6 +3,7 @@ import { type AvailableAgent, type ConnectedAgent, listAgents } from '../core/ag
 import { loadHubConfig } from '../core/config/load-config'
 import type { HubContext } from '../core/context'
 import { ejectAgents } from '../core/eject/eject-agents'
+import { loadMachineSettings } from '../core/machine-settings'
 import { renderConnectionPlan, renderDisconnection } from './agents-output'
 import type { CliIo } from './cli-io'
 import type { GlobalOptions } from './create-context'
@@ -134,6 +135,13 @@ async function connect(
     [...renderBackups(backups, io.theme), ...renderSync(outcomes, io.theme)],
     'Sync',
   )
+
+  const { isAutosyncOn } = await loadMachineSettings(context)
+  if (isAutosyncOn === false) {
+    io.stdout(
+      'Autosync is off: changes will not sync by themselves. Turn it on: agents-hub settings autosync on',
+    )
+  }
 }
 
 async function selectWorkspace(io: CliIo, context: HubContext): Promise<string | undefined> {

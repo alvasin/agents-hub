@@ -1,4 +1,5 @@
 import { type Command, CommanderError } from 'commander'
+import { isAutosyncOn } from '../core/autosync/autosync-state'
 import { loadHubConfig } from '../core/config/load-config'
 import type { HubContext } from '../core/context'
 import { loadMachineSettings, type MachineSettings } from '../core/machine-settings'
@@ -7,7 +8,7 @@ import { HubError } from '../platform/errors'
 import { browseAgents } from './agents-menu'
 import type { CliIo } from './cli-io'
 import { createCliContext, type GlobalOptions, getMachineLookup } from './create-context'
-import { globalCommandOptions } from './prompts'
+import { globalCommandOptions, type SelectOption } from './prompts'
 import { reportError } from './run-command'
 import { browseSkillLibrary } from './skills-library-menu'
 
@@ -45,7 +46,7 @@ const MENU_OPTIONS = [
   {
     value: 'settings',
     label: 'Settings',
-    hint: 'debug mode and other preferences of this computer',
+    hint: 'autosync, debug mode and other preferences of this computer',
   },
   { value: 'quit', label: 'Quit' },
 ]
@@ -105,9 +106,18 @@ export async function showMenu(
     try {
       await program.parseAsync(['node', 'agents-hub', ...globalCommandOptions(options), ...args])
     } catch (error) {
-      if (!(error instanceof CommanderError)) {
+      if (error instanceof CommanderError) {
+        continue
+      }
+
+      // Autosync touches files and the system, and their refusal must not close the menu.
+      const isAutosyncSwitch = args[0] === 'settings' && args[1] === 'autosync'
+      if (!isAutosyncSwitch) {
         throw error
       }
+
+      const message = error instanceof Error ? error.message : String(error)
+      io.stderr(`${io.theme.error('error:')} ${message}`)
     }
   }
 }
@@ -128,7 +138,17 @@ async function selectSettingsAction(
     return undefined
   }
 
+  const isAutosyncActive = await readAutosyncState(io, options, settings)
+  const items: SelectOption[] = []
+  if (isAutosyncActive !== undefined) {
+    items.push({
+      value: 'autosync',
+      ...describeAutosync(isAutosyncActive, settings),
+    })
+  }
+
   const action = await io.prompts.select('Settings', [
+    ...items,
     {
       value: 'debug',
       label: `Debug mode: ${settings.isDebug ? 'on' : 'off'}`,
@@ -136,11 +156,48 @@ async function selectSettingsAction(
     },
     { value: BACK, label: 'Back' },
   ])
-  if (action !== 'debug') {
-    return undefined
+
+  if (action === 'autosync') {
+    return ['settings', 'autosync', settings.isAutosyncOn === true ? 'off' : 'on']
+  }
+  if (action === 'debug') {
+    return ['settings', 'debug', settings.isDebug ? 'off' : 'on']
   }
 
-  return ['settings', 'debug', settings.isDebug ? 'off' : 'on']
+  return undefined
+}
+
+// Undefined when there is no choice on this computer and the config that decides is broken.
+async function readAutosyncState(
+  io: CliIo,
+  options: GlobalOptions,
+  settings: MachineSettings,
+): Promise<boolean | undefined> {
+  try {
+    const context = await createCliContext(options, io)
+
+    return await isAutosyncOn(await loadHubConfig(context), context)
+  } catch (error) {
+    if (!(error instanceof HubError)) {
+      throw error
+    }
+
+    reportError(io, error, options)
+    return settings.isAutosyncOn
+  }
+}
+
+function describeAutosync(
+  isActive: boolean,
+  settings: MachineSettings,
+): { label: string; hint: string } {
+  if (settings.isAutosyncOn === true) {
+    return { label: 'Autosync: on', hint: 'turn it off: only you start a sync' }
+  }
+
+  const hint = 'turn it on: the hub syncs by itself after every change'
+  // Without a choice nothing runs in the background, so the first one turns autosync fully on.
+  return { label: isActive ? 'Autosync: hooks only' : 'Autosync: off', hint }
 }
 
 async function selectSource(io: CliIo, options: GlobalOptions): Promise<string | undefined> {

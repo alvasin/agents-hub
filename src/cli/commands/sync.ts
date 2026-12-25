@@ -41,7 +41,7 @@ export function registerSyncCommand(
     .option('--dry-run', 'show the plan without changing anything')
     .option('--target <ids...>', 'sync only these targets')
     .option('--quiet', 'print only errors')
-    .option('--auto', 'run from a hook: do nothing when sync.auto is off')
+    .option('--auto', 'run from a hook: do nothing when autosync is off')
     .option(
       '--reload-skills',
       'run from the Claude Code SessionStart hook: ask it to re-scan skills',

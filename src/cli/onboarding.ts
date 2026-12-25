@@ -1,3 +1,5 @@
+import { getAutostart } from '../core/autosync/read-autosync-status'
+import { turnAutosyncOff, turnAutosyncOn } from '../core/autosync/switch-autosync'
 import { setBuiltinSkills } from '../core/config/edit-config'
 import { loadHubConfig } from '../core/config/load-config'
 import type { HubContext } from '../core/context'
@@ -11,9 +13,11 @@ import type {
 import { hasGitRepository } from '../core/init/git-hooks'
 import { createGitRepository } from '../core/init/git-repository'
 import { findInstalledAgents, hasHubConfig, initHub } from '../core/init/init-hub'
+import { loadMachineSettings } from '../core/machine-settings'
 import { AGENTS_HUB_SKILL } from '../core/skills/builtin-skills'
 import { syncHub } from '../core/sync/sync-hub'
 import { HubError } from '../platform/errors'
+import { printTurnedOff, printTurnedOn } from './autosync-output'
 import type { CliIo } from './cli-io'
 import { createCliContext, type GlobalOptions } from './create-context'
 import { showSummary, withSpinner } from './feedback'
@@ -25,7 +29,13 @@ import {
   renderSectionConflicts,
   renderSync,
 } from './output'
+import { getOwnCommand } from './own-command'
 import { reportError } from './run-command'
+
+const BACKGROUND_SYNC_QUESTION =
+  'Turn on autosync? It syncs after every change, runs in the background and starts with the system. Turn it off any time: agents-hub settings autosync off'
+const HOOK_SYNC_QUESTION =
+  'Turn on autosync? Only hooks of the agents and git will sync: background sync is not supported on this system yet. Turn it off any time: agents-hub settings autosync off'
 
 export async function runOnboarding(io: CliIo, options: GlobalOptions): Promise<boolean> {
   io.prompts.note(
@@ -78,6 +88,8 @@ export async function runOnboarding(io: CliIo, options: GlobalOptions): Promise<
     if (connection === 'failed') {
       return false
     }
+
+    await offerAutosync(io, context)
   } catch (error) {
     if (!(error instanceof HubError)) {
       throw error
@@ -92,7 +104,7 @@ export async function runOnboarding(io: CliIo, options: GlobalOptions): Promise<
       `Hub: ${hubDir}`,
       'agents-hub search <topic> to find skills',
       'agents-hub status to check agents',
-      'Turn off auto sync: sync.auto: false in agents-hub.yaml',
+      'agents-hub settings autosync on|off to change autosync',
       'Leave any time: agents-hub eject',
     ],
     'Setup complete',
@@ -271,6 +283,55 @@ async function connectAgents(
   showSummary(io, options, renderSync(outcomes, io.theme), 'Sync')
 
   return hasFailures(outcomes) ? 'failed' : 'connected'
+}
+
+async function offerAutosync(io: CliIo, context: HubContext): Promise<void> {
+  const { targets } = await loadHubConfig(context)
+  const settings = await loadMachineSettings(context)
+  const shouldAsk = targets.length > 0 && settings.isAutosyncOn === undefined
+  if (!shouldAsk) {
+    return
+  }
+
+  const hasAutostart = getAutostart(context) !== undefined
+  const shouldTurnOn = await io.prompts.confirm(
+    hasAutostart ? BACKGROUND_SYNC_QUESTION : HOOK_SYNC_QUESTION,
+  )
+  if (shouldTurnOn === undefined) {
+    return
+  }
+
+  const hasFailed = await switchAutosync(io, context, shouldTurnOn)
+  if (hasFailed) {
+    const state = shouldTurnOn ? 'on' : 'off'
+    io.stderr(
+      `${io.theme.warning('warning:')} The agents are connected, but autosync was not fully turned ${state}. Try again: agents-hub settings autosync ${state}`,
+    )
+  }
+}
+
+// The agents are connected by now, so no failure here may fail the setup.
+async function switchAutosync(
+  io: CliIo,
+  context: HubContext,
+  shouldTurnOn: boolean,
+): Promise<boolean> {
+  try {
+    if (shouldTurnOn) {
+      const result = await turnAutosyncOn(context, getOwnCommand())
+      printTurnedOn(io, result)
+      return result.failures.length > 0
+    }
+
+    const result = await turnAutosyncOff(context, context)
+    printTurnedOff(io, result)
+    return result.failures.length > 0
+  } catch (error) {
+    io.stderr(
+      `${io.theme.error('error:')} ${error instanceof Error ? error.message : String(error)}`,
+    )
+    return true
+  }
 }
 
 function deferConnection(io: CliIo): false {

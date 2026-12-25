@@ -1,5 +1,8 @@
 import { HubError } from '../platform/errors'
+import { readAutosyncStatus } from './autosync/read-autosync-status'
+import { type HubConfig, loadHubConfig } from './config/load-config'
 import type { HubContext } from './context'
+import { loadMachineSettings } from './machine-settings'
 import { readManifest } from './sync/manifest'
 import { SKILL_BUILT_INTO_AGENT, syncHub, type TargetOutcome } from './sync/sync-hub'
 
@@ -35,6 +38,7 @@ export async function diagnoseHub(context: HubContext, now: Date): Promise<Diagn
   }
 
   diagnostics.push(...(await diagnoseManifest(context)))
+  diagnostics.push(...(await diagnoseAutosync(context)))
 
   return diagnostics
 }
@@ -117,4 +121,60 @@ async function diagnoseManifest(context: HubContext): Promise<Diagnostic[]> {
   }
 
   return diagnostics
+}
+
+// Nothing to report until the user chooses: without a choice nothing runs in the background.
+async function diagnoseAutosync(context: HubContext): Promise<Diagnostic[]> {
+  const { isAutosyncOn } = await loadMachineSettings(context)
+  if (isAutosyncOn === undefined) {
+    return []
+  }
+
+  const config = await loadHubConfig(context)
+  const diagnostics: Diagnostic[] = []
+
+  // True is also the default, so only false is known to be written in the config.
+  if (!config.sync.auto) {
+    diagnostics.push({
+      level: 'warn',
+      code: 'SYNC_AUTO_UNUSED',
+      message:
+        'sync.auto: false in agents-hub.yaml has no effect here, this computer has its own autosync setting. Remove it, unless another computer without that setting relies on it',
+    })
+  }
+
+  if (isAutosyncOn) {
+    diagnostics.push(...(await diagnoseWatcher(context, config)))
+  }
+
+  return diagnostics
+}
+
+async function diagnoseWatcher(context: HubContext, config: HubConfig): Promise<Diagnostic[]> {
+  const { autostart, watcher } = await readAutosyncStatus(context, config)
+
+  if (autostart === 'missing') {
+    return [
+      {
+        level: 'warn',
+        code: 'AUTOSYNC_AUTOSTART_MISSING',
+        message:
+          'autosync is on, but it is not set to start with the system. Run "agents-hub settings autosync on" again',
+      },
+    ]
+  }
+
+  // Without autostart support only hooks sync, and a stopped watcher is normal.
+  if (watcher === 'stopped' && autostart !== 'unsupported') {
+    return [
+      {
+        level: 'warn',
+        code: 'AUTOSYNC_WATCHER_STOPPED',
+        message:
+          'autosync is on, but its background process is not running. The system starts it again within a few minutes; if it does not, run "agents-hub settings autosync on" again',
+      },
+    ]
+  }
+
+  return []
 }

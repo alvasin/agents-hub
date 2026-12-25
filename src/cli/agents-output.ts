@@ -45,12 +45,15 @@ export function renderConnectionPlan(
   ]
 }
 
-export function renderDisconnection({ items }: EjectPlan): string[] {
+export function renderDisconnection({ items, autosync }: EjectPlan): string[] {
   const kept = describeKept(items)
   const lines = [
     'Later changes in the hub will not reach it.',
     'Other agents and the hub stay as they are.',
   ]
+  if (autosync.isTurnedOff) {
+    lines.push('Autosync will be turned off: no agent stays connected.')
+  }
   if (kept === undefined) {
     return ['Nothing in it comes from the hub yet.', ...lines]
   }
@@ -80,6 +83,9 @@ export function renderEjected(plan: EjectPlan, theme: Theme): string[] {
     )
   }
 
+  if (plan.autosync.isTurnedOff) {
+    lines.push('autosync turned off: no agent stays connected')
+  }
   lines.push(...renderRemovedHooks(plan.hooks))
   if (lines.length === 0) {
     return [theme.muted('nothing to eject')]
