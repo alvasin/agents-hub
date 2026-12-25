@@ -27,3 +27,25 @@ export async function commitSkills(dir: string, skills: Record<string, string>):
 
   return commit.trim()
 }
+
+// Stands in for the server the hub is pushed to.
+export async function createBareRepo(dir: string): Promise<void> {
+  mkdirSync(dir, { recursive: true })
+  await runGit(['init', '--quiet', '--bare', '--initial-branch', 'main'], dir)
+}
+
+// A git config for tests only. The empty helper drops the one from the system config, so a test
+// never reads or saves a password of the developer.
+export function writeTestGitConfig(path: string, extraLines: string[] = []): void {
+  const lines = [
+    '[user]',
+    '  name = test',
+    '  email = test@example.com',
+    '[init]',
+    '  defaultBranch = main',
+    '[credential]',
+    '  helper =',
+    ...extraLines,
+  ]
+  writeFileSync(path, `${lines.join('\n')}\n`)
+}

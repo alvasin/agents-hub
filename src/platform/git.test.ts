@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GIT_TEST_TIMEOUT } from '../testing/git-repo'
 import { useTempDir } from '../testing/temp-dir'
-import { runGit } from './git'
+import { runGit, runGitQuery } from './git'
 
 const tempDir = useTempDir('git')
 // Git runs the alias with sh, so it prints the environment git itself received.
@@ -29,9 +29,12 @@ describe('runGit', { timeout: GIT_TEST_TIMEOUT }, () => {
 
   it.each([
     ['GIT_ASKPASS', 'my-askpass'],
+    ['GIT_CONFIG_GLOBAL', 'my-gitconfig'],
+    ['GIT_PROXY_COMMAND', 'my-proxy'],
     ['GIT_SSH', 'my-ssh'],
     ['GIT_SSH_COMMAND', 'my-ssh -i key'],
     ['GIT_SSH_VARIANT', 'simple'],
+    ['GIT_SSL_CAINFO', 'my-ca.pem'],
     ['GIT_TERMINAL_PROMPT', '0'],
   ])('keeps the sign-in variable %s', async (name, value) => {
     vi.stubEnv(name, value)
@@ -48,5 +51,14 @@ describe('runGit', { timeout: GIT_TEST_TIMEOUT }, () => {
     await expect(runGit(['ls-remote', 'ssh://host.invalid/repo'], tempDir())).rejects.toThrow(
       'custom-ssh',
     )
+  })
+})
+
+describe('runGitQuery', { timeout: GIT_TEST_TIMEOUT }, () => {
+  it('tells "no" from a failure', async () => {
+    await runGit(['init', '--quiet'], tempDir())
+
+    expect(await runGitQuery(['config', '--get', 'no.such-key'], tempDir())).toBeUndefined()
+    await expect(runGitQuery(['ls-tree', 'missing'], tempDir())).rejects.toThrow()
   })
 })

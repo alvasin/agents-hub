@@ -12,7 +12,7 @@ const SKILL_FILE = join(import.meta.dirname, '..', '..', 'skills', 'agents-hub',
 // Commands the skill leaves out on purpose: they set up or tear down the hub, which is the
 // user's call, not something an agent does in the middle of a task.
 // settings: machine preferences for the user, not something an agent should change.
-const LEFT_OUT_COMMANDS = ['init', 'import', 'eject', 'settings']
+const LEFT_OUT_COMMANDS = ['init', 'import', 'eject', 'settings', 'remote']
 
 interface Mention {
   text: string

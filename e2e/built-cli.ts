@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -51,6 +52,25 @@ export function runBuiltCli(homeDir: string, args: string[]): CliResult {
   }
 
   return { exitCode: result.status, stdout: result.stdout, stderr: result.stderr }
+}
+
+// For a test that has to answer the command itself, for example as a git server.
+export async function runBuiltCliAsync(homeDir: string, args: string[]): Promise<CliResult> {
+  const child = spawn(process.execPath, [CLI_FILE, ...args], {
+    cwd: homeDir,
+    env: createEnvironment(homeDir),
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  const result: CliResult = { exitCode: null, stdout: '', stderr: '' }
+  child.stdout.setEncoding('utf8').on('data', (text) => {
+    result.stdout += text
+  })
+  child.stderr.setEncoding('utf8').on('data', (text) => {
+    result.stderr += text
+  })
+  const [exitCode] = await once(child, 'close')
+
+  return { ...result, exitCode }
 }
 
 function createEnvironment(homeDir: string): NodeJS.ProcessEnv {

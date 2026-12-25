@@ -7,6 +7,8 @@ export interface ProcessFailure {
   // True when the program itself is not installed.
   isNotFound: boolean
   message: string
+  // Missing when the program did not start or was killed.
+  exitCode?: number
 }
 
 export class ProcessError extends Error {
@@ -25,8 +27,10 @@ export function runProcess(
   args: string[],
   cwd?: string,
   env?: NodeJS.ProcessEnv,
+  canUseTerminal = false,
 ): Promise<string> {
-  const options = { cwd, env, windowsHide: true, maxBuffer: MAX_OUTPUT_BYTES }
+  // A hidden window would also hide a password prompt of the program, and it would wait forever.
+  const options = { cwd, env, windowsHide: !canUseTerminal, maxBuffer: MAX_OUTPUT_BYTES }
 
   return new Promise((resolve, reject) => {
     execFile(command, args, options, (error, stdout, stderr) => {
@@ -35,10 +39,12 @@ export function runProcess(
         return
       }
 
-      const isNotFound = (error as NodeJS.ErrnoException).code === 'ENOENT'
+      const { code } = error as { code?: unknown }
+      const isNotFound = code === 'ENOENT'
+      const exitCode = typeof code === 'number' ? code : undefined
       const output = stderr.trim()
       const message = output === '' ? error.message : output
-      reject(new ProcessError({ isNotFound, message }))
+      reject(new ProcessError({ isNotFound, message, exitCode }))
     })
   })
 }

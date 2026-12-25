@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 ### Added
 
+- `agents-hub remote setup <url>` connects the hub to an existing git repository, and `agents-hub push` commits the hub's changes and sends them there, so the hub is backed up and can be used on another computer.
+- Before sending, `push` looks for known kinds of secrets in the files and in every commit the server does not have yet. A secret stops the push: to a private repository it goes only after you confirm, to a public one never.
+- `push` checks each time who can see the repository. A public one needs the repository name typed in a terminal or `--allow-public`, and one that cannot be checked needs the name or `--allow-unverified`. The answer is remembered for that address on this computer and asked again when a private repository becomes public. If the check fails, for example without a network, nothing is sent.
+- `push` never sends `.hub/` and `agents-hub.local.yaml`, and restores their lines in `.gitignore`.
 - `agents-hub watch` keeps running in a terminal and syncs after every change in the hub's folders and the agents' skill folders, so a skill installed into one agent reaches the others on its own. Only one runs on a computer, it waits until changes settle, pauses after failures, and stops when `sync.auto` is `false`.
 - `sync --json` lists new skills that may still be copying in `waiting` of every agent.
 - `sync` collects skills you install into one agent: it copies a new skill folder into the hub and links it into every agent, with the original kept in backups. A different skill with the same name is never overwritten; links, git clones and folders with a `.env` file stay where they are. Turn it off with `sync.collect: false`.
@@ -42,7 +46,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 - `import` no longer takes the hub's own skills for the agent's when the agent's whole `skills` folder is a link into the hub. The next sync used to replace such a skill in the hub with a link to itself, leaving it only in backups.
 - When a crashed run left its lock behind, two commands started at the same moment could both take it over and change the hub together. Only one does now, the other reports that the hub is busy.
 - `init` on an existing hub no longer creates `instructions/AGENTS.md` when you renamed or removed it.
-- Downloading connected repositories respects your git sign-in variables, such as `GIT_SSH_COMMAND` and `GIT_ASKPASS`. They used to be ignored.
+- Downloading connected repositories respects your git sign-in variables, such as `GIT_SSH_COMMAND` and `GIT_ASKPASS`, and `GIT_CONFIG_GLOBAL`, `GIT_SSL_*` and `GIT_PROXY_COMMAND`. They used to be ignored.
 
 ## [0.3.0] - 2026-12-19
 
