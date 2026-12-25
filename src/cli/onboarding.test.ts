@@ -193,6 +193,19 @@ describe('onboarding', () => {
 
     await run()
 
+    const output = vi.mocked(io.stdout).mock.calls.flat()
+    expect(output).toContain('claude-code: + 2 skills')
+    expect(output).toContain('codex: + 1 skill')
+    expect(output).toContain('codex: = 1 skill (the hub already has the same)')
+    expect(io.prompts.note).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        '  update 2 skills (the current folders go to backups)',
+        '  create 1 skill',
+        '  update CLAUDE.md (the current file goes to backups)',
+        'Every skill by name: agents-hub sync --dry-run',
+      ]),
+      'Plan',
+    )
     // The only select is the menu after the setup.
     expect(io.prompts.select).toHaveBeenCalledOnce()
     expect(io.stdout).toHaveBeenCalledWith(

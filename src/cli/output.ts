@@ -2,20 +2,21 @@ import { relative } from 'node:path'
 import type { AdapterNotice } from '../adapters/agent-adapter'
 import type { Diagnostic, DiagnosticLevel } from '../core/diagnose-hub'
 import type { EjectPlan } from '../core/eject/eject-agents'
-import type { EjectChange } from '../core/eject/plan-eject'
+import type { EjectChange, EjectItem } from '../core/eject/plan-eject'
 import type {
   ImportItem,
   ImportPlan,
   ImportSkip,
   ImportSkipReason,
 } from '../core/import/plan-import'
+import type { HookResult } from '../core/init/git-hooks'
 import type { SearchOutcome } from '../core/search/search-skills'
 import type { SourceUpdate } from '../core/sources/manage-sources'
 import type { ApplyResult } from '../core/sync/apply-plan'
 import type { CollectedSkill } from '../core/sync/collect-skills'
 import type { ConflictKind } from '../core/sync/entry-state'
 import type { Manifest } from '../core/sync/manifest'
-import type { Operation } from '../core/sync/operation'
+import type { Operation, PlacementOperation } from '../core/sync/operation'
 import type { TargetPlan } from '../core/sync/plan-target'
 import { SKILL_BUILT_INTO_AGENT, type TargetOutcome } from '../core/sync/sync-hub'
 import type { ColorRole, Theme } from './theme'
@@ -67,6 +68,64 @@ export function renderSync(outcomes: TargetOutcome[], theme: Theme): string[] {
   }
 
   return lines
+}
+
+// The wizard's plan: skills are counted, because a line for each would push the question away.
+export function renderPlanSummary(outcomes: TargetOutcome[], theme: Theme): string[] {
+  const lines: string[] = []
+
+  for (const outcome of outcomes) {
+    if (outcome.kind !== 'planned') {
+      lines.push(...renderSync([outcome], theme))
+      continue
+    }
+
+    const { plan, collected } = outcome
+    const skills = plan.operations.filter(isSkillChange)
+    const others = plan.operations.filter((operation) => !isSkillChange(operation))
+    const changes = [
+      ...countSkillChanges(skills, theme),
+      ...describeOperations(others, plan.home, theme),
+    ]
+    if (changes.length === 0) {
+      changes.push(theme.muted('  nothing to change'))
+    }
+
+    lines.push(
+      `${theme.accent(plan.targetId)} ${theme.muted(`(${plan.home})`)}`,
+      ...renderCollected(collected, 'collect', theme),
+      ...changes,
+    )
+  }
+
+  return lines
+}
+
+// Only skills are connected with links; instructions and settings are files.
+function isSkillChange(operation: Operation): operation is PlacementOperation {
+  const isChange = operation.op === 'create' || operation.op === 'update'
+
+  return isChange && operation.entry.kind === 'link'
+}
+
+function countSkillChanges(skills: PlacementOperation[], theme: Theme): string[] {
+  const replacedCount = skills.filter((skill) => skill.backup).length
+  const newCount = skills.length - replacedCount
+  const lines: string[] = []
+
+  if (replacedCount > 0) {
+    const note = theme.muted('(the current folders go to backups)')
+    lines.push(`  ${theme.success('update')} ${countSkills(replacedCount)} ${note}`)
+  }
+  if (newCount > 0) {
+    lines.push(`  ${theme.success('create')} ${countSkills(newCount)}`)
+  }
+
+  return lines
+}
+
+export function countSkills(count: number): string {
+  return count === 1 ? '1 skill' : `${count} skills`
 }
 
 export function renderStatus(
@@ -195,15 +254,18 @@ function renderApplied(plan: TargetPlan, result: ApplyResult, theme: Theme): str
 }
 
 function renderPending(plan: TargetPlan, theme: Theme): string[] {
-  const lines = plan.operations
-    .map((operation) => describePending(operation, plan.home, theme))
-    .filter((line) => line !== undefined)
-
+  const lines = describeOperations(plan.operations, plan.home, theme)
   if (lines.length === 0) {
     return [theme.muted('  nothing to change')]
   }
 
   return lines
+}
+
+function describeOperations(operations: Operation[], home: string, theme: Theme): string[] {
+  return operations
+    .map((operation) => describePending(operation, home, theme))
+    .filter((line) => line !== undefined)
 }
 
 function describePending(operation: Operation, home: string, theme: Theme): string | undefined {
@@ -260,6 +322,34 @@ export function renderImportItems(items: ImportItem[], theme: Theme): string[] {
     const note = describeImportItem(item)
     return `${item.targetId}: ${mark} ${what} ${theme.muted(`(from ${item.original}${note})`)}`
   })
+}
+
+// Instructions are few and worth a line each; skills are only counted.
+export function renderImportSummary(items: ImportItem[], theme: Theme): string[] {
+  const lines: string[] = []
+
+  for (const targetId of new Set(items.map((item) => item.targetId))) {
+    const targetItems = items.filter((item) => item.targetId === targetId)
+    const skills = targetItems.filter((item) => item.kind === 'skill')
+    const newCount = skills.filter((item) => item.isNew).length
+    const knownCount = skills.length - newCount
+
+    lines.push(
+      ...renderImportItems(
+        targetItems.filter((item) => item.kind === 'instructions'),
+        theme,
+      ),
+    )
+    if (newCount > 0) {
+      lines.push(`${targetId}: ${theme.success('+')} ${countSkills(newCount)}`)
+    }
+    if (knownCount > 0) {
+      const note = theme.muted('(the hub already has the same)')
+      lines.push(`${targetId}: ${theme.muted('=')} ${countSkills(knownCount)} ${note}`)
+    }
+  }
+
+  return lines
 }
 
 function describeImportItem(item: ImportItem): string {
@@ -324,26 +414,29 @@ const EJECT_CHANGE_TEXT = {
   'unreadable-json': 'keep unreadable settings',
 } satisfies Record<EjectChange, string>
 
-export function renderEject(plan: EjectPlan, isDryRun: boolean, theme: Theme): string[] {
-  const lines: string[] = []
-  if (isDryRun) {
-    lines.push(theme.warning('Dry run: planned changes'))
-  }
+export function renderEjectItems(items: EjectItem[], theme: Theme): string[] {
+  return items.map(
+    (item) => `  ${item.targetId}: ${EJECT_CHANGE_TEXT[item.change]}: ${theme.muted(item.path)}`,
+  )
+}
+
+export function renderRemovedHooks(hooks: HookResult[]): string[] {
+  return hooks
+    .filter((hook) => hook.change === 'removed')
+    .map((hook) => `remove git hook: ${hook.path}`)
+}
+
+export function renderEjectPlan(plan: EjectPlan, theme: Theme): string[] {
+  const lines = [theme.warning('Dry run: planned changes')]
 
   for (const id of plan.targetIds) {
     lines.push(`eject ${theme.accent(id)}`)
   }
-  for (const item of plan.items) {
-    lines.push(`  ${item.targetId}: ${EJECT_CHANGE_TEXT[item.change]}: ${theme.muted(item.path)}`)
-  }
-  for (const hook of plan.hooks) {
-    if (hook.change === 'removed') {
-      lines.push(`remove git hook: ${hook.path}`)
-    }
-  }
+  lines.push(...renderEjectItems(plan.items, theme))
+  const hookLines = renderRemovedHooks(plan.hooks)
+  lines.push(...hookLines)
 
-  const hasChanges =
-    plan.targetIds.length > 0 || plan.hooks.some((hook) => hook.change === 'removed')
+  const hasChanges = plan.targetIds.length > 0 || hookLines.length > 0
   if (!hasChanges) {
     lines.push(theme.muted('nothing to eject'))
   }

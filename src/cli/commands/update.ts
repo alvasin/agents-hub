@@ -6,6 +6,18 @@ import { showSummary, withSpinner } from '../feedback'
 import { hasFailures, renderSourceUpdates, renderSync } from '../output'
 import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
 
+const UPDATE_PROGRESS = {
+  start: 'Updating sources',
+  success: 'Update complete',
+  failure: 'Failed to update sources',
+}
+
+const CHECK_PROGRESS = {
+  start: 'Checking sources',
+  success: 'Dry run: nothing changed',
+  failure: 'Failed to check sources',
+}
+
 interface UpdateCommandOptions {
   dryRun?: boolean
 }
@@ -28,11 +40,7 @@ export function registerUpdateCommand(
         const { updates, outcomes } = await withSpinner(
           io,
           options,
-          {
-            start: 'Updating sources',
-            success: 'Update complete',
-            failure: 'Failed to update sources',
-          },
+          isDryRun ? CHECK_PROGRESS : UPDATE_PROGRESS,
           () => updateSources(context, { query, dryRun: isDryRun, now: io.now() }),
           (result) => hasFailures(result.outcomes),
         )
@@ -47,7 +55,7 @@ export function registerUpdateCommand(
               ...renderSourceUpdates(updates, isDryRun, io.theme),
               ...renderSync(outcomes, io.theme),
             ],
-            'Update',
+            isDryRun ? 'Plan' : 'Update',
           )
         }
 

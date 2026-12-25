@@ -23,10 +23,12 @@ interface RunResult {
   stderr: string[]
 }
 
-function fakePrompts(answers: Partial<Pick<Prompts, 'text' | 'select' | 'multiselect'>> = {}) {
+function fakePrompts(
+  answers: Partial<Pick<Prompts, 'text' | 'select' | 'multiselect' | 'confirm'>> = {},
+) {
   const events: string[] = []
   const fake: Prompts = {
-    confirm: async () => undefined,
+    confirm: answers.confirm ?? (async () => undefined),
     text: answers.text ?? (async () => undefined),
     select: answers.select ?? (async () => undefined),
     multiselect: answers.multiselect ?? (async () => undefined),
@@ -185,7 +187,36 @@ describe('main menu', () => {
     const result = await run(['--hub', hubDir], {}, fake)
 
     expect(result.exitCode).toBe(0)
-    expect(offered[1]).toEqual([{ value: 'owner/repo', label: 'owner/repo' }])
+    expect(offered[1]).toEqual([
+      { value: 'owner/repo', label: 'owner/repo' },
+      { value: 'back', label: 'Back' },
+    ])
+    expect(choices).toEqual([])
+  })
+
+  it.each([
+    { name: 'the question is declined', source: 'owner/repo', askedDefaults: [false] },
+    { name: 'Back is chosen', source: 'back', askedDefaults: [] },
+  ])('keeps the source when $name', async ({ source, askedDefaults }) => {
+    const sharedPath = join(hubDir, SHARED_CONFIG_FILE)
+    writeFileSync(
+      sharedPath,
+      `${readFileSync(sharedPath, 'utf8')}sources:\n  remote:\n    - { github: owner/repo }\n`,
+    )
+    const choices = ['remove', source, 'quit']
+    const defaults: (boolean | undefined)[] = []
+    const { fake } = fakePrompts({
+      select: async () => choices.shift(),
+      confirm: async (_message, options) => {
+        defaults.push(options?.defaultValue)
+        return false
+      },
+    })
+
+    await run(['--hub', hubDir], {}, fake)
+
+    expect(defaults).toEqual(askedDefaults)
+    expect(readFileSync(sharedPath, 'utf8')).toContain('owner/repo')
     expect(choices).toEqual([])
   })
 
@@ -196,7 +227,10 @@ describe('main menu', () => {
       `${readFileSync(sharedPath, 'utf8')}sources:\n  remote:\n    - { github: owner/repo }\n`,
     )
     const choices = ['remove', 'owner/repo', 'quit']
-    const { fake } = fakePrompts({ select: async () => choices.shift() })
+    const { fake } = fakePrompts({
+      select: async () => choices.shift(),
+      confirm: async () => true,
+    })
 
     const result = await run(['--hub', hubDir], {}, fake)
 
@@ -331,9 +365,20 @@ describe('sync command', () => {
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toEqual([])
     expect(events).toEqual([
+      'start: Planning the sync',
+      'stop: Dry run: nothing changed (failure: false)',
+      `note: Plan: codex (${codexHome}) |   create AGENTS.md |   create ${join('skills', 'seo')}`,
+    ])
+  })
+
+  it('says that a real sync is complete', async () => {
+    const { fake, events } = fakePrompts()
+    await run(['--hub', hubDir, 'sync'], {}, fake)
+
+    expect(events).toEqual([
       'start: Syncing agents',
       'stop: Sync complete (failure: false)',
-      `note: Sync: codex (${codexHome}) |   create AGENTS.md |   create ${join('skills', 'seo')}`,
+      'note: Sync: codex: 2 created',
     ])
   })
 
@@ -503,6 +548,37 @@ describe('eject command', () => {
     const sync = await run(['--hub', hubDir, 'sync', '--target', 'codex'])
     expect(sync.exitCode).toBe(1)
     expect(sync.stderr.join('\n')).toContain('codex')
+  })
+})
+
+describe('eject output', () => {
+  it('names every change in a dry run and only counts them afterwards', async () => {
+    await run(['--hub', hubDir, 'sync'])
+
+    const preview = await run(['--hub', hubDir, 'eject', '--dry-run'])
+    const applied = await run(['--hub', hubDir, 'eject'])
+
+    expect(preview.stdout.join('\n')).toContain(join(codexHome, 'skills', 'seo'))
+    expect(applied.stdout).toEqual(['disconnected codex: keeps 1 skill and the instructions'])
+  })
+
+  it('still names a file the user changed', async () => {
+    await run(['--hub', hubDir, 'sync'])
+    const instructions = join(codexHome, 'AGENTS.md')
+    writeFileSync(instructions, '# mine\n')
+
+    const { stdout } = await run(['--hub', hubDir, 'eject'])
+
+    expect(stdout).toEqual([
+      'disconnected codex: keeps 1 skill',
+      `  codex: keep user-modified entry: ${instructions}`,
+    ])
+  })
+
+  it('says when there is nothing to eject', async () => {
+    await run(['--hub', hubDir, 'eject'])
+
+    expect((await run(['--hub', hubDir, 'eject'])).stdout).toEqual(['nothing to eject'])
   })
 })
 

@@ -19,8 +19,9 @@ import { createCliContext, type GlobalOptions } from './create-context'
 import { showSummary, withSpinner } from './feedback'
 import {
   hasFailures,
-  renderImportItems,
+  renderImportSummary,
   renderImportWarnings,
+  renderPlanSummary,
   renderSectionConflicts,
   renderSync,
 } from './output'
@@ -161,7 +162,7 @@ async function importExisting(io: CliIo, context: HubContext): Promise<'cancelle
   }
 
   const imported = await importAgents(context, { ...options, dryRun: false, keptVersions })
-  for (const line of renderImportItems(imported.items, io.theme)) {
+  for (const line of renderImportSummary(imported.items, io.theme)) {
     io.stdout(line)
   }
   const warnings = [
@@ -247,7 +248,11 @@ async function connectAgents(
   options: GlobalOptions,
 ): Promise<'connected' | 'declined' | 'failed'> {
   const plan = await syncHub(context, { dryRun: true, targetIds: [], now: io.now() })
-  io.prompts.note(renderSync(plan, io.theme), 'Plan')
+  const planLines = renderPlanSummary(plan, io.theme)
+  if (planLines.length > 0) {
+    planLines.push(io.theme.muted('Every skill by name: agents-hub sync --dry-run'))
+  }
+  io.prompts.note(planLines, 'Plan')
 
   const shouldConnect = await io.prompts.confirm(
     'Apply the plan? Current files are backed up and replaced with links to the hub.',

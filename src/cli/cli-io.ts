@@ -2,6 +2,8 @@ import { homedir } from 'node:os'
 import { type Prompts, prompts } from './prompts'
 import { createTheme, type Theme } from './theme'
 
+const ERASE_LINE = '\r\u001b[2K'
+
 // Everything a command takes from the process, passed in so commands run the same in tests.
 export interface CliIo {
   cwd: string
@@ -21,13 +23,19 @@ export function createProcessIo(): CliIo {
     homeDir: homedir(),
     env: process.env,
     stdout: (text) => process.stdout.write(`${text}\n`),
-    stderr: (text) => process.stderr.write(`${text}\n`),
+    stderr: (text) => process.stderr.write(formatErrorLine(text, process.stderr.isTTY === true)),
     now: () => new Date(),
     prompts,
     isInteractive:
       process.stdin.isTTY === true && process.stdout.isTTY === true && process.env.CI === undefined,
     theme: createTheme(shouldUseColor(process.stdout, process.env)),
   }
+}
+
+// A running spinner leaves the cursor at the end of its line, so that line is erased first.
+// The spinner draws itself again below the text.
+export function formatErrorLine(text: string, isTerminal: boolean): string {
+  return isTerminal ? `${ERASE_LINE}${text}\n` : `${text}\n`
 }
 
 // Same order as Node's own check: FORCE_COLOR wins, then a color terminal.
