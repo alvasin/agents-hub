@@ -4,7 +4,7 @@ import type {
   FileMcpStore,
   McpDefinition,
   McpStore,
-} from '../../adapters/mcp-support'
+} from '../../adapters/shared/mcp-support'
 import { ignoreMissing } from '../../platform/ignore-missing'
 import { ProcessError, runProcess } from '../../platform/run-process'
 import { writeFileAtomic } from '../../platform/write-file-atomic'

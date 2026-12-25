@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parse, YAMLParseError } from 'yaml'
 import { z } from 'zod'
-import type { McpServer } from '../../adapters/mcp-support'
+import type { McpServer } from '../../adapters/shared/mcp-support'
 import type { Logger } from '../../platform/log/logger'
 import type { HubContext } from '../context'
 import {

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { codexAdapter } from '../../adapters/codex'
+import { codexAdapter } from '../../adapters/codex/codex'
 import { inspectPath } from '../../platform/links/inspect'
 import { commitSkills, createSkillRepo, GIT_TEST_TIMEOUT } from '../../testing/git-repo'
 import { useTempDir } from '../../testing/temp-dir'

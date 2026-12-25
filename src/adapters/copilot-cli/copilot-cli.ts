@@ -1,12 +1,12 @@
 import { join } from 'node:path'
-import type { AgentAdapter } from './agent-adapter'
+import type { AgentAdapter } from '../agent-adapter'
+import { agentsSharedAdapter } from '../agents-shared'
 import {
   composeInstructions,
   instructionEntries,
   sharedSkillsNotices,
   skillLinkEntries,
-} from './agent-files'
-import { agentsSharedAdapter } from './agents-shared'
+} from '../shared/agent-files'
 import { copilotCliMcp } from './copilot-cli-mcp'
 
 export const copilotCliAdapter: AgentAdapter = {

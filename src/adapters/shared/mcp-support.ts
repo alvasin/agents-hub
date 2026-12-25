@@ -1,5 +1,5 @@
-import type { OsAdapter } from '../platform/os/os-adapter'
-import type { PathEnvironment } from '../platform/paths'
+import type { OsAdapter } from '../../platform/os/os-adapter'
+import type { PathEnvironment } from '../../platform/paths'
 
 // A server as the hub config describes it. Any text may hold ${NAME}: the agent reads the
 // variable itself, the hub never replaces it with a value.

@@ -1,12 +1,12 @@
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { getOsAdapter } from '../platform/os/os-adapter'
-import { claudeCodeMcp } from './claude-code-mcp'
-import { codexMcp } from './codex-mcp'
-import { copilotCliMcp } from './copilot-cli-mcp'
-import { geminiCliMcp } from './gemini-cli-mcp'
+import { getOsAdapter } from '../../platform/os/os-adapter'
+import { claudeCodeMcp } from '../claude-code/claude-code-mcp'
+import { codexMcp } from '../codex/codex-mcp'
+import { copilotCliMcp } from '../copilot-cli/copilot-cli-mcp'
+import { geminiCliMcp } from '../gemini-cli/gemini-cli-mcp'
+import { opencodeMcp } from '../opencode/opencode-mcp'
 import type { McpServer } from './mcp-support'
-import { opencodeMcp } from './opencode-mcp'
 
 const homeDir = join('/users', 'me')
 

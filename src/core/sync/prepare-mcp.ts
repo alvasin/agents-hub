@@ -1,5 +1,5 @@
 import type { AdapterNotice, AgentAdapter } from '../../adapters/agent-adapter'
-import type { McpDefinition, McpServer } from '../../adapters/mcp-support'
+import type { McpDefinition, McpServer } from '../../adapters/shared/mcp-support'
 import type { HubContext } from '../context'
 import type { McpTarget } from './plan-mcp'
 

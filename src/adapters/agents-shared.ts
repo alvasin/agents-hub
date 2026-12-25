@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import type { AgentAdapter } from './agent-adapter'
-import { skillLinkEntries } from './agent-files'
+import { skillLinkEntries } from './shared/agent-files'
 
 // ~/.agents/skills is the cross-agent skills folder: Codex, Gemini, Cursor, Copilot and others
 // read it. It gets a target of its own instead of being written by the codex adapter because:

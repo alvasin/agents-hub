@@ -1,4 +1,4 @@
-import type { AgentMarketplace } from '../../adapters/plugin-support'
+import type { AgentMarketplace } from '../../adapters/shared/plugin-support'
 import type { PluginFailure } from './agent-program'
 import { hidePassword, isSameRepository } from './repository'
 import { getMarketplaceName } from './select-plugins'

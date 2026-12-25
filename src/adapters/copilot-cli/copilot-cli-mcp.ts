@@ -1,6 +1,6 @@
 import { join } from 'node:path'
-import { hasBareVariable } from './bare-variable'
-import type { McpSupport } from './mcp-support'
+import { hasBareVariable } from '../shared/bare-variable'
+import type { McpSupport } from '../shared/mcp-support'
 
 // Copilot CLI requires the list of tools it may use.
 const ALL_TOOLS = ['*']

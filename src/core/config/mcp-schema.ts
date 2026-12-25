@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { McpServer } from '../../adapters/mcp-support'
+import type { McpServer } from '../../adapters/shared/mcp-support'
 
 // Names that agents keep for themselves: a server called so is ignored or breaks their config.
 const RESERVED_NAMES = ['workspace', 'computer-use', 'claude-in-chrome', 'servers', 'timeout']

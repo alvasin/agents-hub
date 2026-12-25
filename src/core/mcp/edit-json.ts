@@ -6,7 +6,7 @@ import {
   parse,
   printParseErrorCode,
 } from 'jsonc-parser'
-import type { McpDefinition } from '../../adapters/mcp-support'
+import type { McpDefinition } from '../../adapters/shared/mcp-support'
 
 // Agents accept comments and trailing commas in their JSON, so JSON.parse is too strict here.
 export function parseJson(text: string): unknown {

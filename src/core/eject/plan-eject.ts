@@ -1,6 +1,6 @@
 import { readFile, stat } from 'node:fs/promises'
 import { basename, dirname, resolve } from 'node:path'
-import { GENERATED_MARKER } from '../../adapters/agent-files'
+import { GENERATED_MARKER } from '../../adapters/shared/agent-files'
 import { HubError } from '../../platform/errors'
 import { inspectPath } from '../../platform/links/inspect'
 import type { HubContext } from '../context'

@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { type AgentMarketplace, type PluginSupport, parseAgentOutput } from './plugin-support'
+import {
+  type AgentMarketplace,
+  type PluginSupport,
+  parseAgentOutput,
+} from '../shared/plugin-support'
 
 const PROGRAM = 'codex'
 

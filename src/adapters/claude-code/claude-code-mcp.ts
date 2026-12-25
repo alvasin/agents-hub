@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import type { McpDefinition, McpHome, McpServer, McpSupport } from './mcp-support'
+import type { McpDefinition, McpHome, McpServer, McpSupport } from '../shared/mcp-support'
 
 // Claude Code rewrites this file all the time while it runs, so only its own command changes it.
 export const claudeCodeMcp: McpSupport = {
