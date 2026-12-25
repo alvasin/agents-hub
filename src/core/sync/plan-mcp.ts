@@ -1,4 +1,4 @@
-import type { McpDefinition, McpStore } from '../../adapters/mcp-support'
+import type { McpDefinition, McpStore } from '../../adapters/shared/mcp-support'
 import type { OsAdapter } from '../../platform/os/os-adapter'
 import { hashDefinition } from '../mcp/definition-hash'
 import { type McpServersState, readServers } from '../mcp/server-store'

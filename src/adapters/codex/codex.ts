@@ -1,9 +1,9 @@
 import { join } from 'node:path'
 import { z } from 'zod'
-import { parseAdapterOptions } from './adapter-options'
-import type { AdapterNotice, AgentAdapter, TargetContext } from './agent-adapter'
-import { composeInstructions, instructionEntries, skillLinkEntries } from './agent-files'
-import { agentsSharedAdapter } from './agents-shared'
+import { parseAdapterOptions } from '../adapter-options'
+import type { AdapterNotice, AgentAdapter, TargetContext } from '../agent-adapter'
+import { agentsSharedAdapter } from '../agents-shared'
+import { composeInstructions, instructionEntries, skillLinkEntries } from '../shared/agent-files'
 import { codexMcp } from './codex-mcp'
 import { codexPlugins } from './codex-plugins'
 

@@ -1,5 +1,5 @@
 import type { z } from 'zod'
-import { HubError } from '../platform/errors'
+import { HubError } from '../../platform/errors'
 
 // How to manage plugins with the agent's own commands. The adapter knows the arguments and the
 // output, the core runs the program.

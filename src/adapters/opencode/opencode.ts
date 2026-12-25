@@ -1,13 +1,13 @@
 import { join } from 'node:path'
-import type { AgentAdapter } from './agent-adapter'
+import type { AgentAdapter } from '../agent-adapter'
+import { agentsSharedAdapter } from '../agents-shared'
+import { claudeCodeAdapter } from '../claude-code/claude-code'
 import {
   composeInstructions,
   instructionEntries,
   sharedSkillsNotices,
   skillLinkEntries,
-} from './agent-files'
-import { agentsSharedAdapter } from './agents-shared'
-import { claudeCodeAdapter } from './claude-code'
+} from '../shared/agent-files'
 import { opencodeMcp } from './opencode-mcp'
 
 export const opencodeAdapter: AgentAdapter = {

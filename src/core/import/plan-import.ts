@@ -1,7 +1,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
-import { GENERATED_MARKER } from '../../adapters/agent-files'
 import { getAdapter } from '../../adapters/registry'
+import { GENERATED_MARKER } from '../../adapters/shared/agent-files'
 import { hashDirectory, hashText } from '../../platform/hash'
 import { ignoreMissing } from '../../platform/ignore-missing'
 import { inspectPath } from '../../platform/links/inspect'

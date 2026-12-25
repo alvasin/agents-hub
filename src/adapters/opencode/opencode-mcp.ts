@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import type { McpServer, McpSupport, McpTranslation } from './mcp-support'
+import type { McpServer, McpSupport, McpTranslation } from '../shared/mcp-support'
 
 // Versions 1 and 2 both read servers right under "mcp". Version 2 also has "mcp.servers", and
 // opencode.jsonc is read after opencode.json: a server of the same name there wins over ours.

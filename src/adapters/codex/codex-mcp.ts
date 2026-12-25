@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import type { McpDefinition, McpServer, McpSupport, McpTranslation } from './mcp-support'
+import type { McpDefinition, McpServer, McpSupport, McpTranslation } from '../shared/mcp-support'
 
 type StdioServer = Extract<McpServer, { kind: 'stdio' }>
 type RemoteServer = Extract<McpServer, { kind: 'remote' }>

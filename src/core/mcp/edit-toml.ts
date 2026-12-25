@@ -1,5 +1,5 @@
 import { parse, stringify, type TomlTable } from 'smol-toml'
-import type { McpDefinition } from '../../adapters/mcp-support'
+import type { McpDefinition } from '../../adapters/shared/mcp-support'
 
 export function parseToml(text: string): TomlTable {
   return parse(text, { integersAsBigInt: 'asNeeded' })

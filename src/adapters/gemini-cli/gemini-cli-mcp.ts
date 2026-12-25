@@ -1,6 +1,6 @@
 import { join } from 'node:path'
-import { hasBareVariable } from './bare-variable'
-import type { McpSupport } from './mcp-support'
+import { hasBareVariable } from '../shared/bare-variable'
+import type { McpSupport } from '../shared/mcp-support'
 
 // "gemini mcp add" is not used: it may write the values of variables into the file.
 export const geminiCliMcp: McpSupport = {

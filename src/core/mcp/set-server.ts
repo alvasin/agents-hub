@@ -1,4 +1,4 @@
-import type { FileMcpStore, McpDefinition } from '../../adapters/mcp-support'
+import type { FileMcpStore, McpDefinition } from '../../adapters/shared/mcp-support'
 import { hashDefinition } from './definition-hash'
 import { editJson, parseJson } from './edit-json'
 import { editToml, parseToml } from './edit-toml'

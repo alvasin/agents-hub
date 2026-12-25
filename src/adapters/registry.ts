@@ -1,11 +1,11 @@
 import { HubError } from '../platform/errors'
 import type { AgentAdapter } from './agent-adapter'
 import { agentsSharedAdapter } from './agents-shared'
-import { claudeCodeAdapter } from './claude-code'
-import { codexAdapter } from './codex'
-import { copilotCliAdapter } from './copilot-cli'
-import { geminiCliAdapter } from './gemini-cli'
-import { opencodeAdapter } from './opencode'
+import { claudeCodeAdapter } from './claude-code/claude-code'
+import { codexAdapter } from './codex/codex'
+import { copilotCliAdapter } from './copilot-cli/copilot-cli'
+import { geminiCliAdapter } from './gemini-cli/gemini-cli'
+import { opencodeAdapter } from './opencode/opencode'
 
 const ADAPTERS: AgentAdapter[] = [
   claudeCodeAdapter,

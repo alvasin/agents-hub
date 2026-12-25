@@ -1,6 +1,6 @@
 import { join } from 'node:path'
-import type { AgentAdapter, DesiredEntry, TargetContext } from './agent-adapter'
-import { importInstructions, instructionEntries, skillLinkEntries } from './agent-files'
+import type { AgentAdapter, DesiredEntry, TargetContext } from '../agent-adapter'
+import { importInstructions, instructionEntries, skillLinkEntries } from '../shared/agent-files'
 import { claudeCodeMcp } from './claude-code-mcp'
 import { claudeCodePlugins } from './claude-code-plugins'
 

@@ -1,8 +1,8 @@
 // Contract between the core and agent adapters. Adapters only describe what should be in the
 // agent's home; the core compares it with the disk, builds a plan and applies it.
 
-import type { McpSupport } from './mcp-support'
-import type { PluginSupport } from './plugin-support'
+import type { McpSupport } from './shared/mcp-support'
+import type { PluginSupport } from './shared/plugin-support'
 
 export interface AgentAdapter {
   id: string

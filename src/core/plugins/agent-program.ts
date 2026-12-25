@@ -1,5 +1,5 @@
 import type { AgentAdapter } from '../../adapters/agent-adapter'
-import type { AgentMarketplace, PluginSupport } from '../../adapters/plugin-support'
+import type { AgentMarketplace, PluginSupport } from '../../adapters/shared/plugin-support'
 import { HubError } from '../../platform/errors'
 import { withoutGitPrompts } from '../../platform/git'
 import type { ProgramCommand } from '../../platform/os/program/program'

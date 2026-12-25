@@ -2,8 +2,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { TargetContext } from './agent-adapter'
 import { agentsSharedAdapter } from './agents-shared'
-import { claudeCodeAdapter } from './claude-code'
-import { codexAdapter } from './codex'
+import { claudeCodeAdapter } from './claude-code/claude-code'
+import { codexAdapter } from './codex/codex'
 import { getAdapter } from './registry'
 
 const home = join('/users', 'me', '.agent')
