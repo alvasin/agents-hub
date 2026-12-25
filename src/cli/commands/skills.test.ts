@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { saveMachineSettings } from '../../core/machine-settings'
 import { getOsAdapter } from '../../platform/os/os-adapter'
 import { useTempDir } from '../../testing/temp-dir'
@@ -157,4 +157,43 @@ it('lists skills agents ship themselves only in debug mode', async () => {
     'built into codex (the hub leaves them to the agent):',
     '  imagegen (codex)',
   ])
+})
+
+it('shows the sync result of a disabled skill in a frame', async () => {
+  const hub = tempDir()
+  const codexHome = join(hub, 'codex')
+  mkdirSync(join(hub, 'skills', 'seo'), { recursive: true })
+  mkdirSync(codexHome)
+  writeFileSync(join(hub, 'skills', 'seo', 'SKILL.md'), '# SEO')
+  writeFileSync(join(hub, 'agents-hub.yaml'), 'version: 1\nworkspaces:\n  personal: {}\n')
+  writeFileSync(
+    join(hub, 'agents-hub.local.yaml'),
+    `targets:\n  - { agent: codex, workspace: personal, home: ${JSON.stringify(codexHome)} }\n`,
+  )
+  const output: string[] = []
+  const note = vi.fn()
+  const io: CliIo = {
+    cwd: hub,
+    homeDir: hub,
+    env: {},
+    stdout: (line) => output.push(line),
+    stderr: () => {},
+    now: () => new Date(),
+    prompts: { ...prompts, note },
+    isInteractive: true,
+    theme: createTheme(false),
+  }
+
+  await createProgram(io, () => {}).parseAsync([
+    'node',
+    'agents-hub',
+    '--hub',
+    hub,
+    'skills',
+    'disable',
+    'seo',
+  ])
+
+  expect(output).toEqual(['disabled seo'])
+  expect(note).toHaveBeenCalledWith([expect.stringContaining('codex:')], 'Sync')
 })

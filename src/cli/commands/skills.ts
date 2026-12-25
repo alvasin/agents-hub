@@ -23,6 +23,7 @@ import { hasFailures, renderSync } from '../output/sync-output'
 import type { Theme } from '../output/theme'
 import type { CliIo } from '../runtime/cli-io'
 import { createCliContext, getMachineLookup } from '../runtime/create-context'
+import { showSummary } from '../runtime/feedback'
 import type { GlobalOptions } from '../runtime/global-options'
 import { isInteractive } from '../runtime/interaction'
 import { EXIT_ERROR, EXIT_OK, runCommand } from '../runtime/run-command'
@@ -105,9 +106,7 @@ export function registerSkillsCommand(
               io.stdout(`${name} is already ${enabled ? 'enabled' : 'disabled'}`)
             }
           }
-          for (const line of renderSync(result.outcomes, io.theme)) {
-            io.stdout(line)
-          }
+          showSummary(io, options, renderSync(result.outcomes, io.theme), 'Sync')
 
           return hasFailures(result.outcomes) ? EXIT_ERROR : EXIT_OK
         }),
@@ -142,12 +141,10 @@ export function registerSkillsCommand(
         }
 
         io.stdout(`kept ${name} from ${from}`)
-        for (const line of [
-          ...renderBackups(backups, io.theme),
-          ...renderSync(outcomes, io.theme),
-        ]) {
+        for (const line of renderBackups(backups, io.theme)) {
           io.stdout(line)
         }
+        showSummary(io, options, renderSync(outcomes, io.theme), 'Sync')
 
         return hasFailures(outcomes) ? EXIT_ERROR : EXIT_OK
       }),
@@ -189,9 +186,7 @@ export function registerSkillsCommand(
         for (const line of renderRemoval(name, removal, io.theme)) {
           io.stdout(line)
         }
-        for (const line of renderSync(outcomes, io.theme)) {
-          io.stdout(line)
-        }
+        showSummary(io, options, renderSync(outcomes, io.theme), 'Sync')
 
         return hasFailures(outcomes) ? EXIT_ERROR : EXIT_OK
       }),

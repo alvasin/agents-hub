@@ -13,6 +13,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 - `agents-hub init [dir] --from <url>` connects a hub from another computer: it clones the repository into `~/agents-hub` or the given folder, remembers it and copies the skills and instructions of this computer's agents into it, unless you add `--no-import`. The agents change only at the next `sync`. If the repository cannot be cloned or is not a hub, nothing is left behind, and a hub that still has agents is not replaced until you run `eject`.
 - The setup wizard starts by asking whether you already have a hub on another computer, and connects it by the address of its repository.
 
+### Changed
+
+- In a terminal, `skills disable`, `skills enable`, `skills keep`, `skills remove` and `remove` show the result of the sync in a frame, like the other commands do.
+
 ### Fixed
 
 - `init ~/my-hub` uses the home folder also in shells that pass `~` on as it is, such as Windows PowerShell. It used to create a folder named `~`.

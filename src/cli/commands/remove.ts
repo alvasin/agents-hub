@@ -3,6 +3,7 @@ import { removeSource } from '../../core/sources/manage-sources'
 import { hasFailures, renderSync } from '../output/sync-output'
 import type { CliIo } from '../runtime/cli-io'
 import { createCliContext } from '../runtime/create-context'
+import { showSummary } from '../runtime/feedback'
 import { askForMissing } from '../runtime/interaction'
 import { globalCommandOptions, printCommand } from '../runtime/print-command'
 import { EXIT_ERROR, EXIT_OK, runCommand } from '../runtime/run-command'
@@ -34,9 +35,7 @@ export function registerRemoveCommand(
           io.stdout(JSON.stringify({ removed: id, targets: outcomes }, null, 2))
         } else {
           io.stdout(io.theme.success(`removed ${id}`))
-          for (const line of renderSync(outcomes, io.theme)) {
-            io.stdout(line)
-          }
+          showSummary(io, options, renderSync(outcomes, io.theme), 'Sync')
         }
 
         if (hasFailures(outcomes)) {
