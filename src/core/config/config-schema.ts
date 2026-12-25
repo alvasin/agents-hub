@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { mcpServersSchema } from './mcp-schema'
+import { pluginSelectorSchema, pluginsSchema } from './plugins-schema'
 
 const nameSchema = z.string().min(1)
 
@@ -33,6 +34,7 @@ const skillSelectorSchema = z.union([
 const workspaceSchema = z.strictObject({
   instructions: z.array(z.string().min(1)).default([]),
   skills: skillSelectorSchema.default('*'),
+  plugins: pluginSelectorSchema.default('*'),
 })
 
 // Machine-specific settings such as a custom home belong to the local file only.
@@ -57,6 +59,7 @@ export const sharedConfigSchema = z.strictObject({
       builtin: z.array(nameSchema).default([]),
     })
     .default({ local: ['skills'], remote: [], builtin: [] }),
+  plugins: pluginsSchema.optional(),
   workspaces: z.record(nameSchema, workspaceSchema),
   targets: z.array(sharedTargetSchema).default([]),
   sync: z

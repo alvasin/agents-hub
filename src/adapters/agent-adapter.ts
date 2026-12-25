@@ -2,6 +2,7 @@
 // agent's home; the core compares it with the disk, builds a plan and applies it.
 
 import type { McpSupport } from './mcp-support'
+import type { PluginSupport } from './plugin-support'
 
 export interface AgentAdapter {
   id: string
@@ -16,6 +17,8 @@ export interface AgentAdapter {
   importLayout: ImportLayout
   // Absent while the hub cannot give this agent MCP servers.
   mcp?: McpSupport
+  // Absent while the hub cannot install plugins into this agent.
+  plugins?: PluginSupport
   desiredState(context: TargetContext): DesiredEntry[]
   // Setup advice for doctor; the core stays unaware of agent-specific rules.
   notices?(context: TargetContext): AdapterNotice[]

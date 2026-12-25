@@ -3,9 +3,11 @@ import { hashText } from '../hash'
 import { createWindowsAutostart } from './autostart/windows-autostart'
 import { openUrl } from './open-url'
 import type { OsAdapter } from './os-adapter'
+import { findWindowsProgram } from './program/windows-program'
 
 export const windowsAdapter: OsAdapter = {
   name: 'windows',
+  findProgram: findWindowsProgram,
   // Junction instead of a directory symlink: symlinks need admin rights or Developer Mode,
   // junctions do not. Its limits (folders only, absolute local paths) fit hub links.
   openUrl: (url) => openUrl('explorer', url),

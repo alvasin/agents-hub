@@ -14,7 +14,14 @@ const KEPT_GIT_VARIABLES = new Set([
 const KEPT_GIT_PREFIX = 'GIT_SSL_'
 
 // Makes git and ssh fail instead of waiting for an answer nobody can give.
-const NO_PROMPT_VARIABLES = { GIT_TERMINAL_PROMPT: '0', SSH_ASKPASS_REQUIRE: 'force' }
+export function withoutGitPrompts(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return {
+    ...environment,
+    GIT_TERMINAL_PROMPT: '0',
+    SSH_ASKPASS_REQUIRE: 'force',
+    SSH_ASKPASS: environment.SSH_ASKPASS ?? 'false',
+  }
+}
 
 export interface GitOptions {
   // Added to the environment of this one call.
@@ -29,11 +36,9 @@ export async function runGit(
   cwd?: string,
   options: GitOptions = {},
 ): Promise<string> {
-  const environment = { ...getIsolatedGitEnvironment(), ...options.env }
-  if (options.canPrompt === false) {
-    Object.assign(environment, NO_PROMPT_VARIABLES)
-    environment.SSH_ASKPASS ??= 'false'
-  }
+  const ownEnvironment = { ...getIsolatedGitEnvironment(), ...options.env }
+  const environment =
+    options.canPrompt === false ? withoutGitPrompts(ownEnvironment) : ownEnvironment
 
   try {
     return await runProcess('git', args, cwd, environment, options.canPrompt === true)

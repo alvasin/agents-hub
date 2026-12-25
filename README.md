@@ -118,13 +118,14 @@ agents-hub/
 | `update [source]` | Move skill repositories to their newest commit and show what changed |
 | `remove <source>` | Remove a skill repository and disconnect its skills                  |
 | `skills <action>` | List, enable, disable, keep or remove skills in a workspace          |
+| `plugins sync`    | Install missing plugins from the hub's list into the agents          |
 | `remote setup`    | Connect the hub to an existing git repository                        |
 | `push`            | Check the hub for secrets, commit it and send it to that repository  |
 | `pull`            | Get the changes of another computer from it and sync the agents      |
 | `settings`        | Show or change this computer's settings, such as autosync            |
 | `eject`           | Make agents independent of the hub                                   |
 
-`sync`, `import`, `update`, `eject`, `remote setup`, `push` and `pull` take `--dry-run`, and every command takes `--json` for scripts. Run `agents-hub <command> --help` for all options.
+`sync`, `import`, `update`, `eject`, `plugins sync`, `remote setup`, `push` and `pull` take `--dry-run`, and every command takes `--json` for scripts. Run `agents-hub <command> --help` for all options.
 
 In a terminal, `agents-hub` with no command opens a menu, and a command without its argument asks for it. `--no-interactive`, `--json`, CI and pipes turn the prompts off.
 
@@ -176,6 +177,38 @@ Install a skill the way you are used to, for example with Codex `skill-installer
 - An automatic run skips a folder that changed in the last few seconds, because it may still be copying; a later run takes it.
 
 Set `sync.collect: false` in the config to turn this off.
+
+### Plugins
+
+List the plugins you use once, and install them into Claude Code and Codex on every computer with one command:
+
+```yaml
+plugins:
+  marketplaces:
+    claude-plugins-official: { github: anthropics/claude-plugins-official }
+    team-tools: { git: https://gitlab.com/team/plugins.git }
+  install:
+    - figma@claude-plugins-official
+    - review@team-tools
+workspaces:
+  personal: {} # every plugin of the list (default)
+  work:
+    plugins: [review@team-tools] # or { exclude: [...] }
+```
+
+```sh
+agents-hub plugins sync --dry-run   # what is missing
+agents-hub plugins sync
+```
+
+The agents install plugins themselves: agents-hub runs `claude plugin` and `codex plugin` for every connected agent and its home folder, so both programs have to be on PATH. The name of a marketplace is the one its author gave it.
+
+- Nothing is removed or updated. A plugin that is installed but not in the list is only reported.
+- A marketplace name the agent already uses for another repository is an error; nothing is replaced.
+- One failed plugin does not stop the others, and the command ends with code 1.
+- An agent may use only a part of a plugin: Codex, for example, can leave out an MCP server, hooks or commands without a word. Check the plugin in the agent after installing.
+- Codex runs hooks of a plugin only after you approve them in `/hooks`. Sign in to services inside the agent.
+- Other agents are skipped for now. `sync` and autosync never touch plugins.
 
 ### Autosync
 
@@ -289,6 +322,11 @@ sources:
     - git: https://gitlab.com/team/skills.git
   builtin: [agents-hub] # skills shipped with agents-hub
 
+plugins: # installed by "plugins sync"
+  marketplaces:
+    claude-plugins-official: { github: anthropics/claude-plugins-official }
+  install: [figma@claude-plugins-official]
+
 workspaces:
   personal:
     instructions: [instructions/AGENTS.md]
@@ -296,6 +334,7 @@ workspaces:
   work:
     instructions: [instructions/AGENTS.md, instructions/work.md]
     skills: { exclude: [personal-notes] }
+    plugins: [] # none; all by default
 
 targets:
   - { agent: claude-code, workspace: personal }

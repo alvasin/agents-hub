@@ -5,6 +5,7 @@ import type { AdapterNotice, AgentAdapter, TargetContext } from './agent-adapter
 import { composeInstructions, instructionEntries, skillLinkEntries } from './agent-files'
 import { agentsSharedAdapter } from './agents-shared'
 import { codexMcp } from './codex-mcp'
+import { codexPlugins } from './codex-plugins'
 
 // `home`: skills go to $CODEX_HOME/skills, so every profile keeps its own set. Codex still reads
 // that folder but marks it deprecated.
@@ -26,6 +27,7 @@ export const codexAdapter: AgentAdapter = {
     agentSkillsDirs: ['skills/.system'],
   },
   mcp: codexMcp,
+  plugins: codexPlugins,
   desiredState: (context) => {
     const { skillsLocation } = parseAdapterOptions(optionsSchema, context)
     const instructions = instructionEntries(context, 'AGENTS.md', composeInstructions)

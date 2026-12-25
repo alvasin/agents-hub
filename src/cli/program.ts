@@ -9,6 +9,7 @@ import { registerDoctorCommand } from './commands/doctor'
 import { registerEjectCommand } from './commands/eject'
 import { registerImportCommand } from './commands/import'
 import { registerInitCommand } from './commands/init'
+import { registerPluginsCommand } from './commands/plugins'
 import { registerPullCommand } from './commands/pull'
 import { registerPushCommand } from './commands/push'
 import { registerRemoteCommand } from './commands/remote'
@@ -52,6 +53,7 @@ export function createProgram(
   registerUpdateCommand(program, io, setExitCode)
   registerRemoveCommand(program, io, setExitCode)
   registerSkillsCommand(program, io, setExitCode)
+  registerPluginsCommand(program, io, setExitCode)
   registerStatusCommand(program, io, setExitCode)
   registerDoctorCommand(program, io, setExitCode)
   registerRemoteCommand(program, io, setExitCode)
