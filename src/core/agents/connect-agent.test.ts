@@ -95,6 +95,19 @@ describe('connecting', () => {
     expect(existsSync(join(hubDir, 'skills', 'secret'))).toBe(false)
   })
 
+  it('can be repeated after a failed step', async () => {
+    await expect(connect('nobody')).rejects.toMatchObject({ name: 'HubError' })
+    expect((await loadHubConfig(context)).targets.map((target) => target.id)).toEqual([
+      'claude-code',
+    ])
+
+    await connect('codex')
+
+    expect(readSkill(claudeHome, 'review')).toBe('# review from codex')
+    const instructions = readFileSync(join(codexHome, 'AGENTS.md'), 'utf8')
+    expect(instructions.split('# Codex rules')).toHaveLength(2)
+  })
+
   it('refuses an agent that is already connected', async () => {
     await expect(planConnection(context, 'claude-code', 'personal')).rejects.toMatchObject({
       code: 'CONFIG_DUPLICATE_TARGET',

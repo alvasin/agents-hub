@@ -23,6 +23,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 - One agent that cannot be synced, for example because an instruction file of its workspace is missing, no longer stops the others. `sync`, `status` and `doctor` name it and its error, and `sync` and `status` exit with code 1. In `--json` it has `kind: "failed"` and `error`.
 - When `skills enable`, `disable`, `keep` and `remove`, `remove` and `update` change the hub but the sync after them fails, they show both what they changed and the error. Before, only the error was shown, as if nothing had changed. In `--json` the error is in `error`, next to the change.
 - `remove` keeps the downloaded skills of a source until every agent is synced, so an agent is not left with broken links.
+- `eject` disconnects the other agents when one of them cannot be disconnected. That one stays connected, `eject` names it and exits with code 1, and in `--json` it is in `failures`.
+- Connecting an agent in the menu can be repeated after an error. Before, the agent was refused as already connected.
+- A skill whose `SKILL.md` cannot be read no longer stops the search for the others. It stays linked, only without a description.
 
 ## [0.4.0] - 2026-12-25
 

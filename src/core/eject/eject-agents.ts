@@ -1,15 +1,16 @@
 import { cp, mkdtemp, rename, rm, rmdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { type HubError, toExpectedError } from '../../platform/errors'
 import { inspectPath } from '../../platform/links/inspect'
 import { removeLink } from '../../platform/links/link-directory'
 import { writeFileAtomic } from '../../platform/write-file-atomic'
 import { type StepFailure, stopAutosync } from '../autosync/switch-autosync'
 import { removeTargets } from '../config/edit-config'
-import { loadHubConfig } from '../config/load-config'
+import { loadHubConfig, type Target } from '../config/load-config'
 import type { HubContext } from '../context'
 import { type HookResult, removeSyncHooks } from '../init/git-hooks'
 import { loadMachineSettings } from '../machine-settings'
-import { readManifest, writeManifest } from '../state/manifest'
+import { type Manifest, readManifest, writeManifest } from '../state/manifest'
 import { withSyncLock } from '../state/sync-lock'
 import { removeJsonItem } from '../sync/json-item'
 import { selectTargets } from '../sync/sync-hub'
@@ -21,10 +22,17 @@ export interface EjectOptions {
 }
 
 export interface EjectPlan {
+  // Agents that leave the hub; those in failures stay connected.
   targetIds: string[]
   items: EjectItem[]
+  failures: EjectFailure[]
   hooks: HookResult[]
   autosync: AutosyncEject
+}
+
+export interface EjectFailure {
+  targetId: string
+  error: HubError
 }
 
 export interface AutosyncEject {
@@ -44,52 +52,116 @@ export function ejectAgents(context: HubContext, options: EjectOptions): Promise
 
 async function ejectLocked(context: HubContext, options: EjectOptions): Promise<EjectPlan> {
   const config = await loadHubConfig(context)
-  const selected = selectTargets(config.targets, [...new Set(options.targetIds)])
-  const targetIds = selected.map((target) => target.id)
+  const targets = selectTargets(config.targets, [...new Set(options.targetIds)])
   const manifest = await readManifest(context.hubDir)
-  const entries: PlannedEntry[] = []
-  const targets = { ...manifest.targets }
+  const { planned, failures } = await planEject(targets, manifest, context)
 
-  for (const id of targetIds) {
-    const target = targets[id]
-    if (target === undefined) {
-      continue
-    }
-
-    for (const home of [target, ...(target.previous ?? [])]) {
-      entries.push(...(await planHome(id, home, context)))
-    }
-
-    delete targets[id]
-  }
-
-  const isLastAgent = config.targets.length === targetIds.length
+  const isEveryAgentPlanned = config.targets.length === planned.length
   const settings = await loadMachineSettings(context)
   const autosync: AutosyncEject = {
-    isTurnedOff: isLastAgent && settings.isAutosyncOn === true,
+    isTurnedOff: isEveryAgentPlanned && settings.isAutosyncOn === true,
     failures: [],
   }
-  // Before any link is replaced, so that no background sync brings the links back.
-  if (autosync.isTurnedOff && !options.dryRun) {
-    autosync.failures = await stopAutosync(context)
-  }
 
-  if (!options.dryRun && targetIds.length > 0) {
-    for (const entry of entries) {
-      await applyEntry(entry, context)
+  let ejected = planned
+  if (!options.dryRun) {
+    // Before any link is replaced, so that no background sync brings the links back.
+    if (autosync.isTurnedOff) {
+      autosync.failures = await stopAutosync(context)
     }
-    if (Object.keys(targets).length !== Object.keys(manifest.targets).length) {
-      await writeManifest(context.hubDir, { ...manifest, targets })
-    }
-    await removeTargets(context, targetIds)
+
+    const applied = await applyEject(planned, context)
+    ejected = applied.ejected
+    failures.push(...applied.failures)
+    await forgetTargets(ejected, manifest, context)
   }
 
   let hooks: HookResult[] = []
-  if (isLastAgent) {
+  const isNoAgentLeft = config.targets.length === ejected.length
+  if (isNoAgentLeft) {
     hooks = await removeSyncHooks(context.hubDir, options.dryRun)
   }
 
-  return { targetIds, items: entries.map((entry) => entry.item), hooks, autosync }
+  return {
+    targetIds: ejected.map((target) => target.targetId),
+    items: ejected.flatMap((target) => target.entries.map((entry) => entry.item)),
+    failures,
+    hooks,
+    autosync,
+  }
+}
+
+interface PlannedTarget {
+  targetId: string
+  entries: PlannedEntry[]
+}
+
+// Reads only. A target that cannot be planned stays connected, and the others go on.
+async function planEject(
+  targets: Target[],
+  manifest: Manifest,
+  context: HubContext,
+): Promise<{ planned: PlannedTarget[]; failures: EjectFailure[] }> {
+  const planned: PlannedTarget[] = []
+  const failures: EjectFailure[] = []
+
+  for (const { id: targetId } of targets) {
+    const recorded = manifest.targets[targetId]
+    const homes = recorded === undefined ? [] : [recorded, ...(recorded.previous ?? [])]
+    try {
+      const entries: PlannedEntry[] = []
+      for (const home of homes) {
+        entries.push(...(await planHome(targetId, home, context)))
+      }
+      planned.push({ targetId, entries })
+    } catch (error) {
+      failures.push({ targetId, error: toExpectedError(error) })
+    }
+  }
+
+  return { planned, failures }
+}
+
+// A target that fails halfway stays connected too: what is already a copy counts as the user's
+// own the next time, so eject can be repeated.
+async function applyEject(
+  planned: PlannedTarget[],
+  context: HubContext,
+): Promise<{ ejected: PlannedTarget[]; failures: EjectFailure[] }> {
+  const ejected: PlannedTarget[] = []
+  const failures: EjectFailure[] = []
+
+  for (const target of planned) {
+    try {
+      for (const entry of target.entries) {
+        await applyEntry(entry, context)
+      }
+      ejected.push(target)
+    } catch (error) {
+      failures.push({ targetId: target.targetId, error: toExpectedError(error) })
+    }
+  }
+
+  return { ejected, failures }
+}
+
+async function forgetTargets(
+  ejected: PlannedTarget[],
+  manifest: Manifest,
+  context: HubContext,
+): Promise<void> {
+  if (ejected.length === 0) {
+    return
+  }
+
+  const targetIds = ejected.map((target) => target.targetId)
+  const isRecorded = targetIds.some((id) => manifest.targets[id] !== undefined)
+  if (isRecorded) {
+    const kept = Object.entries(manifest.targets).filter(([id]) => !targetIds.includes(id))
+    await writeManifest(context.hubDir, { ...manifest, targets: Object.fromEntries(kept) })
+  }
+
+  await removeTargets(context, targetIds)
 }
 
 async function applyEntry({ item, action }: PlannedEntry, context: HubContext): Promise<void> {

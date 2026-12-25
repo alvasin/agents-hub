@@ -6,6 +6,7 @@ import { ejectAgents } from '../../core/eject/eject-agents'
 import { loadMachineSettings } from '../../core/machine-settings'
 import { hasFailedSync } from '../../core/sync/sync-after-change'
 import { renderConnectionPlan, renderDisconnection } from '../output/agents-output'
+import { renderEjectFailures } from '../output/eject-output'
 import { renderBackups } from '../output/skill-library-output'
 import type { CliIo } from '../runtime/cli-io'
 import { withSpinner } from '../runtime/feedback'
@@ -84,6 +85,13 @@ async function confirmDisconnection(
   targetId: string,
 ): Promise<boolean> {
   const plan = await ejectAgents(context, { dryRun: true, targetIds: [targetId] })
+  if (plan.failures.length > 0) {
+    for (const line of renderEjectFailures(plan.failures, io.theme)) {
+      io.stderr(line)
+    }
+    return false
+  }
+
   io.prompts.note(renderDisconnection(plan), `Disconnect ${targetId}`)
 
   return (await io.prompts.confirm(`Disconnect ${targetId}?`)) === true

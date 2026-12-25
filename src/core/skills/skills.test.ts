@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Logger } from '../../platform/log/logger'
@@ -95,6 +95,24 @@ describe('findSkills', () => {
     expect(skills.map((skill) => skill.description)).toEqual([undefined])
     expect(warnings()[0]).toContain('cannot read frontmatter')
   })
+
+  // Windows has no permission bits that forbid reading.
+  it.skipIf(process.platform === 'win32')(
+    'keeps a skill whose SKILL.md cannot be read, and finds the others',
+    async () => {
+      const seo = addSkill('skills/seo')
+      addSkill('skills/git')
+      chmodSync(join(seo, 'SKILL.md'), 0o000)
+
+      const skills = await findSkills(
+        { dir: join(hubDir, 'skills'), origin: { kind: 'local' } },
+        logger,
+      )
+
+      expect(skills.map((skill) => skill.name)).toEqual(['git', 'seo'])
+      expect(warnings()[0]).toContain('description skipped')
+    },
+  )
 
   it('warns about a missing skill folder instead of failing', async () => {
     const skills = await findSkills(

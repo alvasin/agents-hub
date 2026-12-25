@@ -1,4 +1,4 @@
-import type { EjectPlan } from '../../core/eject/eject-agents'
+import type { EjectFailure, EjectPlan } from '../../core/eject/eject-agents'
 import type { EjectChange, EjectItem } from '../../core/eject/plan-eject'
 import type { HookResult } from '../../core/init/git-hooks'
 import type { Theme } from './theme'
@@ -29,11 +29,18 @@ export function renderEjectPlan(plan: EjectPlan, theme: Theme): string[] {
   lines.push(...hookLines)
 
   const hasChanges = plan.targetIds.length > 0 || plan.autosync.isTurnedOff || hookLines.length > 0
-  if (!hasChanges) {
+  if (!hasChanges && plan.failures.length === 0) {
     lines.push(theme.muted('nothing to eject'))
   }
 
   return lines
+}
+
+export function renderEjectFailures(failures: EjectFailure[], theme: Theme): string[] {
+  return failures.map(
+    ({ targetId, error }) =>
+      `${theme.error('error:')} ${targetId} stays connected: ${error.message}`,
+  )
 }
 
 export function renderEjectItems(items: EjectItem[], theme: Theme): string[] {

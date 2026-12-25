@@ -266,7 +266,7 @@ describe('ejectAgents', () => {
     expect(readFileSync(lock, 'utf8')).toBe(String(process.pid))
   }, 15_000)
 
-  it('rejects a manifest path outside the recorded home before applying changes', async () => {
+  it('leaves an agent connected when its manifest has a path outside the recorded home', async () => {
     await writeManifest(hub, {
       version: 1,
       targets: {
@@ -274,11 +274,63 @@ describe('ejectAgents', () => {
       },
     })
 
-    await expect(ejectAgents(context, writeOptions)).rejects.toMatchObject({
-      code: 'SYNC_PATH_OUTSIDE_HOME',
+    const plan = await ejectAgents(context, writeOptions)
+
+    expect(plan).toMatchObject({
+      targetIds: [],
+      failures: [{ targetId: 'claude-code', error: { code: 'SYNC_PATH_OUTSIDE_HOME' } }],
     })
     expect(readFileSync(source, 'utf8')).toBe('# original\n')
     expect(readFileSync(local, 'utf8')).toContain('claude-code')
+  })
+})
+
+describe('when one of several agents cannot be disconnected', () => {
+  beforeEach(async () => {
+    await turnAutosyncOnWithCodex()
+    mkdirSync(join(temp(), '.codex'))
+    await installSyncHooks(hub)
+    await syncHub(context, writeOptions)
+
+    // A damaged manifest: this path is outside the home of Claude Code.
+    const manifest = await readManifest(hub)
+    const target = manifest.targets['claude-code']
+    if (target === undefined) {
+      throw new Error('claude-code was not synced')
+    }
+    const outside = { kind: 'file' as const, path: join(temp(), 'outside.md'), hash: 'unused' }
+    const broken = { ...target, entries: [...target.entries, outside] }
+    await writeManifest(hub, {
+      ...manifest,
+      targets: { ...manifest.targets, 'claude-code': broken },
+    })
+  })
+
+  it('disconnects the others and keeps what the failed one still needs', async () => {
+    const plan = await ejectAgents(context, writeOptions)
+
+    expect(plan).toMatchObject({
+      targetIds: ['codex'],
+      failures: [{ targetId: 'claude-code', error: { code: 'SYNC_PATH_OUTSIDE_HOME' } }],
+      hooks: [],
+      autosync: { isTurnedOff: false },
+    })
+    const codexSkill = join(temp(), '.codex', 'skills', 'review')
+    expect((await inspectPath(codexSkill)).kind).toBe('directory')
+    expect((await inspectPath(join(home, 'skills', 'review'))).kind).toBe('link')
+    expect(Object.keys((await readManifest(hub)).targets)).toEqual(['claude-code'])
+    expect(readFileSync(local, 'utf8')).toContain('claude-code')
+    expect(readFileSync(config, 'utf8')).not.toContain('codex')
+    expect(existsSync(join(hub, '.git', 'hooks', 'post-merge'))).toBe(true)
+    expect((await loadMachineSettings(context)).isAutosyncOn).toBe(true)
+  })
+
+  it('says so in a preview and changes nothing', async () => {
+    const plan = await ejectAgents(context, { ...writeOptions, dryRun: true })
+
+    expect(plan.targetIds).toEqual(['codex'])
+    expect(plan.failures.map((failure) => failure.targetId)).toEqual(['claude-code'])
+    expect(readFileSync(config, 'utf8')).toContain('codex')
   })
 })
 

@@ -1,5 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
+import { HubError } from '../../platform/errors'
 import { inspectPath } from '../../platform/links/inspect'
 import type { Logger } from '../../platform/log/logger'
 import type { Skill, SkillFolder, SkillRoot } from './skill'
@@ -36,7 +37,9 @@ async function searchFolder(
   skills: SkillFolder[],
   logger: Logger,
 ): Promise<void> {
-  const entries = await readdir(dir, { withFileTypes: true })
+  const entries = await readdir(dir, { withFileTypes: true }).catch((error: unknown) => {
+    throw skillFolderUnreadable(dir, error)
+  })
   const hasSkillFile = entries.some((entry) => entry.isFile() && entry.name === SKILL_FILE)
   const isRoot = depth === 0
 
@@ -69,10 +72,16 @@ function isIgnoredFolder(name: string): boolean {
 
 async function readSkill(dir: string, logger: Logger): Promise<SkillFolder> {
   const name = basename(dir)
-  const content = await readFile(join(dir, SKILL_FILE), 'utf8')
-  const description = readDescription(content, dir, logger)
+  let content: string
+  try {
+    content = await readFile(join(dir, SKILL_FILE), 'utf8')
+  } catch (error) {
+    // Still a skill: if it were left out, the next sync would remove its links.
+    logger.warn(`cannot read ${join(dir, SKILL_FILE)}, description skipped: ${String(error)}`)
+    return { name, dir }
+  }
 
-  return { name, dir, description }
+  return { name, dir, description: readDescription(content, dir, logger) }
 }
 
 function readDescription(content: string, dir: string, logger: Logger): string | undefined {
@@ -82,4 +91,13 @@ function readDescription(content: string, dir: string, logger: Logger): string |
     logger.warn(`cannot read frontmatter of ${join(dir, SKILL_FILE)}, description skipped`)
     return undefined
   }
+}
+
+// Skipping the folder would look as if its skills were deleted, and sync would unlink them.
+function skillFolderUnreadable(dir: string, error: unknown): HubError {
+  return new HubError(
+    'SKILL_FOLDER_UNREADABLE',
+    `Cannot read the folder ${dir}, so its skills are unknown: ${String(error)}`,
+    { path: dir },
+  )
 }
