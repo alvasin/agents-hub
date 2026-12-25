@@ -123,9 +123,7 @@ function renderIncoming({ incomingCommits }: PushPreview, theme: Theme): string[
   }
 
   return [
-    theme.warning(
-      `The remote has ${describeNewCommits(incomingCommits)}: run "git pull" in the hub.`,
-    ),
+    theme.warning(`The remote has ${describeNewCommits(incomingCommits)}: run "agents-hub pull".`),
   ]
 }
 
