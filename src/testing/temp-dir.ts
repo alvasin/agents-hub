@@ -12,7 +12,8 @@ export function useTempDir(name: string): () => string {
   })
 
   afterEach(() => {
-    rmSync(dir, { recursive: true, force: true })
+    // A sync started by a watcher that a test killed may still be writing here for a moment.
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   })
 
   return () => dir
