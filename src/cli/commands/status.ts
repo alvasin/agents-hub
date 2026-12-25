@@ -1,4 +1,5 @@
 import type { Command } from 'commander'
+import { readAutosyncStatus } from '../../core/autosync/read-autosync-status'
 import { loadHubConfig } from '../../core/config/load-config'
 import type { HubContext } from '../../core/context'
 import { getSkills } from '../../core/skills/manage-skills'
@@ -7,7 +8,7 @@ import { readManifest } from '../../core/sync/manifest'
 import { syncHub } from '../../core/sync/sync-hub'
 import type { CliIo } from '../cli-io'
 import { createCliContext } from '../create-context'
-import { renderStatus } from '../output'
+import { renderAutosyncStatus, renderStatus } from '../output'
 import { EXIT_OK, runCommand } from '../run-command'
 import { renderLibrarySummary, toLibraryJson } from '../skill-library-output'
 
@@ -30,13 +31,15 @@ export function registerStatusCommand(
         const outcomes = await syncHub(context, { dryRun: true, targetIds: [], now: io.now() })
         const manifest = await readManifest(context.hubDir)
         const libraries = await findConnectedLibraries(context)
+        const autosync = await readAutosyncStatus(context, await loadHubConfig(context))
 
         if (options.json === true) {
           const skills = libraries.map(({ workspace, library }) => ({
             workspace,
             skills: toLibraryJson(library),
           }))
-          io.stdout(JSON.stringify({ targets: outcomes, manifest, workspaces: skills }, null, 2))
+          const report = { targets: outcomes, manifest, workspaces: skills, autosync }
+          io.stdout(JSON.stringify(report, null, 2))
         } else {
           for (const line of renderStatus(outcomes, manifest, io.theme)) {
             io.stdout(line)
@@ -44,6 +47,7 @@ export function registerStatusCommand(
           for (const line of renderLibrarySummaries(libraries)) {
             io.stdout(line)
           }
+          io.stdout(renderAutosyncStatus(autosync))
         }
 
         return EXIT_OK

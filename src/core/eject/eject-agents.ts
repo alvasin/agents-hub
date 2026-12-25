@@ -3,10 +3,12 @@ import { dirname, join } from 'node:path'
 import { inspectPath } from '../../platform/links/inspect'
 import { removeLink } from '../../platform/links/link-directory'
 import { writeFileAtomic } from '../../platform/write-file-atomic'
+import { type StepFailure, stopAutosync } from '../autosync/switch-autosync'
 import { removeTargets } from '../config/edit-config'
 import { loadHubConfig } from '../config/load-config'
 import type { HubContext } from '../context'
 import { type HookResult, removeSyncHooks } from '../init/git-hooks'
+import { loadMachineSettings } from '../machine-settings'
 import { removeJsonItem } from '../sync/json-item'
 import { readManifest, writeManifest } from '../sync/manifest'
 import { selectTargets } from '../sync/sync-hub'
@@ -22,6 +24,13 @@ export interface EjectPlan {
   targetIds: string[]
   items: EjectItem[]
   hooks: HookResult[]
+  autosync: AutosyncEject
+}
+
+export interface AutosyncEject {
+  // Only with the last agent, and only when the user turned autosync on on this computer.
+  isTurnedOff: boolean
+  failures: StepFailure[]
 }
 
 export function ejectAgents(context: HubContext, options: EjectOptions): Promise<EjectPlan> {
@@ -54,6 +63,17 @@ async function ejectLocked(context: HubContext, options: EjectOptions): Promise<
     delete targets[id]
   }
 
+  const isLastAgent = config.targets.length === targetIds.length
+  const settings = await loadMachineSettings(context)
+  const autosync: AutosyncEject = {
+    isTurnedOff: isLastAgent && settings.isAutosyncOn === true,
+    failures: [],
+  }
+  // Before any link is replaced, so that no background sync brings the links back.
+  if (autosync.isTurnedOff && !options.dryRun) {
+    autosync.failures = await stopAutosync(context)
+  }
+
   if (!options.dryRun && targetIds.length > 0) {
     for (const entry of entries) {
       await applyEntry(entry, context)
@@ -65,14 +85,11 @@ async function ejectLocked(context: HubContext, options: EjectOptions): Promise<
   }
 
   let hooks: HookResult[] = []
-  const remainingTargets = options.dryRun
-    ? config.targets.length - targetIds.length
-    : (await loadHubConfig(context)).targets.length
-  if (remainingTargets === 0) {
+  if (isLastAgent) {
     hooks = await removeSyncHooks(context.hubDir, options.dryRun)
   }
 
-  return { targetIds, items: entries.map((entry) => entry.item), hooks }
+  return { targetIds, items: entries.map((entry) => entry.item), hooks, autosync }
 }
 
 async function applyEntry({ item, action }: PlannedEntry, context: HubContext): Promise<void> {

@@ -11,7 +11,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 - Before sending, `push` looks for known kinds of secrets in the files and in every commit the server does not have yet. A secret stops the push: to a private repository it goes only after you confirm, to a public one never.
 - `push` checks each time who can see the repository. A public one needs the repository name typed in a terminal or `--allow-public`, and one that cannot be checked needs the name or `--allow-unverified`. The answer is remembered for that address on this computer and asked again when a private repository becomes public. If the check fails, for example without a network, nothing is sent.
 - `push` never sends `.hub/` and `agents-hub.local.yaml`, and restores their lines in `.gitignore`.
-- `agents-hub watch` keeps running in a terminal and syncs after every change in the hub's folders and the agents' skill folders, so a skill installed into one agent reaches the others on its own. Only one runs on a computer, it waits until changes settle, pauses after failures, and stops when `sync.auto` is `false`.
+- `agents-hub settings autosync on|off` turns automatic sync on or off for this computer, and so do the menu and the setup wizard. On Windows it runs `watch` in the background without a window, starts it with the system and again after a crash. On other systems only hooks sync for now.
+- `status` shows whether autosync is on, set to start with the system and running (`autosync` in `status --json`), and `doctor` says what to do when it is not.
+- `agents-hub watch` keeps running in a terminal and syncs after every change in the hub's folders and the agents' skill folders, so a skill installed into one agent reaches the others on its own. Only one runs on a computer, it waits until changes settle, pauses after failures, and stops when autosync is turned off or agents-hub is updated.
 - `sync --json` lists new skills that may still be copying in `waiting` of every agent.
 - `sync` collects skills you install into one agent: it copies a new skill folder into the hub and links it into every agent, with the original kept in backups. A different skill with the same name is never overwritten; links, git clones and folders with a `.env` file stay where they are. Turn it off with `sync.collect: false`.
 - `skills list` shows where every skill lives and why: shared by all agents, only in one agent, same name with different content, or disabled. Skills only an agent has are listed with the reason, for example that the next sync will share them or that they are links. `skills list --json` has the same in `group`, `reason` and `copies`.
@@ -22,6 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 
 ### Changed
 
+- The autosync setting of a computer replaces `sync.auto` in `agents-hub.yaml`. Until you choose on a computer, `sync.auto` works there as before.
+- `eject` turns autosync off when it disconnects the last agent, so nothing links it back.
 - A command that finds the hub busy with a sync waits up to 5 seconds for it instead of failing at once.
 - `skills remove` moves the skill's hub folder to backups instead of deleting it. Agents' own folders with the same name go to backups too, because the next sync would bring the skill back; this needs a confirmation (`--yes` without a terminal). Links, git clones and folders with a `.env` file stay with the agent and are reported.
 - When two agents have different new skills with one name, `sync` and `import` take neither and say so. They used to take the first agent's copy, and `import` wrongly said that the hub already had the skill. The setup wizard still asks which one to keep.

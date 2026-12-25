@@ -1,6 +1,7 @@
 import { HubError } from '../../platform/errors'
 import { runGit } from '../../platform/git'
 import { ProcessError } from '../../platform/run-process'
+import { isAutosyncOn } from '../autosync/autosync-state'
 import { loadHubConfig } from '../config/load-config'
 import type { HubContext } from '../context'
 import { hasGitRepository, installSyncHooks } from '../init/git-hooks'
@@ -79,7 +80,7 @@ async function connectRemote(
     await withSyncLock(context, async () => {
       if (!hasRepository) {
         await createGitRepository(hubDir)
-        if (config.sync.auto) {
+        if (await isAutosyncOn(config, context)) {
           await installSyncHooks(hubDir)
         }
       }

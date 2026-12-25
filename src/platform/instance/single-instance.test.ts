@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { useTempDir } from '../../testing/temp-dir'
 import { createTestLogger } from '../../testing/test-context'
 import { getOsAdapter } from '../os/os-adapter'
-import { claimInstance } from './single-instance'
+import { claimInstance, isInstanceRunning } from './single-instance'
 
 const tempDir = useTempDir('one')
 
@@ -42,6 +42,23 @@ describe('claimInstance', () => {
     const second = await claimInstance(address, logger)
     expect(second).toBeDefined()
     await second?.release()
+  })
+})
+
+describe('isInstanceRunning', () => {
+  it('sees a running copy and never takes its place', async () => {
+    const { logger } = createTestLogger()
+    const address = getAddress()
+
+    expect(await isInstanceRunning(address)).toBe(false)
+
+    const instance = await claimInstance(address, logger)
+    expect(instance).toBeDefined()
+    expect(await isInstanceRunning(address)).toBe(true)
+    expect(await isInstanceRunning(address)).toBe(true)
+
+    await instance?.release()
+    expect(await isInstanceRunning(address)).toBe(false)
   })
 })
 

@@ -17,7 +17,7 @@ interface InitCommandOptions {
 
 const HOOK_TEXT = {
   installed: 'auto sync hook installed',
-  removed: 'auto sync hook removed (sync.auto is off)',
+  removed: 'auto sync hook removed (autosync is off)',
   unchanged: undefined,
   foreign: 'auto sync hook not installed: the file is not ours, add the call to it yourself',
 } satisfies Record<HookResult['change'], string | undefined>

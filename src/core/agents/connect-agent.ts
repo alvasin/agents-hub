@@ -1,3 +1,4 @@
+import { isAutosyncOn } from '../autosync/autosync-state'
 import { duplicateTarget } from '../config/config-errors'
 import { addTarget } from '../config/edit-config'
 import { type HubConfig, loadHubConfig, SHARED_CONFIG_FILE } from '../config/load-config'
@@ -111,7 +112,8 @@ export async function connectAgent(
 
   await addTarget(context, { agent: agentId, workspace })
   // Disconnecting the last agent removes the hooks.
-  if (config.sync.auto && (await hasGitRepository(context.hubDir))) {
+  const shouldHaveHooks = await isAutosyncOn(config, context)
+  if (shouldHaveHooks && (await hasGitRepository(context.hubDir))) {
     await installSyncHooks(context.hubDir)
   }
 

@@ -9,6 +9,7 @@ import { loadHubConfig, SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
 import { ejectAgents } from '../eject/eject-agents'
 import { createGitRepository } from '../init/git-repository'
+import { saveMachineSettings } from '../machine-settings'
 import { syncHub } from '../sync/sync-hub'
 import { connectAgent, planConnection } from './connect-agent'
 import { listAgents } from './list-agents'
@@ -135,6 +136,15 @@ describe('connecting', () => {
     await connect('hub')
 
     expect(existsSync(join(hubDir, '.git', 'hooks', 'post-merge'))).toBe(true)
+  })
+
+  it('installs no git hooks when autosync is off on this computer', async () => {
+    await createGitRepository(hubDir)
+    await saveMachineSettings({ isDebug: false, isAutosyncOn: false }, context)
+
+    await connect('hub')
+
+    expect(existsSync(join(hubDir, '.git', 'hooks', 'post-merge'))).toBe(false)
   })
 })
 

@@ -1,5 +1,6 @@
-import { createHash } from 'node:crypto'
 import { join, win32 } from 'node:path'
+import { hashText } from '../hash'
+import { createWindowsAutostart } from './autostart/windows-autostart'
 import { openUrl } from './open-url'
 import type { OsAdapter } from './os-adapter'
 
@@ -14,16 +15,22 @@ export const windowsAdapter: OsAdapter = {
 
     return join(appData, 'agents-hub')
   },
-  // Pipe names share one flat namespace of the whole computer, hence the hash of the folder.
-  getInstanceAddress: (configDir) => {
-    const id = createHash('sha256').update(win32.resolve(configDir).toLowerCase()).digest('hex')
-
-    return { path: `\\\\.\\pipe\\agents-hub-${id.slice(0, 32)}`, isFile: false }
-  },
+  getInstanceAddress: (configDir) => ({
+    path: `\\\\.\\pipe\\${getNameForConfigDir(configDir)}`,
+    isFile: false,
+  }),
   isSamePath: (first, second) => {
     const normalizedFirst = win32.resolve(first).toLowerCase()
     const normalizedSecond = win32.resolve(second).toLowerCase()
 
     return normalizedFirst === normalizedSecond
   },
+  getAutostart: (configDir) => createWindowsAutostart(getNameForConfigDir(configDir)),
+}
+
+// Pipes and tasks share one flat namespace of the whole computer, hence the hash of the folder.
+function getNameForConfigDir(configDir: string): string {
+  const id = hashText(win32.resolve(configDir).toLowerCase())
+
+  return `agents-hub-${id.slice(0, 32)}`
 }

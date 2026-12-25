@@ -12,6 +12,8 @@ export const MACHINE_SETTINGS_FILE = 'settings.json'
 export interface MachineSettings {
   // Shows what is normally hidden (skills agents ship themselves) and the detailed log.
   isDebug: boolean
+  // Undefined until the user chooses on this computer.
+  isAutosyncOn?: boolean
 }
 
 export interface SettingsLookup {
@@ -44,12 +46,18 @@ export async function loadMachineSettings(lookup: SettingsLookup): Promise<Machi
     throw settingsInvalid(path)
   }
 
-  const debug = (parsed as Record<string, unknown>).debug
-  if (debug !== undefined && typeof debug !== 'boolean') {
+  const { debug, autosync } = parsed as Record<string, unknown>
+  const isValid = isOptionalBoolean(debug) && isOptionalBoolean(autosync)
+  if (!isValid) {
     throw settingsInvalid(path)
   }
 
-  return { isDebug: debug === true }
+  const settings: MachineSettings = { isDebug: debug === true }
+  if (autosync !== undefined) {
+    settings.isAutosyncOn = autosync
+  }
+
+  return settings
 }
 
 export async function saveMachineSettings(
@@ -57,9 +65,15 @@ export async function saveMachineSettings(
   lookup: SettingsLookup,
 ): Promise<string> {
   const path = getMachineSettingsFile(lookup)
-  await writeFileAtomic(path, `${JSON.stringify({ debug: settings.isDebug }, null, 2)}\n`)
+  // JSON.stringify leaves out a choice that was not made.
+  const content = { debug: settings.isDebug, autosync: settings.isAutosyncOn }
+  await writeFileAtomic(path, `${JSON.stringify(content, null, 2)}\n`)
 
   return path
+}
+
+function isOptionalBoolean(value: unknown): value is boolean | undefined {
+  return value === undefined || typeof value === 'boolean'
 }
 
 function settingsInvalid(path: string): HubError {

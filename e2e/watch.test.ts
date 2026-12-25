@@ -11,6 +11,8 @@ import {
 import { dirname, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { saveMachineSettings } from '../src/core/machine-settings'
+import { getOsAdapter } from '../src/platform/os/os-adapter'
 import { useTempDir } from '../src/testing/temp-dir'
 import { runBuiltCli, type StartedCli, startBuiltCli } from './built-cli'
 
@@ -145,6 +147,27 @@ describe('built CLI: watch', () => {
     expect(watcher.process.exitCode).toBe(0)
     expect(again.exitCode).toBe(1)
     expect(JSON.parse(again.stdout)).toMatchObject({ error: { code: 'AUTO_SYNC_OFF' } })
+  })
+
+  it('stops without a sync when autosync is turned off on this computer', async () => {
+    const watcher = await startWatch()
+    await delay(SILENCE_MS)
+    const runsBefore = countSyncRuns()
+
+    const lookup = { environment: { homeDir: homeDir(), env: {} }, os: getOsAdapter() }
+    await saveMachineSettings({ isDebug: false, isAutosyncOn: false }, lookup)
+    await vi.waitFor(() => expect(isRunning(watcher.process)).toBe(false), SYNC_TIMEOUT)
+    expect(countSyncRuns()).toBe(runsBefore)
+    const again = runBuiltCli(homeDir(), ['watch', '--json'])
+
+    expect(watcher.process.exitCode).toBe(0)
+    expect(watcher.readOutput()).toContain('agents-hub settings autosync on')
+    expect(JSON.parse(again.stdout)).toMatchObject({
+      error: {
+        code: 'AUTO_SYNC_OFF',
+        message: expect.stringContaining('agents-hub settings autosync on'),
+      },
+    })
   })
 })
 

@@ -1,5 +1,11 @@
 import { relative } from 'node:path'
 import type { AdapterNotice } from '../adapters/agent-adapter'
+import type {
+  AutostartState,
+  AutosyncStatus,
+  WatcherState,
+} from '../core/autosync/read-autosync-status'
+import type { AutosyncStep, StepFailure } from '../core/autosync/switch-autosync'
 import type { Diagnostic, DiagnosticLevel } from '../core/diagnose-hub'
 import type { EjectPlan } from '../core/eject/eject-agents'
 import type { EjectChange, EjectItem } from '../core/eject/plan-eject'
@@ -162,6 +168,39 @@ export function renderStatus(
   }
 
   return lines
+}
+
+const AUTOSTART_TEXT = {
+  installed: 'autostart installed',
+  missing: 'autostart not installed',
+  unsupported: 'autostart not supported on this system',
+  unknown: 'autostart unknown',
+} satisfies Record<AutostartState, string>
+
+const WATCHER_TEXT = {
+  running: 'watcher running',
+  stopped: 'watcher not running',
+  unknown: 'watcher unknown',
+} satisfies Record<WatcherState, string>
+
+export function renderAutosyncStatus(status: AutosyncStatus): string {
+  const state = status.isOn ? 'on' : 'off'
+  const origin = status.isChosen ? '' : ' (not chosen here, follows sync.auto)'
+
+  return `Autosync: ${state}${origin}, ${AUTOSTART_TEXT[status.autostart]}, ${WATCHER_TEXT[status.watcher]}`
+}
+
+const AUTOSYNC_STEP_TEXT = {
+  choice: 'the setting was not saved',
+  autostart: 'autostart was not changed',
+  'git-hooks': 'git hooks of the hub were not installed',
+  'session-hooks': "some hooks stay in the agents' settings",
+} satisfies Record<AutosyncStep, string>
+
+export function renderAutosyncFailures(failures: StepFailure[], theme: Theme): string[] {
+  return failures.map(
+    ({ step, message }) => `${theme.error('error:')} ${AUTOSYNC_STEP_TEXT[step]}: ${message}`,
+  )
 }
 
 // Skills found only in this agent: they move to the hub, and every agent gets them from there.
@@ -429,6 +468,9 @@ export function renderRemovedHooks(hooks: HookResult[]): string[] {
 export function renderEjectPlan(plan: EjectPlan, theme: Theme): string[] {
   const lines = [theme.warning('Dry run: planned changes')]
 
+  if (plan.autosync.isTurnedOff) {
+    lines.push('turn off autosync: no agent stays connected')
+  }
   for (const id of plan.targetIds) {
     lines.push(`eject ${theme.accent(id)}`)
   }
@@ -436,7 +478,7 @@ export function renderEjectPlan(plan: EjectPlan, theme: Theme): string[] {
   const hookLines = renderRemovedHooks(plan.hooks)
   lines.push(...hookLines)
 
-  const hasChanges = plan.targetIds.length > 0 || hookLines.length > 0
+  const hasChanges = plan.targetIds.length > 0 || plan.autosync.isTurnedOff || hookLines.length > 0
   if (!hasChanges) {
     lines.push(theme.muted('nothing to eject'))
   }

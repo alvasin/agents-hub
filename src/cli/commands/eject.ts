@@ -3,8 +3,8 @@ import { ejectAgents } from '../../core/eject/eject-agents'
 import { renderEjected } from '../agents-output'
 import type { CliIo } from '../cli-io'
 import { createCliContext } from '../create-context'
-import { renderEjectPlan } from '../output'
-import { EXIT_OK, runCommand } from '../run-command'
+import { renderAutosyncFailures, renderEjectPlan } from '../output'
+import { EXIT_ERROR, EXIT_OK, runCommand } from '../run-command'
 
 interface EjectCommandOptions {
   dryRun?: boolean
@@ -30,17 +30,22 @@ export function registerEjectCommand(
           targetIds: options.target ?? [],
         })
 
+        const { failures } = plan.autosync
+        const exitCode = failures.length > 0 ? EXIT_ERROR : EXIT_OK
         if (options.json === true) {
           io.stdout(JSON.stringify(plan, null, 2))
-          return EXIT_OK
+          return exitCode
         }
 
         const lines = isDryRun ? renderEjectPlan(plan, io.theme) : renderEjected(plan, io.theme)
         for (const line of lines) {
           io.stdout(line)
         }
+        for (const line of renderAutosyncFailures(failures, io.theme)) {
+          io.stderr(line)
+        }
 
-        return EXIT_OK
+        return exitCode
       }),
     )
 }
