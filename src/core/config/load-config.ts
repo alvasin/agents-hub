@@ -2,8 +2,10 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parse, YAMLParseError } from 'yaml'
 import { z } from 'zod'
+import { listAdapters } from '../../adapters/registry'
 import type { McpServer } from '../../adapters/shared/mcp-support'
 import type { Logger } from '../../platform/log/logger'
+import { resolvePath } from '../../platform/paths'
 import type { HubContext } from '../context'
 import {
   configInvalid,
@@ -69,11 +71,12 @@ export async function loadHubConfig(context: HubContext): Promise<HubConfig> {
     log.debug(`read ${localPath}`)
   }
 
-  const targets = mergeTargets(
+  const mergedTargets = mergeTargets(
     toTargets(shared.targets, 'shared'),
     toTargets(local.targets, 'local'),
     log,
   )
+  const targets = avoidClaimedHomes(mergedTargets, context, log)
   checkTargetWorkspaces(targets, shared.workspaces)
   log.debug(`targets: ${describeTargets(targets)}`)
 
@@ -162,6 +165,41 @@ function mergeTargets(sharedTargets: Target[], localTargets: Target[], log: Logg
   })
 
   return [...keptSharedTargets, ...localTargets]
+}
+
+// A variable such as CODEX_HOME is set for one profile. When that profile has a target of its own,
+// a target without a home must not follow the variable there: both would manage one folder.
+function avoidClaimedHomes(targets: Target[], context: HubContext, log: Logger): Target[] {
+  const { environment, os } = context
+  const resolveHome = (home: string) => resolvePath(home, environment.homeDir, environment)
+
+  return targets.map((target) => {
+    const adapter = listAdapters().find((candidate) => candidate.id === target.agent)
+    if (target.home !== undefined || adapter?.homeEnv === undefined) {
+      return target
+    }
+
+    const envHome = environment.env[adapter.homeEnv]
+    if (envHome === undefined) {
+      return target
+    }
+
+    const owner = targets.find(
+      (other) =>
+        other.agent === target.agent &&
+        other.home !== undefined &&
+        os.isSamePath(resolveHome(other.home), resolveHome(envHome)),
+    )
+    if (owner === undefined) {
+      return target
+    }
+
+    log.debug(
+      `target "${target.id}" ignores ${adapter.homeEnv}: it names the home of "${owner.id}"`,
+    )
+
+    return { ...target, home: adapter.defaultHome }
+  })
 }
 
 function checkTargetWorkspaces(targets: Target[], workspaces: Record<string, Workspace>): void {

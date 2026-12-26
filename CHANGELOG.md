@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and the p
 - `remove` keeps the downloaded skills of a source until every agent is synced, so an agent is not left with broken links.
 - `eject` disconnects the other agents when one of them cannot be disconnected. That one stays connected, `eject` names it and exits with code 1, and in `--json` it is in `failures`.
 - Connecting an agent in the menu can be repeated after an error. Before, the agent was refused as already connected.
+- With two profiles of one agent, a variable such as `CODEX_HOME` set for one of them no longer moves the other into the same folder. A target without a `home` uses the default one when the variable names a home that another target declares.
 - A skill whose `SKILL.md` cannot be read no longer stops the search for the others. It stays linked, only without a description.
 
 ## [0.4.0] - 2026-12-25
