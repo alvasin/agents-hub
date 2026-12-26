@@ -5,6 +5,7 @@ import type { HubContext } from '../context'
 import { downloadCommit, getCacheDir, getCheckedOutCommit, replaceCopy, resolveRef } from './git'
 import { type LockedSource, readSourceLock, type SourceLock, writeSourceLock } from './lock-file'
 import { sourceNotRestored, sourceUnavailable } from './source-errors'
+import { readSourceFailures, type SourceChecks, saveSourceChecks } from './source-failures'
 
 export interface RestoredSource {
   id: string
@@ -12,7 +13,7 @@ export interface RestoredSource {
   dir: string
 }
 
-// A source that could not be brought to its commit in the lock.
+// A source that could not be brought to its commit in the lock, or did not answer the last time.
 export interface UnavailableSource {
   id: string
   dir: string
@@ -57,6 +58,7 @@ export async function restoreSources(
   const lock = await readSourceLock(context.hubDir)
   const lockedSources: SourceLock['sources'] = {}
   const result: RestoredSources = { restored: [], unavailable: [] }
+  const checks: SourceChecks = new Map()
 
   for (const source of sources) {
     const { id } = describeSource(source)
@@ -64,10 +66,15 @@ export async function restoreSources(
     const previous = lock.sources[id]
 
     try {
-      lockedSources[id] = await restoreSource(source, previous, options, context)
+      const { locked, hasAnswered } = await restoreSource(source, previous, options, context)
+      lockedSources[id] = locked
+      if (hasAnswered) {
+        checks.set(id, undefined)
+      }
       result.restored.push({ id, source, dir })
     } catch (error) {
       const failure = toSourceError(id, error)
+      checks.set(id, failure)
       // Without a record in the lock the folder is a leftover of a source removed earlier.
       const hasCopy = previous !== undefined && (await hasDownloadedCopy(dir))
       result.unavailable.push({ id, dir, hasCopy, error: failure })
@@ -85,8 +92,34 @@ export async function restoreSources(
   if (hasLockChanged && options.canDownload) {
     await writeSourceLock(context.hubDir, { version: 1, sources: lockedSources })
   }
+  if (options.canDownload) {
+    await saveSourceChecks(context.hubDir, checks)
+  }
 
   return result
+}
+
+// For commands that only show the state: adds the sources that did not answer the last time,
+// and names that reason for those not downloaded.
+export async function addKnownFailures(
+  context: HubContext,
+  { restored, unavailable }: RestoredSources,
+): Promise<UnavailableSource[]> {
+  const failures = await readSourceFailures(context.hubDir)
+  const unavailableIds = new Set(unavailable.map((source) => source.id))
+  const known = unavailable.map((source) => ({
+    ...source,
+    error: failures.get(source.id) ?? source.error,
+  }))
+
+  for (const { id, dir } of restored) {
+    const error = failures.get(id)
+    if (error !== undefined && !unavailableIds.has(id)) {
+      known.push({ id, dir, hasCopy: true, error })
+    }
+  }
+
+  return known
 }
 
 // What git and the disk can cause at any time; a bug is thrown again.
@@ -104,12 +137,13 @@ async function restoreSource(
   previous: LockedSource | undefined,
   options: RestoreOptions,
   context: HubContext,
-): Promise<LockedSource> {
+): Promise<{ locked: LockedSource; hasAnswered: boolean }> {
   const { id, url } = describeSource(source)
   const dir = getCacheDir(context.hubDir, id)
   const locked = await lockSource(id, url, source, previous, options)
   if ((await getCheckedOutCommit(dir)) === locked.commit) {
-    return locked
+    // A new record for the lock takes a request to the source.
+    return { locked, hasAnswered: locked !== previous }
   }
 
   if (!options.canDownload) {
@@ -119,7 +153,7 @@ async function restoreSource(
   context.logger.child('sources').info(`download ${id} at ${locked.commit}`)
   await replaceCopy(dir, await downloadCommit(dir, locked.url, locked.commit))
 
-  return locked
+  return { locked, hasAnswered: true }
 }
 
 async function lockSource(

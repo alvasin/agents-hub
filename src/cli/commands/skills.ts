@@ -21,7 +21,7 @@ import {
   shortenDescription,
   toLibraryJson,
 } from '../output/skill-library-output'
-import { toSyncJson } from '../output/sync-output'
+import { renderUnavailableSources, toSyncJson } from '../output/sync-output'
 import type { Theme } from '../output/theme'
 import type { CliIo } from '../runtime/cli-io'
 import { createCliContext, getMachineLookup } from '../runtime/create-context'
@@ -54,7 +54,14 @@ export function registerSkillsCommand(
           agentSkills = await findAgentSkills(context, state.config)
         }
 
+        // Sources with a copy are marked next to their skills.
+        const missingSources = state.unavailableSources.filter((source) => !source.hasCopy)
+
         if (options.json) {
+          for (const { error } of missingSources) {
+            context.logger.child('sources').warn(error.message)
+          }
+
           const agentEntries = agentSkills.map((skill) => ({
             name: skill.name,
             origin: 'agent',
@@ -68,6 +75,9 @@ export function registerSkillsCommand(
         }
 
         for (const line of renderLibrary(library, io.theme)) {
+          io.stdout(line)
+        }
+        for (const line of renderUnavailableSources(missingSources, io.theme)) {
           io.stdout(line)
         }
         const hubNames = new Set(state.skills.map((skill) => skill.name))

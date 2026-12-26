@@ -1,7 +1,12 @@
 import type { SkillSelector } from '../config/config-schema'
 import { type HubConfig, loadHubConfig } from '../config/load-config'
 import type { HubContext } from '../context'
-import { type RestoredSource, restoreSources } from '../sources/restore-sources'
+import {
+  addKnownFailures,
+  type RestoredSource,
+  restoreSources,
+  type UnavailableSource,
+} from '../sources/restore-sources'
 import { findHubSkills } from './hub-skills'
 import type { Skill } from './skill'
 import { workspaceRequired } from './skill-errors'
@@ -10,6 +15,7 @@ export interface HubSkills {
   config: HubConfig
   workspace: string
   sources: RestoredSource[]
+  unavailableSources: UnavailableSource[]
   skills: Skill[]
   selector: SkillSelector
 }
@@ -27,12 +33,15 @@ export async function getSkills(context: HubContext, workspaceName?: string): Pr
   }
 
   const { local, builtin, remote } = config.sources
-  const { restored, unavailable } = await restoreSources(context, remote, { canDownload: false })
-  const log = context.logger.child('sources')
-  for (const { error } of unavailable) {
-    log.warn(error.message)
-  }
-  const skills = await findHubSkills(local, builtin, restored, context)
+  const sources = await restoreSources(context, remote, { canDownload: false })
+  const skills = await findHubSkills(local, builtin, sources.restored, context)
 
-  return { config, workspace, sources: restored, skills, selector: selected.skills }
+  return {
+    config,
+    workspace,
+    sources: sources.restored,
+    unavailableSources: await addKnownFailures(context, sources),
+    skills,
+    selector: selected.skills,
+  }
 }

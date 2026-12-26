@@ -40,12 +40,12 @@ export function registerUpdateCommand(
         const context = await createCliContext(options, io)
         const isDryRun = options.dryRun === true
         const query = args[0] === undefined ? undefined : String(args[0])
-        const { updates, sync } = await withSpinner(
+        const { updates, hasFailedSources, sync } = await withSpinner(
           io,
           options,
           isDryRun ? CHECK_PROGRESS : UPDATE_PROGRESS,
           () => updateSources(context, { query, dryRun: isDryRun, now: io.now() }),
-          (result) => hasFailedSync(result.sync),
+          (result) => result.hasFailedSources || hasFailedSync(result.sync),
         )
 
         if (options.json === true) {
@@ -55,7 +55,7 @@ export function registerUpdateCommand(
           showSync(io, options, sync, isDryRun ? 'Plan' : 'Update', changes)
         }
 
-        if (hasFailedSync(sync)) {
+        if (hasFailedSources || hasFailedSync(sync)) {
           return EXIT_ERROR
         }
 

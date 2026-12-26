@@ -1,9 +1,10 @@
 import { HubError } from '../../platform/errors'
 
+export const SOURCE_UNAVAILABLE = 'SOURCE_UNAVAILABLE'
 export const SOURCE_NOT_RESTORED = 'SOURCE_NOT_RESTORED'
 
 export function sourceUnavailable(sourceId: string, reason: string): HubError {
-  return new HubError('SOURCE_UNAVAILABLE', `Cannot download source "${sourceId}": ${reason}`, {
+  return new HubError(SOURCE_UNAVAILABLE, `Cannot download source "${sourceId}": ${reason}`, {
     sourceId,
     reason,
   })

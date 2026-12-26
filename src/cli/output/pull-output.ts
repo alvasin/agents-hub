@@ -97,7 +97,12 @@ export function toPullJson(
   const pulled = { ...common, commit: outcome.commit, sync: sync.kind }
   switch (sync.kind) {
     case 'synced':
-      return { ...pulled, targets: sync.targets, warnings: collectCopyWarnings(sync.targets) }
+      return {
+        ...pulled,
+        targets: sync.targets,
+        unavailableSources: sync.unavailableSources,
+        warnings: collectCopyWarnings(sync.targets),
+      }
     case 'turned-off':
       return { ...pulled, targets: [], warnings: [] }
     case 'failed':

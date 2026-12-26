@@ -5,7 +5,7 @@ import type { HubContext } from '../../core/context'
 import { getSkills } from '../../core/skills/get-skills'
 import { findSkillLibrary, type LibrarySkill } from '../../core/skills/skill-library'
 import { readManifest } from '../../core/state/manifest'
-import { hasFailures } from '../../core/sync/sync-after-change'
+import { hasFailedTargets } from '../../core/sync/sync-after-change'
 import { syncHub } from '../../core/sync/sync-hub'
 import { renderAutosyncStatus } from '../output/autosync-output'
 import { renderLibrarySummary, toLibraryJson } from '../output/skill-library-output'
@@ -52,7 +52,7 @@ export function registerStatusCommand(
           io.stdout(renderAutosyncStatus(autosync))
         }
 
-        return hasFailures(result) ? EXIT_ERROR : EXIT_OK
+        return hasFailedTargets(result.targets) ? EXIT_ERROR : EXIT_OK
       }),
     )
 }

@@ -1,7 +1,7 @@
 import type { Command } from 'commander'
 import { addSource, toRemoteSource } from '../../core/changes/manage-sources'
 import { describeSource } from '../../core/sources/restore-sources'
-import { hasFailures } from '../../core/sync/sync-after-change'
+import { hasFailedTargets } from '../../core/sync/sync-after-change'
 import { renderSync } from '../output/sync-output'
 import type { CliIo } from '../runtime/cli-io'
 import { createCliContext } from '../runtime/create-context'
@@ -69,7 +69,7 @@ export async function addSkillSource(
     options,
     { start: `Cloning ${id}`, success: `Added ${id}`, failure: `Failed to add ${id}` },
     () => addSource(context, source, io.now()),
-    hasFailures,
+    ({ targets }) => hasFailedTargets(targets),
   )
 
   if (options.json === true) {
@@ -81,7 +81,7 @@ export async function addSkillSource(
     showSummary(io, options, renderSync(result, io.theme), 'Agents')
   }
 
-  if (hasFailures(result)) {
+  if (hasFailedTargets(result.targets)) {
     return EXIT_ERROR
   }
 

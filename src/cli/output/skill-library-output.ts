@@ -20,6 +20,8 @@ export const COPY_REASON_TEXT = {
   'built-in': 'uses the version built into the agent',
 } satisfies Record<AgentCopyReason, string>
 
+const SOURCE_UNAVAILABLE_TEXT = 'source unavailable, the downloaded version is used'
+
 export interface LibrarySection {
   title: string
   // Follows the count in the one-line summary.
@@ -85,7 +87,7 @@ export function renderLibrarySummary(library: LibrarySkill[]): string | undefine
 
 // One entry per hub skill, and one per agent folder the hub does not have.
 export function toLibraryJson(library: LibrarySkill[]): unknown[] {
-  return library.flatMap<unknown>(({ name, group, hubSkill, copies }) => {
+  return library.flatMap<unknown>(({ name, group, hubSkill, isSourceUnavailable, copies }) => {
     const agentCopies = copies.map(({ targetId, path, reason }) => ({
       target: targetId,
       reason,
@@ -99,7 +101,7 @@ export function toLibraryJson(library: LibrarySkill[]): unknown[] {
     return {
       name,
       origin: origin.kind,
-      ...(origin.kind === 'remote' ? { source: origin.source } : {}),
+      ...(origin.kind === 'remote' ? { source: origin.source, isSourceUnavailable } : {}),
       isEnabled: group !== 'disabled',
       group,
       ...(description === undefined ? {} : { description }),
@@ -149,7 +151,7 @@ export function describeOwnReason({ group, copies }: LibrarySkill): string {
 
 // Details for the menu, where one skill is on the screen.
 export function describeSkill(skill: LibrarySkill): string[] {
-  const { hubSkill, copies } = skill
+  const { hubSkill, isSourceUnavailable, copies } = skill
   if (hubSkill === undefined) {
     return [describeOwnReason(skill), ...copies.flatMap((copy) => copy.path ?? [])]
   }
@@ -159,12 +161,15 @@ export function describeSkill(skill: LibrarySkill): string[] {
   if (description !== undefined) {
     lines.unshift(shortenDescription(description, MENU_DESCRIPTION_WIDTH))
   }
+  if (isSourceUnavailable) {
+    lines.push(`⚠ ${SOURCE_UNAVAILABLE_TEXT}`)
+  }
 
   return [...lines, ...copies.map(describeCopy)]
 }
 
 function renderSkill(skill: LibrarySkill, theme: Theme): string[] {
-  const { name, hubSkill, copies } = skill
+  const { name, hubSkill, isSourceUnavailable, copies } = skill
   if (hubSkill !== undefined) {
     const { origin, description } = hubSkill
     let line = `  ${name}  ${theme.muted(origin.kind === 'remote' ? origin.source : origin.kind)}`
@@ -172,7 +177,12 @@ function renderSkill(skill: LibrarySkill, theme: Theme): string[] {
       line += `  ${shortenDescription(description)}`
     }
 
-    return [line, ...copies.map((copy) => theme.muted(`    ${describeCopy(copy)}`))]
+    const lines = [line]
+    if (isSourceUnavailable) {
+      lines.push(theme.warning(`    ⚠ ${SOURCE_UNAVAILABLE_TEXT}`))
+    }
+
+    return [...lines, ...copies.map((copy) => theme.muted(`    ${describeCopy(copy)}`))]
   }
 
   return [`  ${name}  ${theme.muted(describeOwnReason(skill))}`]

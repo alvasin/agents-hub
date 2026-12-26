@@ -18,6 +18,11 @@ import {
   type UnavailableSource,
 } from '../sources/restore-sources'
 import { sourceExists, sourceUnknown } from '../sources/source-errors'
+import {
+  forgetSourceFailure,
+  type SourceChecks,
+  saveSourceChecks,
+} from '../sources/source-failures'
 import { withSyncLock } from '../state/sync-lock'
 import { hasFailedTargets, type SyncAfterChange, syncAfterChange } from '../sync/sync-after-change'
 import { type SyncResult, syncHub } from '../sync/sync-hub'
@@ -39,6 +44,13 @@ export interface SourceUpdate {
   from: string
   to: string
   changes: SkillChanges
+}
+
+export interface SourceUpdates {
+  updates: SourceUpdate[]
+  // Some of the chosen sources could not be reached; "sync" names them.
+  hasFailedSources: boolean
+  sync: SyncAfterChange
 }
 
 const GITHUB_SHORTHAND = /^[\w.-]+\/[\w.-]+$/
@@ -91,6 +103,7 @@ export async function addSource(
     return result
   } catch (error) {
     await writeFileAtomic(configPath, configText)
+    await forgetSourceFailure(context.hubDir, id)
     throw error
   }
 }
@@ -104,6 +117,7 @@ export async function removeSource(
   const { index, id } = findSource(config.sources.remote, query)
 
   await removeRemoteSource(context, index)
+  await forgetSourceFailure(context.hubDir, id)
   // Sync drops the source from the lock file and removes the links to its skills.
   const sync = await syncAfterChange(context, now)
   // An agent that was not synced still links into the downloaded copy.
@@ -120,7 +134,7 @@ export async function removeSource(
 export async function updateSources(
   context: HubContext,
   options: { query?: string; dryRun: boolean; now: Date },
-): Promise<{ updates: SourceUpdate[]; sync: SyncAfterChange }> {
+): Promise<SourceUpdates> {
   const config = await loadHubConfig(context)
   let selected = config.sources.remote
   if (options.query !== undefined) {
@@ -131,14 +145,19 @@ export async function updateSources(
   const { updates, unavailable } = await withSyncLock(context, () =>
     updateSelected(context, config.sources.remote, selectedIds, options.dryRun),
   )
+  const hasFailedSources = unavailable.length > 0
 
   if (options.dryRun || updates.length === 0) {
-    return { updates, sync: { kind: 'synced', targets: [], unavailableSources: unavailable } }
+    return {
+      updates,
+      hasFailedSources,
+      sync: { kind: 'synced', targets: [], unavailableSources: unavailable },
+    }
   }
 
   const sync = await syncAfterChange(context, options.now)
 
-  return { updates, sync: addUnavailable(sync, unavailable) }
+  return { updates, hasFailedSources, sync: addUnavailable(sync, unavailable) }
 }
 
 async function updateSelected(
@@ -154,6 +173,7 @@ async function updateSelected(
   const failedIds = new Set(failed.map((source) => source.id))
   const lock = await readSourceLock(context.hubDir)
   const updates: SourceUpdate[] = []
+  const checks: SourceChecks = new Map()
 
   for (const source of restored) {
     const { id, dir } = source
@@ -168,13 +188,19 @@ async function updateSelected(
         updates.push(update)
         lock.sources[id] = { ...locked, commit: update.to }
       }
+      checks.set(id, undefined)
     } catch (error) {
-      failed.push({ id, dir, hasCopy: true, error: toSourceError(id, error) })
+      const failure = toSourceError(id, error)
+      failed.push({ id, dir, hasCopy: true, error: failure })
+      checks.set(id, failure)
     }
   }
 
   if (!dryRun && updates.length > 0) {
     await writeSourceLock(context.hubDir, lock)
+  }
+  if (!dryRun) {
+    await saveSourceChecks(context.hubDir, checks)
   }
 
   return { updates, unavailable: failed }

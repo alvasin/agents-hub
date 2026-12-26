@@ -17,13 +17,10 @@ export async function syncAfterChange(context: HubContext, now: Date): Promise<S
   }
 }
 
-// Also true when only a part failed: one source, one agent, or one file of an agent.
+// Also true when only a part failed: one agent, or one file of an agent. A source that cannot be
+// reached is only a warning: it may be gone for good, and everything else is synced.
 export function hasFailedSync(sync: SyncAfterChange): boolean {
-  return sync.kind === 'failed' || hasFailures(sync)
-}
-
-export function hasFailures({ targets, unavailableSources }: SyncResult): boolean {
-  return unavailableSources.length > 0 || hasFailedTargets(targets)
+  return sync.kind === 'failed' || hasFailedTargets(sync.targets)
 }
 
 export function hasFailedTargets(targets: TargetOutcome[]): boolean {

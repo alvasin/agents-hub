@@ -36,7 +36,7 @@ export async function diagnoseHub(context: HubContext, now: Date): Promise<Diagn
   ]
 
   for (const { error } of unavailableSources) {
-    diagnostics.push({ level: 'error', code: error.code, message: error.message })
+    diagnostics.push({ level: 'warn', code: error.code, message: error.message })
   }
   for (const outcome of targets) {
     diagnostics.push(...diagnoseOutcome(outcome))
