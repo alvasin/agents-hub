@@ -5,6 +5,7 @@ import type { HubConfig, Target } from '../config/load-config'
 import type { HubContext } from '../context'
 import { findAgentSkillFolders } from '../skills/agent-skills'
 import type { Skill } from '../skills/skill'
+import type { UnavailableSource } from '../sources/restore-sources'
 import { hasHome, resolveTargetHome } from '../state/target-home'
 import { type ResolvedWorkspace, resolveWorkspace } from '../workspaces/resolve-workspace'
 import type { AdoptInput } from './adopt-folders'
@@ -28,6 +29,7 @@ export interface TargetReport {
 export interface ReadyTarget extends AdoptInput, TargetReport {
   kind: 'ready'
   mcp?: McpTarget
+  missingSourceDirs: string[]
 }
 
 // Nothing in the home of such a target was changed.
@@ -41,6 +43,7 @@ export type PreparedTarget = ReadyTarget | SkippedTarget
 interface Preparation {
   config: HubConfig
   skills: Skill[]
+  unavailableSources: UnavailableSource[]
   newSkills: NewSkills
   pendingDirs: Map<string, string>
   // Several targets often share a workspace, so it is resolved once.
@@ -52,6 +55,7 @@ export const SKILL_BUILT_INTO_AGENT = 'SKILL_BUILT_INTO_AGENT'
 export async function prepareTargets(
   loadedConfig: HubConfig,
   hubSkills: Skill[],
+  unavailableSources: UnavailableSource[],
   newSkills: NewSkills,
   targets: Target[],
   context: HubContext,
@@ -65,6 +69,7 @@ export async function prepareTargets(
   const preparation: Preparation = {
     config: enableCollected(loadedConfig, collected),
     skills: [...hubSkills, ...collectedSkills],
+    unavailableSources,
     newSkills,
     pendingDirs: new Map(collected.map((skill) => [skill.destination, skill.source])),
     workspaces: new Map(),
@@ -89,7 +94,7 @@ async function prepareTarget(
   preparation: Preparation,
   context: HubContext,
 ): Promise<PreparedTarget> {
-  const { config, newSkills, pendingDirs } = preparation
+  const { config, unavailableSources, newSkills, pendingDirs } = preparation
   const log = context.logger.child('sync')
   const adapter = getAdapter(target.agent)
 
@@ -129,6 +134,9 @@ async function prepareTarget(
     home,
     desired,
     mcp: mcp.target,
+    missingSourceDirs: unavailableSources
+      .filter((source) => !source.hasCopy)
+      .map((source) => source.dir),
     notices,
     pendingDirs,
     collected: newSkills.collected.filter((skill) => skill.targetId === target.id),
@@ -145,7 +153,7 @@ function createShippedSkillNotice(name: string, targetId: string): AdapterNotice
 
 async function getWorkspace(
   name: string,
-  { config, skills, workspaces }: Preparation,
+  { config, skills, unavailableSources, workspaces }: Preparation,
   context: HubContext,
 ): Promise<ResolvedWorkspace> {
   const cached = workspaces.get(name)
@@ -159,7 +167,8 @@ async function getWorkspace(
     throw new Error(`workspace "${name}" is missing from a validated config`)
   }
 
-  const resolved = await resolveWorkspace(name, workspace, skills, context)
+  const areSkillsIncomplete = unavailableSources.length > 0
+  const resolved = await resolveWorkspace(name, workspace, skills, context, areSkillsIncomplete)
   workspaces.set(name, resolved)
 
   return resolved

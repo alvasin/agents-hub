@@ -1,4 +1,4 @@
-import { readFileSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { commitSkills, createSkillRepo, GIT_TEST_TIMEOUT } from '../../testing/git-repo'
@@ -7,7 +7,7 @@ import { createTestContext } from '../../testing/test-context'
 import { type RemoteSource, sharedConfigSchema } from '../config/config-schema'
 import type { HubContext } from '../context'
 import { getCacheDir } from './git'
-import { LOCK_FILE, readSourceLock } from './lock-file'
+import { LOCK_FILE, readSourceLock, writeSourceLock } from './lock-file'
 import { describeSource, restoreSources } from './restore-sources'
 
 const tempDir = useTempDir('sources')
@@ -69,8 +69,9 @@ describe('restoreSources', { timeout: GIT_TEST_TIMEOUT }, () => {
   it('works offline when the cache is current and refuses to download otherwise', async () => {
     await commitSkills(repoDir, { seo: '# seo' })
 
-    await expect(restoreSources(context, [source], { canDownload: false })).rejects.toMatchObject({
-      code: 'SOURCE_NOT_RESTORED',
+    expect(await restoreSources(context, [source], { canDownload: false })).toMatchObject({
+      restored: [],
+      unavailable: [{ hasCopy: false, error: { code: 'SOURCE_NOT_RESTORED' } }],
     })
 
     await restoreSources(context, [source], { canDownload: true })
@@ -79,12 +80,32 @@ describe('restoreSources', { timeout: GIT_TEST_TIMEOUT }, () => {
     expect(readFileSync(join(hubDir, LOCK_FILE), 'utf8')).toBe(lockText)
   })
 
-  it('stops with SOURCE_UNAVAILABLE when the repository cannot be reached', async () => {
+  it('restores the others when one repository cannot be reached', async () => {
+    await commitSkills(repoDir, { seo: '# seo' })
     const missing: RemoteSource = { git: join(tempDir(), 'nowhere') }
 
-    await expect(restoreSources(context, [missing], { canDownload: true })).rejects.toMatchObject({
-      code: 'SOURCE_UNAVAILABLE',
+    const sources = await restoreSources(context, [missing, source], { canDownload: true })
+
+    expect(sources).toMatchObject({
+      restored: [{ source }],
+      unavailable: [{ hasCopy: false, error: { code: 'SOURCE_UNAVAILABLE' } }],
     })
+    expect(Object.keys((await readSourceLock(hubDir)).sources)).toEqual([describeSource(source).id])
+  })
+
+  it('keeps the old copy and the new record when the locked commit cannot be downloaded', async () => {
+    await commitSkills(repoDir, { seo: '# seo v1' })
+    await restoreSources(context, [source], { canDownload: true })
+    const { id } = describeSource(source)
+    const newerRecord = { url: repoDir, commit: 'f'.repeat(40) }
+    await writeSourceLock(hubDir, { version: 1, sources: { [id]: newerRecord } })
+
+    const sources = await restoreSources(context, [source], { canDownload: true })
+
+    expect(sources).toMatchObject({ restored: [{ id }], unavailable: [{ id, hasCopy: true }] })
+    expect(cachedSkill('seo')).toBe('# seo v1')
+    expect((await readSourceLock(hubDir)).sources[id]).toEqual(newerRecord)
+    expect(existsSync(`${getCacheDir(hubDir, id)}.next`)).toBe(false)
   })
 })
 

@@ -71,7 +71,7 @@ const fakeClaude: RunProgram = async (program, args, _cwd, env) => {
 }
 
 async function sync(runProgram: RunProgram = fakeClaude) {
-  const outcomes = await syncHub(context, {
+  const { targets: outcomes } = await syncHub(context, {
     dryRun: false,
     targetIds: [],
     now: new Date('2026-12-25T10:00:00Z'),

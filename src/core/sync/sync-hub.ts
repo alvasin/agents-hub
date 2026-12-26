@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { HubError, toExpectedError } from '../../platform/errors'
+import { toExpectedError } from '../../platform/errors'
 import type { CreateLink } from '../../platform/links/link-directory'
 import { type HubConfig, loadHubConfig, type Target } from '../config/load-config'
 import type { HubContext } from '../context'
@@ -8,7 +8,13 @@ import type { RunProgram } from '../mcp/server-store'
 import { restoreBuiltinSkills } from '../skills/builtin-skills'
 import { findHubSkills } from '../skills/hub-skills'
 import type { Skill } from '../skills/skill'
-import { type RestoredSource, restoreSources } from '../sources/restore-sources'
+import {
+  type RestoredSource,
+  type RestoredSources,
+  restoreSources,
+  type UnavailableSource,
+} from '../sources/restore-sources'
+import { SOURCE_NOT_RESTORED } from '../sources/source-errors'
 import { BACKUPS_DIR, KEPT_BACKUP_RUNS, removeOldBackups } from '../state/backup'
 import { type Manifest, readManifest } from '../state/manifest'
 import { withSyncLock } from '../state/sync-lock'
@@ -45,12 +51,20 @@ export type TargetOutcome =
   | (OutcomeBase & { kind: 'applied'; result: ApplyResult })
   | SkippedTarget
 
+export interface SyncResult {
+  targets: TargetOutcome[]
+  // The skills of these sources stay as they were; everything else is synced.
+  unavailableSources: UnavailableSource[]
+}
+
+const NOTHING_DONE: SyncResult = { targets: [], unavailableSources: [] }
+
 // An installer may still be writing a folder that changed this recently.
 const SETTLE_TIME_MS = 5_000
 
 // A dry run reads only what is on disk. A real run downloads missing sources inside the lock,
 // because it may write the cache and the source lock file.
-export function syncHub(context: HubContext, options: SyncOptions): Promise<TargetOutcome[]> {
+export function syncHub(context: HubContext, options: SyncOptions): Promise<SyncResult> {
   if (options.dryRun) {
     return previewSync(context, options)
   }
@@ -58,20 +72,28 @@ export function syncHub(context: HubContext, options: SyncOptions): Promise<Targ
   return withSyncLock(context, () => syncLocked(context, options), options)
 }
 
-async function previewSync(context: HubContext, options: SyncOptions): Promise<TargetOutcome[]> {
+async function previewSync(context: HubContext, options: SyncOptions): Promise<SyncResult> {
   const config = await loadSyncConfig(context)
   if (isTurnedOff(config, options, context)) {
-    return []
+    return NOTHING_DONE
   }
 
   const targets = selectTargets(config.targets, options.targetIds)
-  const sources = await restoreSources(context, config.sources.remote, { canDownload: false })
-  const hubSkills = await findAllSkills(config, sources, context)
+  const { restored, unavailable } = await restoreSources(context, config.sources.remote, {
+    canDownload: false,
+  })
+  const hubSkills = await findAllSkills(config, restored, context)
   const manifest = await readManifest(context.hubDir)
-  const found = await findNewSkills({ config, targets, hubSkills, manifest }, context)
-  const prepared = await prepareTargets(config, hubSkills, found, targets, context)
+  const found = await findNewSkills(
+    { config, targets, hubSkills, unavailableSources: unavailable, manifest },
+    context,
+  )
+  const prepared = await prepareTargets(config, hubSkills, unavailable, found, targets, context)
 
-  return planTargets(prepared, manifest, context)
+  return {
+    targets: await planTargets(prepared, manifest, context),
+    unavailableSources: unavailable,
+  }
 }
 
 // With sync.auto as it works on this computer, so that the settings are read once per run.
@@ -84,31 +106,37 @@ async function loadSyncConfig(context: HubContext): Promise<HubConfig> {
 
 // The config is read here, under the lock: one read earlier could still list agents that
 // another command has just disconnected.
-async function syncLocked(context: HubContext, options: SyncOptions): Promise<TargetOutcome[]> {
+async function syncLocked(context: HubContext, options: SyncOptions): Promise<SyncResult> {
   const config = await loadSyncConfig(context)
   if (isTurnedOff(config, options, context)) {
-    return []
+    return NOTHING_DONE
   }
 
   const targets = selectTargets(config.targets, options.targetIds)
-  const sources = await restoreForRun(config, options, context)
-  if (sources === undefined) {
-    return []
-  }
-
+  const { restored, unavailable } = await restoreForRun(config, options, context)
   await restoreBuiltinSkills(config.sources.builtin, context)
-  const hubSkills = await findAllSkills(config, sources, context)
+  const hubSkills = await findAllSkills(config, restored, context)
   const manifest = await readManifest(context.hubDir)
   const settledBefore = getSettledBefore(options)
   const found = await findNewSkills(
-    { config, targets, hubSkills, manifest, settledBefore },
+    {
+      config,
+      targets,
+      hubSkills,
+      unavailableSources: unavailable,
+      manifest,
+      settledBefore,
+    },
     context,
   )
   const collected = await takeSkills(found.collected, context)
   const newSkills = { collected, waiting: found.waiting }
-  const prepared = await prepareTargets(config, hubSkills, newSkills, targets, context)
+  const prepared = await prepareTargets(config, hubSkills, unavailable, newSkills, targets, context)
 
-  return applyTargets(prepared, manifest, context, options)
+  return {
+    targets: await applyTargets(prepared, manifest, context, options),
+    unavailableSources: unavailable.filter((source) => !isWaitingForDownload(source, options)),
+  }
 }
 
 function isTurnedOff(config: HubConfig, options: SyncOptions, context: HubContext): boolean {
@@ -137,25 +165,26 @@ function findAllSkills(
   return findHubSkills(config.sources.local, config.sources.builtin, sources, context)
 }
 
-// Hooks never go online: without a downloaded source they skip the run instead of failing.
 async function restoreForRun(
   config: HubConfig,
   options: SyncOptions,
   context: HubContext,
-): Promise<RestoredSource[] | undefined> {
-  const isAutomatic = options.isAutomatic === true
+): Promise<RestoredSources> {
+  const sources = await restoreSources(context, config.sources.remote, {
+    canDownload: options.isAutomatic !== true,
+  })
 
-  try {
-    return await restoreSources(context, config.sources.remote, { canDownload: !isAutomatic })
-  } catch (error) {
-    const isWaitingForDownload = error instanceof HubError && error.code === 'SOURCE_NOT_RESTORED'
-    if (isAutomatic && isWaitingForDownload) {
-      context.logger.child('sync').warn(`automatic sync skipped: ${error.message}`)
-      return undefined
-    }
-
-    throw error
+  const log = context.logger.child('sync')
+  for (const { error } of sources.unavailable) {
+    log.warn(error.message)
   }
+
+  return sources
+}
+
+// Hooks never go online, so a source to download later is not a failure of theirs.
+function isWaitingForDownload({ error }: UnavailableSource, options: SyncOptions): boolean {
+  return options.isAutomatic === true && error.code === SOURCE_NOT_RESTORED
 }
 
 export function selectTargets(targets: Target[], targetIds: string[]): Target[] {
@@ -247,10 +276,13 @@ async function planPrepared(
     return target
   }
 
-  const { targetId, home, desired, mcp } = target
+  const { targetId, home, desired, mcp, missingSourceDirs } = target
   try {
     const adopted = await adoptSameFolders(target, manifest, context)
-    const plan = await planTarget(targetId, home, desired, adopted, context, mcp)
+    const plan = await planTarget(targetId, home, desired, adopted, context, {
+      mcp,
+      missingSourceDirs,
+    })
 
     return { kind: 'planned', target, plan, adopted }
   } catch (error) {

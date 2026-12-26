@@ -35,7 +35,11 @@ function describeServers(server: string): void {
 }
 
 async function sync() {
-  const outcomes = await syncHub(context, { dryRun: false, targetIds: [], now: new Date() })
+  const { targets: outcomes } = await syncHub(context, {
+    dryRun: false,
+    targetIds: [],
+    now: new Date(),
+  })
 
   return outcomes.flatMap((outcome) => (outcome.kind === 'applied' ? [outcome.result] : []))
 }

@@ -35,7 +35,7 @@ describe('collecting skills', () => {
     writeSkill(original, '# pdf')
     writeFileSync(join(original, 'helper.py'), 'print()')
 
-    const outcomes = await syncHub(context, options)
+    const { targets: outcomes } = await syncHub(context, options)
 
     expect(getCollected(outcomes)).toEqual(['codex: pdf'])
     expect(readFileSync(join(hubDir, 'skills', 'pdf', 'helper.py'), 'utf8')).toBe('print()')
@@ -54,7 +54,7 @@ describe('collecting skills', () => {
     writeSkill(join(codexHome, 'skills', 'pdf'), '# pdf')
     await syncHub(context, options)
 
-    const outcomes = await syncHub(context, options)
+    const { targets: outcomes } = await syncHub(context, options)
 
     expect(getCollected(outcomes)).toEqual([])
     expect(getOps(outcomes)).toEqual(['keep'])
@@ -64,11 +64,11 @@ describe('collecting skills', () => {
     writeConfig('personal: { skills: [seo] }')
     writeSkill(join(codexHome, 'skills', 'pdf'), '# pdf')
 
-    const planned = await syncHub(context, { ...options, dryRun: true })
+    const { targets: planned } = await syncHub(context, { ...options, dryRun: true })
     expect(existsSync(join(hubDir, 'skills', 'pdf'))).toBe(false)
     expect((await inspectPath(join(codexHome, 'skills', 'pdf'))).kind).toBe('directory')
 
-    const applied = await syncHub(context, options)
+    const { targets: applied } = await syncHub(context, options)
     expect(getCollected(planned)).toEqual(['codex: pdf'])
     expect(getPlans(planned)).toEqual(getPlans(applied))
   })
@@ -88,7 +88,7 @@ describe('collecting skills', () => {
     writeSkill(join(claudeHome, 'skills', 'pdf'), '# pdf')
     writeSkill(join(codexHome, 'skills', 'pdf'), '# pdf')
 
-    const outcomes = await syncHub(context, options)
+    const { targets: outcomes } = await syncHub(context, options)
 
     expect(getCollected(outcomes)).toEqual(['claude-code: pdf'])
     expect((await inspectPath(join(codexHome, 'skills', 'pdf'))).kind).toBe('link')
@@ -98,8 +98,8 @@ describe('collecting skills', () => {
     writeSkill(join(claudeHome, 'skills', 'pdf'), '# pdf from claude')
     writeSkill(join(codexHome, 'skills', 'pdf'), '# pdf from codex')
 
-    const all = await syncHub(context, options)
-    const codexOnly = await syncHub(context, { ...options, targetIds: ['codex'] })
+    const { targets: all } = await syncHub(context, options)
+    const { targets: codexOnly } = await syncHub(context, { ...options, targetIds: ['codex'] })
 
     expect(getCollected(all)).toEqual([])
     expect(getCollected(codexOnly)).toEqual([])
@@ -113,7 +113,7 @@ describe('collecting skills', () => {
     const original = join(codexHome, 'skills', 'seo')
     writeSkill(original, '# my own seo')
 
-    const outcomes = await syncHub(context, options)
+    const { targets: outcomes } = await syncHub(context, options)
 
     expect(getCollected(outcomes)).toEqual([])
     expect(getOps(outcomes)).toContain('skip')
@@ -135,7 +135,7 @@ describe('collecting skills', () => {
     writeSkill(installerDir, '# linked')
     symlinkSync(installerDir, join(skillsDir, 'linked'), 'junction')
 
-    const outcomes = await syncHub(context, options)
+    const { targets: outcomes } = await syncHub(context, options)
 
     expect(getCollected(outcomes)).toEqual([])
     expect(readdirSync(join(hubDir, 'skills'))).toEqual(['seo'])
@@ -145,7 +145,7 @@ describe('collecting skills', () => {
   it('keeps the hub folder when the agent reads skills straight from it', async () => {
     symlinkSync(join(hubDir, 'skills'), join(codexHome, 'skills'), 'junction')
 
-    const outcomes = await syncHub(context, { ...options, targetIds: ['codex'] })
+    const { targets: outcomes } = await syncHub(context, { ...options, targetIds: ['codex'] })
 
     expect(getCollected(outcomes)).toEqual([])
     expect(await inspectPath(join(hubDir, 'skills', 'seo'))).toEqual({ kind: 'directory' })
@@ -156,7 +156,7 @@ describe('collecting skills', () => {
     writeConfig('personal: { skills: { exclude: [pdf] } }')
     writeSkill(join(codexHome, 'skills', 'pdf'), '# pdf')
 
-    const outcomes = await syncHub(context, options)
+    const { targets: outcomes } = await syncHub(context, options)
 
     expect(getCollected(outcomes)).toEqual([])
     expect((await inspectPath(join(codexHome, 'skills', 'pdf'))).kind).toBe('directory')
@@ -166,7 +166,7 @@ describe('collecting skills', () => {
     writeConfig('personal: {}', 'sync: { collect: false }')
     writeSkill(join(codexHome, 'skills', 'pdf'), '# pdf')
 
-    expect(getCollected(await syncHub(context, options))).toEqual([])
+    expect(getCollected((await syncHub(context, options)).targets)).toEqual([])
   })
 
   it('lets an automatic run wait until the folder stops changing', async () => {
@@ -174,16 +174,16 @@ describe('collecting skills', () => {
     const automatic = { ...options, isAutomatic: true }
     const minuteLater = new Date(Date.now() + 60_000)
 
-    const tooEarly = await syncHub(context, { ...automatic, now: new Date() })
+    const { targets: tooEarly } = await syncHub(context, { ...automatic, now: new Date() })
     expect(getCollected(tooEarly)).toEqual([])
     const waiting = tooEarly.flatMap((outcome) =>
       outcome.kind === 'applied' ? outcome.waiting : [],
     )
     expect(waiting).toEqual([{ name: 'pdf', targetId: 'codex' }])
 
-    expect(getCollected(await syncHub(context, { ...automatic, now: minuteLater }))).toEqual([
-      'codex: pdf',
-    ])
+    expect(
+      getCollected((await syncHub(context, { ...automatic, now: minuteLater })).targets),
+    ).toEqual(['codex: pdf'])
   })
 
   it('goes on with the other skills when one cannot be copied', async () => {
@@ -192,7 +192,7 @@ describe('collecting skills', () => {
     symlinkSync(missingDir, join(codexHome, 'skills', 'broken', 'docs'), 'junction')
     writeSkill(join(codexHome, 'skills', 'pdf'), '# pdf')
 
-    const outcomes = await syncHub(context, options)
+    const { targets: outcomes } = await syncHub(context, options)
 
     expect(getCollected(outcomes)).toEqual(['codex: pdf'])
     expect((await inspectPath(join(codexHome, 'skills', 'broken'))).kind).toBe('directory')

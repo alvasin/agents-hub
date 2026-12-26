@@ -1,4 +1,6 @@
 import type { DesiredEntry } from '../../adapters/agent-adapter'
+import type { OsAdapter } from '../../platform/os/os-adapter'
+import { isInsideDir } from '../../platform/paths'
 import type { HubContext } from '../context'
 import { checkInsideHome } from '../state/home-guard'
 import type {
@@ -8,7 +10,7 @@ import type {
   McpServerRecord,
   PathEntry,
 } from '../state/manifest'
-import { collectEntries } from './collect-entries'
+import { collectEntries, type EntryInput } from './collect-entries'
 import { classifyEntry } from './entry-state'
 import { type Operation, toOperation } from './operation'
 import { type McpTarget, planMcpServers } from './plan-mcp'
@@ -21,13 +23,19 @@ export interface TargetPlan {
   leftBehind?: ManifestTarget
 }
 
+export interface PlanOptions {
+  mcp?: McpTarget
+  // Folders of sources that have no downloaded copy now.
+  missingSourceDirs?: string[]
+}
+
 export async function planTarget(
   targetId: string,
   home: string,
   desired: DesiredEntry[],
   manifest: Manifest,
   context: HubContext,
-  mcp?: McpTarget,
+  { mcp, missingSourceDirs = [] }: PlanOptions = {},
 ): Promise<TargetPlan> {
   const log = context.logger.child('sync')
   const { isSamePath } = context.os
@@ -54,12 +62,18 @@ export async function planTarget(
   checkInsideHome(targetId, home, recordedPaths)
 
   const inputs = await collectEntries(desired, recordedPaths, isSamePath)
-  const operations = inputs.map((input) => {
+  const operations: Operation[] = []
+  for (const input of inputs) {
+    // Not planned at all: the entry stays on disk and in the manifest until the source is back.
+    if (isFromMissingSource(input, missingSourceDirs, isSamePath)) {
+      log.debug(`${input.path}: its source is not available, left as is`)
+      continue
+    }
+
     const state = classifyEntry(input, isSamePath)
     log.debug(`${input.path}: ${state.group} ${state.kind}`)
-
-    return toOperation(state)
-  })
+    operations.push(toOperation(state))
+  }
 
   // The adapter names the file with servers, so the manifest cannot point the hub elsewhere.
   if (mcp !== undefined) {
@@ -72,6 +86,21 @@ export async function planTarget(
   }
 
   return plan
+}
+
+function isFromMissingSource(
+  { desired, recorded }: EntryInput,
+  missingSourceDirs: string[],
+  isSamePath: OsAdapter['isSamePath'],
+): boolean {
+  const isWanted = desired !== undefined
+  if (isWanted || (recorded.kind !== 'link' && recorded.kind !== 'copy')) {
+    return false
+  }
+
+  const { target } = recorded
+
+  return missingSourceDirs.some((dir) => isSamePath(dir, target) || isInsideDir(dir, target))
 }
 
 function isMcpServer(entry: ManifestEntry): entry is McpServerRecord {

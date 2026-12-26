@@ -1,4 +1,4 @@
-import { readFile, rename, rm } from 'node:fs/promises'
+import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { hashDirectory } from '../../platform/hash'
 import type { Logger } from '../../platform/log/logger'
@@ -8,13 +8,19 @@ import { addRemoteSource, removeRemoteSource } from '../config/edit-config'
 import { loadHubConfig, SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
 import { findSourceSkills } from '../skills/hub-skills'
-import { checkoutCommit, getCacheDir, resolveRef } from '../sources/git'
+import { downloadCommit, getCacheDir, replaceCopy, resolveRef } from '../sources/git'
 import { readSourceLock, writeSourceLock } from '../sources/lock-file'
-import { describeSource, type RestoredSource, restoreSources } from '../sources/restore-sources'
+import {
+  describeSource,
+  type RestoredSource,
+  restoreSources,
+  toSourceError,
+  type UnavailableSource,
+} from '../sources/restore-sources'
 import { sourceExists, sourceUnknown } from '../sources/source-errors'
 import { withSyncLock } from '../state/sync-lock'
-import { hasFailedSync, type SyncAfterChange, syncAfterChange } from '../sync/sync-after-change'
-import { syncHub, type TargetOutcome } from '../sync/sync-hub'
+import { hasFailedTargets, type SyncAfterChange, syncAfterChange } from '../sync/sync-after-change'
+import { type SyncResult, syncHub } from '../sync/sync-hub'
 
 export interface SourceArguments {
   ref?: string
@@ -63,7 +69,7 @@ export async function addSource(
   context: HubContext,
   source: RemoteSource,
   now: Date,
-): Promise<TargetOutcome[]> {
+): Promise<SyncResult> {
   const config = await loadHubConfig(context)
   const { id } = describeSource(source)
   const isKnown = config.sources.remote.some((known) => describeSource(known).id === id)
@@ -76,7 +82,13 @@ export async function addSource(
   await addRemoteSource(context, source)
 
   try {
-    return await syncHub(context, { dryRun: false, targetIds: [], now })
+    const result = await syncHub(context, { dryRun: false, targetIds: [], now })
+    const failedSource = result.unavailableSources.find((unavailable) => unavailable.id === id)
+    if (failedSource !== undefined) {
+      throw failedSource.error
+    }
+
+    return result
   } catch (error) {
     await writeFileAtomic(configPath, configText)
     throw error
@@ -95,14 +107,15 @@ export async function removeSource(
   // Sync drops the source from the lock file and removes the links to its skills.
   const sync = await syncAfterChange(context, now)
   // An agent that was not synced still links into the downloaded copy.
-  if (!hasFailedSync(sync)) {
+  if (sync.kind === 'synced' && !hasFailedTargets(sync.targets)) {
     await rm(getCacheDir(context.hubDir, id), { recursive: true, force: true })
   }
 
   return { id, sync }
 }
 
-// Moves sources to the newest commit of their ref. Only this command changes the lock:
+// Moves sources to the newest commit of their ref. One that cannot be reached keeps its version
+// and does not stop the others. Only this command changes the lock:
 // a remote skill is instructions an agent will follow, so new versions are never picked up silently.
 export async function updateSources(
   context: HubContext,
@@ -114,62 +127,91 @@ export async function updateSources(
     selected = [findSource(config.sources.remote, options.query).source]
   }
 
-  const updates = await withSyncLock(context, async () => {
-    // Brings the cache to the lock first, so old and new skills can be compared.
-    const restored = await restoreSources(context, selected, { canDownload: true })
-    const lock = await readSourceLock(context.hubDir)
-    const found: SourceUpdate[] = []
-
-    for (const source of restored) {
-      const locked = lock.sources[source.id]
-      const update = await updateSource(source, locked?.commit, options.dryRun, context)
-      if (update === undefined) {
-        continue
-      }
-
-      found.push(update)
-      if (locked !== undefined) {
-        lock.sources[source.id] = { ...locked, commit: update.to }
-      }
-    }
-
-    if (!options.dryRun && found.length > 0) {
-      await writeSourceLock(context.hubDir, lock)
-    }
-
-    return found
-  })
+  const selectedIds = new Set(selected.map((source) => describeSource(source).id))
+  const { updates, unavailable } = await withSyncLock(context, () =>
+    updateSelected(context, config.sources.remote, selectedIds, options.dryRun),
+  )
 
   if (options.dryRun || updates.length === 0) {
-    return { updates, sync: { kind: 'synced', targets: [] } }
+    return { updates, sync: { kind: 'synced', targets: [], unavailableSources: unavailable } }
   }
 
-  return { updates, sync: await syncAfterChange(context, options.now) }
+  const sync = await syncAfterChange(context, options.now)
+
+  return { updates, sync: addUnavailable(sync, unavailable) }
+}
+
+async function updateSelected(
+  context: HubContext,
+  sources: RemoteSource[],
+  selectedIds: Set<string>,
+  dryRun: boolean,
+): Promise<{ updates: SourceUpdate[]; unavailable: UnavailableSource[] }> {
+  // Brings the cache to the lock first, so old and new skills can be compared. All sources are
+  // passed, because the lock keeps only those it is given.
+  const { restored, unavailable } = await restoreSources(context, sources, { canDownload: true })
+  const failed = unavailable.filter((source) => selectedIds.has(source.id))
+  const failedIds = new Set(failed.map((source) => source.id))
+  const lock = await readSourceLock(context.hubDir)
+  const updates: SourceUpdate[] = []
+
+  for (const source of restored) {
+    const { id, dir } = source
+    const locked = lock.sources[id]
+    if (!selectedIds.has(id) || failedIds.has(id) || locked === undefined) {
+      continue
+    }
+
+    try {
+      const update = await updateSource(source, locked.commit, dryRun, context)
+      if (update !== undefined) {
+        updates.push(update)
+        lock.sources[id] = { ...locked, commit: update.to }
+      }
+    } catch (error) {
+      failed.push({ id, dir, hasCopy: true, error: toSourceError(id, error) })
+    }
+  }
+
+  if (!dryRun && updates.length > 0) {
+    await writeSourceLock(context.hubDir, lock)
+  }
+
+  return { updates, unavailable: failed }
+}
+
+// The sync itself works with the version downloaded earlier and does not see that failure.
+function addUnavailable(sync: SyncAfterChange, unavailable: UnavailableSource[]): SyncAfterChange {
+  if (sync.kind === 'failed') {
+    return sync
+  }
+
+  const ids = new Set(unavailable.map((source) => source.id))
+  const others = sync.unavailableSources.filter((source) => !ids.has(source.id))
+
+  return { ...sync, unavailableSources: [...unavailable, ...others] }
 }
 
 async function updateSource(
   restored: RestoredSource,
-  lockedCommit: string | undefined,
+  lockedCommit: string,
   dryRun: boolean,
   context: HubContext,
 ): Promise<SourceUpdate | undefined> {
   const { url } = describeSource(restored.source)
   const latest = await resolveRef(url, restored.source.ref)
-  if (lockedCommit === undefined || latest === lockedCommit) {
+  if (latest === lockedCommit) {
     return undefined
   }
 
-  // Downloaded next to the cache and swapped in only after the comparison.
-  const nextDir = `${restored.dir}.next`
-  await checkoutCommit(nextDir, url, latest)
+  const nextDir = await downloadCommit(restored.dir, url, latest)
   const log = context.logger.child('sources')
   const changes = await compareSkills(restored, { ...restored, dir: nextDir }, log)
 
   if (dryRun) {
     await rm(nextDir, { recursive: true, force: true })
   } else {
-    await rm(restored.dir, { recursive: true, force: true })
-    await rename(nextDir, restored.dir)
+    await replaceCopy(restored.dir, nextDir)
   }
 
   return { id: restored.id, from: lockedCommit, to: latest, changes }

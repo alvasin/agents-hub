@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { beforeEach, expect, it } from 'vitest'
 import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE } from '../../core/config/load-config'
 import { MANIFEST_FILE } from '../../core/state/manifest'
+import { GIT_TEST_TIMEOUT } from '../../testing/git-repo'
 import { useTempDir } from '../../testing/temp-dir'
 import { createTwoAgentHub, type TwoAgentHub, writeHubConfig } from '../../testing/two-agent-hub'
 import { createTheme } from '../output/theme'
@@ -37,6 +38,7 @@ it('puts the error next to the change in JSON', async () => {
   expect(JSON.parse(stdout)).toEqual({
     changed: ['seo'],
     outcomes: [],
+    unavailableSources: [],
     error: {
       code: 'SYNC_MANIFEST_INVALID',
       message: expect.stringContaining(MANIFEST_FILE),
@@ -60,6 +62,30 @@ it('names the agent that was not synced, and syncs the other one', async () => {
   expect(quiet).toMatchObject({ exitCode: 1, stdout: '' })
   expect(quiet.stderr).toContain('target "claude-code" was not synced')
 })
+
+it(
+  'names the source that cannot be downloaded, and syncs the agents',
+  async () => {
+    const missing = JSON.stringify(join(tempDir(), 'nowhere'))
+    writeHubConfig(hub.hubDir, 'personal: {}', `sources: { remote: [{ git: ${missing} }] }`)
+
+    const sync = await run('sync')
+    const json = await run('--json', 'sync')
+    const status = await run('status')
+
+    expect(sync.exitCode).toBe(1)
+    expect(sync.stdout).toContain('error: Cannot download source')
+    expect(sync.stdout).toContain('Links to its skills are left as they are.')
+    expect(sync.stdout).toContain('codex: 1 created')
+    expect(json.exitCode).toBe(1)
+    expect(JSON.parse(json.stdout).unavailableSources).toMatchObject([
+      { hasCopy: false, error: { code: 'SOURCE_UNAVAILABLE' } },
+    ])
+    expect(status.exitCode).toBe(1)
+    expect(status.stdout).toContain('is not downloaded yet')
+  },
+  GIT_TEST_TIMEOUT,
+)
 
 it('names the agent that stays connected, and disconnects the other one', async () => {
   await run('sync')

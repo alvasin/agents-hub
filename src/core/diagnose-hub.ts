@@ -5,7 +5,7 @@ import type { HubContext } from './context'
 import { loadMachineSettings } from './machine-settings'
 import { readManifest } from './state/manifest'
 import { SKILL_BUILT_INTO_AGENT } from './sync/prepare-targets'
-import { syncHub, type TargetOutcome } from './sync/sync-hub'
+import { type SyncResult, syncHub, type TargetOutcome } from './sync/sync-hub'
 
 export type DiagnosticLevel = 'ok' | 'warn' | 'error'
 
@@ -19,9 +19,9 @@ export interface Diagnostic {
 
 // Reads only: a dry run shows what sync would do, the manifest shows what it did before.
 export async function diagnoseHub(context: HubContext, now: Date): Promise<Diagnostic[]> {
-  let outcomes: TargetOutcome[]
+  let result: SyncResult
   try {
-    outcomes = await syncHub(context, { dryRun: true, targetIds: [], now })
+    result = await syncHub(context, { dryRun: true, targetIds: [], now })
   } catch (error) {
     if (error instanceof HubError) {
       return [{ level: 'error', code: error.code, message: error.message }]
@@ -30,11 +30,15 @@ export async function diagnoseHub(context: HubContext, now: Date): Promise<Diagn
     throw error
   }
 
+  const { targets, unavailableSources } = result
   const diagnostics: Diagnostic[] = [
-    { level: 'ok', code: 'CONFIG_OK', message: `config read, ${outcomes.length} targets` },
+    { level: 'ok', code: 'CONFIG_OK', message: `config read, ${targets.length} targets` },
   ]
 
-  for (const outcome of outcomes) {
+  for (const { error } of unavailableSources) {
+    diagnostics.push({ level: 'error', code: error.code, message: error.message })
+  }
+  for (const outcome of targets) {
     diagnostics.push(...diagnoseOutcome(outcome))
   }
 

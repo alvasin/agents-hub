@@ -1,5 +1,6 @@
 import { relative } from 'node:path'
 import type { AdapterNotice } from '../../adapters/agent-adapter'
+import type { UnavailableSource } from '../../core/sources/restore-sources'
 import type { Manifest } from '../../core/state/manifest'
 import type { ApplyResult } from '../../core/sync/apply-plan'
 import type { CollectedSkill } from '../../core/sync/collect-skills'
@@ -9,7 +10,7 @@ import type { TargetPlan } from '../../core/sync/plan-target'
 import { MCP_AGENT_UNSUPPORTED, MCP_SERVER_UNSUPPORTED } from '../../core/sync/prepare-mcp'
 import { SKILL_BUILT_INTO_AGENT } from '../../core/sync/prepare-targets'
 import type { SyncAfterChange } from '../../core/sync/sync-after-change'
-import type { TargetOutcome } from '../../core/sync/sync-hub'
+import type { SyncResult, TargetOutcome } from '../../core/sync/sync-hub'
 import type { HubError } from '../../platform/errors'
 import { countSkills } from './count-skills'
 import type { Theme } from './theme'
@@ -30,7 +31,11 @@ const CONFLICT_TEXT = {
   'unreadable-config': 'the config of the agent cannot be read, fix the file and run sync again',
 } satisfies Record<ConflictKind, string>
 
-export function renderSync(outcomes: TargetOutcome[], theme: Theme): string[] {
+export function renderSync({ targets, unavailableSources }: SyncResult, theme: Theme): string[] {
+  return [...renderTargets(targets, theme), ...renderUnavailableSources(unavailableSources, theme)]
+}
+
+function renderTargets(outcomes: TargetOutcome[], theme: Theme): string[] {
   const lines: string[] = []
 
   for (const outcome of outcomes) {
@@ -71,12 +76,15 @@ export function renderSync(outcomes: TargetOutcome[], theme: Theme): string[] {
 }
 
 // The wizard's plan: skills are counted, because a line for each would push the question away.
-export function renderPlanSummary(outcomes: TargetOutcome[], theme: Theme): string[] {
+export function renderPlanSummary(
+  { targets, unavailableSources }: SyncResult,
+  theme: Theme,
+): string[] {
   const lines: string[] = []
 
-  for (const outcome of outcomes) {
+  for (const outcome of targets) {
     if (outcome.kind !== 'planned') {
-      lines.push(...renderSync([outcome], theme))
+      lines.push(...renderTargets([outcome], theme))
       continue
     }
 
@@ -97,6 +105,7 @@ export function renderPlanSummary(outcomes: TargetOutcome[], theme: Theme): stri
       ...changes,
     )
   }
+  lines.push(...renderUnavailableSources(unavailableSources, theme))
 
   return lines
 }
@@ -125,17 +134,16 @@ function countSkillChanges(skills: PlacementOperation[], theme: Theme): string[]
 }
 
 export function renderStatus(
-  outcomes: TargetOutcome[],
+  { targets, unavailableSources }: SyncResult,
   manifest: Manifest,
   theme: Theme,
 ): string[] {
-  if (outcomes.length === 0) {
-    return [theme.muted('No agents are connected. Run "agents-hub" to set them up.')]
+  const lines = renderUnavailableSources(unavailableSources, theme)
+  if (targets.length === 0) {
+    return [theme.muted('No agents are connected. Run "agents-hub" to set them up.'), ...lines]
   }
 
-  const lines: string[] = []
-
-  for (const outcome of outcomes) {
+  for (const outcome of targets) {
     if (outcome.kind === 'home-missing') {
       lines.push(theme.muted(`${outcome.targetId}: not installed, ${outcome.home} does not exist`))
       continue
@@ -203,6 +211,16 @@ export function collectCopyWarnings(outcomes: TargetOutcome[]): CopyWarning[] {
   })
 }
 
+function renderUnavailableSources(sources: UnavailableSource[], theme: Theme): string[] {
+  return sources.flatMap(({ error, hasCopy }) => {
+    const consequence = hasCopy
+      ? 'The version downloaded earlier stays in use.'
+      : 'Links to its skills are left as they are.'
+
+    return [`${theme.error('error:')} ${error.message}`, theme.muted(`  ${consequence}`)]
+  })
+}
+
 function renderFailedTarget(targetId: string, error: HubError, theme: Theme): string {
   return `${theme.accent(targetId)}: ${theme.error(`not synced: ${error.message}`)}`
 }
@@ -220,12 +238,12 @@ export function describeFailedSync(error: HubError): string {
 
 // The error stands next to what the command has done, so scripts can tell it from a command
 // that changed nothing.
-export function toSyncJson(sync: SyncAfterChange): { targets: TargetOutcome[]; error?: HubError } {
+export function toSyncJson(sync: SyncAfterChange): SyncResult & { error?: HubError } {
   if (sync.kind === 'failed') {
-    return { targets: [], error: sync.error }
+    return { targets: [], unavailableSources: [], error: sync.error }
   }
 
-  return { targets: sync.targets }
+  return { targets: sync.targets, unavailableSources: sync.unavailableSources }
 }
 
 function renderApplied(plan: TargetPlan, result: ApplyResult, theme: Theme): string[] {

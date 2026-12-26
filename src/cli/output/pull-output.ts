@@ -63,7 +63,7 @@ function renderObstacles(preview: PullPreview, theme: Theme): string[] {
 export function renderSyncAfterPull(sync: SyncAfterPull, theme: Theme): string[] {
   switch (sync.kind) {
     case 'synced':
-      return renderSync(sync.targets, theme)
+      return renderSync(sync, theme)
     case 'turned-off':
       return ['Autosync is off, the agents are not changed. Next: agents-hub sync']
     case 'failed':

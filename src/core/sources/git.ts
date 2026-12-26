@@ -1,6 +1,7 @@
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { runGit } from '../../platform/git'
+import { ignoreMissing } from '../../platform/ignore-missing'
 import { inspectPath } from '../../platform/links/inspect'
 import { ProcessError } from '../../platform/run-process'
 
@@ -16,13 +17,39 @@ export async function resolveRef(url: string, ref: string | undefined): Promise<
 }
 
 // Downloads exactly one commit without history: small, fast, and the same on every machine.
-export async function checkoutCommit(dir: string, url: string, commit: string): Promise<void> {
-  await rm(dir, { recursive: true, force: true })
-  await mkdir(dir, { recursive: true })
+// It lands next to the current copy, which stays usable until replaceCopy. Returns its folder.
+export async function downloadCommit(dir: string, url: string, commit: string): Promise<string> {
+  const nextDir = `${dir}.next`
+  await rm(nextDir, { recursive: true, force: true })
+  await mkdir(nextDir, { recursive: true })
 
-  await runGit(['init', '--quiet'], dir)
-  await runGit(['fetch', '--quiet', '--depth', '1', url, commit], dir)
-  await runGit(['-c', 'advice.detachedHead=false', 'checkout', '--quiet', 'FETCH_HEAD'], dir)
+  try {
+    await runGit(['init', '--quiet'], nextDir)
+    await runGit(['fetch', '--quiet', '--depth', '1', url, commit], nextDir)
+    await runGit(['-c', 'advice.detachedHead=false', 'checkout', '--quiet', 'FETCH_HEAD'], nextDir)
+  } catch (error) {
+    await rm(nextDir, { recursive: true, force: true })
+    throw error
+  }
+
+  return nextDir
+}
+
+// A folder in use cannot be renamed on Windows. Then the current copy stays whole, while
+// removing it first could leave half of it.
+export async function replaceCopy(dir: string, nextDir: string): Promise<void> {
+  const oldDir = `${dir}.old`
+  await rm(oldDir, { recursive: true, force: true })
+  await rename(dir, oldDir).catch(ignoreMissing)
+
+  try {
+    await rename(nextDir, dir)
+  } catch (error) {
+    await rename(oldDir, dir).catch(ignoreMissing)
+    throw error
+  }
+
+  await rm(oldDir, { recursive: true, force: true })
 }
 
 // Undefined when the folder is missing or is not a downloaded source.

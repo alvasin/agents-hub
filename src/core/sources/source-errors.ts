@@ -1,16 +1,17 @@
 import { HubError } from '../../platform/errors'
 
+export const SOURCE_NOT_RESTORED = 'SOURCE_NOT_RESTORED'
+
 export function sourceUnavailable(sourceId: string, reason: string): HubError {
-  return new HubError(
-    'SOURCE_UNAVAILABLE',
-    `Cannot download source "${sourceId}", nothing was changed: ${reason}`,
-    { sourceId, reason },
-  )
+  return new HubError('SOURCE_UNAVAILABLE', `Cannot download source "${sourceId}": ${reason}`, {
+    sourceId,
+    reason,
+  })
 }
 
 export function sourceNotRestored(sourceId: string): HubError {
   return new HubError(
-    'SOURCE_NOT_RESTORED',
+    SOURCE_NOT_RESTORED,
     `Source "${sourceId}" is not downloaded yet: run "agents-hub sync" to download it (a dry run never downloads)`,
     { sourceId },
   )

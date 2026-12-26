@@ -23,7 +23,7 @@ export async function setSkillsEnabled(
     (name) => isSkillEnabled(state.selector, name) !== enabled,
   )
   if (changed.length === 0) {
-    return { changed, sync: { kind: 'synced', targets: [] } }
+    return { changed, sync: { kind: 'synced', targets: [], unavailableSources: [] } }
   }
 
   await setWorkspaceSkills(

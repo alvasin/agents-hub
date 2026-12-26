@@ -39,7 +39,11 @@ export async function importAgents(
     const config = await loadHubConfig(context)
     const targets = selectTargets(config.targets, options.targetIds)
     const manifest = await readManifest(context.hubDir)
-    const hubSkills = await loadHubSkills(config, context, { canDownload: !options.dryRun })
+    const hubSkills = await loadHubSkills(config, context, {
+      canDownload: !options.dryRun,
+      // Without the skills of a source, the agent's copies of them would pass for new ones.
+      needsEverySource: options.isInstructionsOnly !== true,
+    })
     const fullPlan = await planImport(context, config, hubSkills, targets, manifest, keptVersions)
     const plan = options.isInstructionsOnly === true ? pickInstructions(fullPlan) : fullPlan
     if (options.dryRun) {
@@ -61,21 +65,28 @@ export async function importAgents(
 export async function downloadHubSkills(context: HubContext): Promise<void> {
   const config = await loadHubConfig(context)
 
-  await withSyncLock(context, () => loadHubSkills(config, context, { canDownload: true }))
+  await withSyncLock(context, () =>
+    loadHubSkills(config, context, { canDownload: true, needsEverySource: true }),
+  )
 }
 
 async function loadHubSkills(
   config: HubConfig,
   context: HubContext,
-  options: { canDownload: boolean },
+  options: { canDownload: boolean; needsEverySource: boolean },
 ): Promise<Skill[]> {
   const { local, builtin, remote } = config.sources
-  const sources = await restoreSources(context, remote, options)
+  const { restored, unavailable } = await restoreSources(context, remote, options)
+  const [firstUnavailable] = unavailable
+  if (options.needsEverySource && firstUnavailable !== undefined) {
+    throw firstUnavailable.error
+  }
+
   if (options.canDownload) {
     await restoreBuiltinSkills(builtin, context)
   }
 
-  return findHubSkills(local, builtin, sources, context)
+  return findHubSkills(local, builtin, restored, context)
 }
 
 async function copyItem(item: ImportItem, context: HubContext, now: Date): Promise<void> {

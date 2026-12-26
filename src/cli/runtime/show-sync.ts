@@ -19,7 +19,7 @@ export function showSync(
     return
   }
 
-  showSummary(io, options, [...changes, ...renderSync(sync.targets, io.theme)], title)
+  showSummary(io, options, [...changes, ...renderSync(sync, io.theme)], title)
 }
 
 export function showFailedSync(io: CliIo, error: HubError): void {
