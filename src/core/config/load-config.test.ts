@@ -56,6 +56,40 @@ describe('loadHubConfig', () => {
     expect(config.targets.map((target) => target.id)).toEqual(['claude-code', 'codex'])
   })
 
+  it('keeps a target without a home out of the home another target declares', async () => {
+    writeHubFile(SHARED_CONFIG_FILE, sharedConfig)
+    writeHubFile(
+      LOCAL_CONFIG_FILE,
+      `
+targets:
+  - { id: codex-work, agent: codex, home: ~/.codex-work, workspace: work }
+`,
+    )
+    context.environment.env.CODEX_HOME = join(context.environment.homeDir, '.codex-work')
+
+    const config = await loadHubConfig(context)
+
+    const codex = config.targets.find((target) => target.id === 'codex')
+    expect(codex?.home).toBe('~/.codex')
+  })
+
+  it('leaves the home to the variable when no other target declares it', async () => {
+    writeHubFile(SHARED_CONFIG_FILE, sharedConfig)
+    writeHubFile(
+      LOCAL_CONFIG_FILE,
+      `
+targets:
+  - { id: codex-work, agent: codex, home: ~/.codex-work, workspace: work }
+`,
+    )
+    context.environment.env.CODEX_HOME = join(context.environment.homeDir, 'elsewhere')
+
+    const config = await loadHubConfig(context)
+
+    const codex = config.targets.find((target) => target.id === 'codex')
+    expect(codex?.home).toBeUndefined()
+  })
+
   it('adds local targets and lets them replace shared targets with the same id', async () => {
     writeHubFile(SHARED_CONFIG_FILE, sharedConfig)
     writeHubFile(
