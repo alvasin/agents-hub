@@ -81,11 +81,13 @@ it('groups skills and tells why one is not shared', () => {
       {
         name: 'notes',
         group: 'agent-only',
+        isSourceUnavailable: false,
         copies: [{ targetId: 'codex', path: 'notes', reason: 'new' }],
       },
       {
         name: 'review',
         group: 'different-content',
+        isSourceUnavailable: false,
         copies: [
           { targetId: 'claude-code', path: 'review', reason: 'different-content' },
           { targetId: 'codex', path: 'review', reason: 'different-content' },

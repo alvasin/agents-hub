@@ -166,7 +166,9 @@ agents-hub add addyosmani/web-quality-skills --skills seo
 
 `add` downloads the repository into `.hub/sources`, pins the commit in `agents-hub.lock`, and links the chosen skills into your agents. `update` shows which skills were added, changed or removed before you commit to a new version.
 
-If a repository cannot be reached, everything else is still synced. The version downloaded earlier stays in use, or, if there is none, the links to its skills are left as they are. `sync` names the repository and exits with code 1, and the next `sync` tries again.
+If a repository cannot be reached, everything else is still synced. The version downloaded earlier stays in use, or, if there is none, the links to its skills are left as they are. This is a warning, not an error: `sync` names the repository, and `skills list` marks its skills until it answers again. You do not have to remove it, even if it is gone for good. Only `add` and `update` of such a repository exit with code 1.
+
+New skills from your agents are still collected meanwhile. If the repository later turns out to have a skill with the same name, yours stays in use and `sync` says so.
 
 ### Skills that come with an agent
 

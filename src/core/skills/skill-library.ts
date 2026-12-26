@@ -41,6 +41,8 @@ export interface LibrarySkill {
   group: SkillGroup
   // Missing when only agents have the skill.
   hubSkill?: Skill
+  // The repository of the skill does not answer; the version downloaded earlier is in use.
+  isSourceUnavailable: boolean
   // Agents that use something else than the hub's skill.
   copies: AgentCopy[]
 }
@@ -111,7 +113,17 @@ async function describeHubSkill(
     }
   }
 
-  return { name, group: chooseHubGroup(isEnabled, copies), hubSkill: skill, copies }
+  const { origin } = skill
+  const isSourceUnavailable =
+    origin.kind === 'remote' && state.unavailableSources.some(({ id }) => id === origin.source)
+
+  return {
+    name,
+    group: chooseHubGroup(isEnabled, copies),
+    hubSkill: skill,
+    isSourceUnavailable,
+    copies,
+  }
 }
 
 function chooseHubGroup(isEnabled: boolean, copies: AgentCopy[]): SkillGroup {
@@ -156,7 +168,12 @@ function describeAgentSkill(
   }))
   const hasDifferentContent = copies.some((copy) => copy.reason === 'different-content')
 
-  return { name, group: hasDifferentContent ? 'different-content' : 'agent-only', copies }
+  return {
+    name,
+    group: hasDifferentContent ? 'different-content' : 'agent-only',
+    isSourceUnavailable: false,
+    copies,
+  }
 }
 
 function findOwnReason(

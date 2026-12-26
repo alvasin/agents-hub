@@ -1,9 +1,9 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, expect, it } from 'vitest'
 import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE } from '../../core/config/load-config'
 import { MANIFEST_FILE } from '../../core/state/manifest'
-import { GIT_TEST_TIMEOUT } from '../../testing/git-repo'
+import { commitSkills, createSkillRepo, GIT_TEST_TIMEOUT } from '../../testing/git-repo'
 import { useTempDir } from '../../testing/temp-dir'
 import { createTwoAgentHub, type TwoAgentHub, writeHubConfig } from '../../testing/two-agent-hub'
 import { createTheme } from '../output/theme'
@@ -64,7 +64,7 @@ it('names the agent that was not synced, and syncs the other one', async () => {
 })
 
 it(
-  'names the source that cannot be downloaded, and syncs the agents',
+  'warns about a source that cannot be downloaded, and syncs the agents',
   async () => {
     const missing = JSON.stringify(join(tempDir(), 'nowhere'))
     writeHubConfig(hub.hubDir, 'personal: {}', `sources: { remote: [{ git: ${missing} }] }`)
@@ -72,17 +72,50 @@ it(
     const sync = await run('sync')
     const json = await run('--json', 'sync')
     const status = await run('status')
+    const list = await run('skills', 'list')
+    const update = await run('update')
 
-    expect(sync.exitCode).toBe(1)
-    expect(sync.stdout).toContain('error: Cannot download source')
-    expect(sync.stdout).toContain('Links to its skills are left as they are.')
+    expect(sync.exitCode).toBe(0)
+    expect(sync.stdout).toContain('warning: Cannot download source')
+    expect(sync.stdout).toContain('Its skills are not on this computer.')
     expect(sync.stdout).toContain('codex: 1 created')
-    expect(json.exitCode).toBe(1)
+    expect(json.exitCode).toBe(0)
     expect(JSON.parse(json.stdout).unavailableSources).toMatchObject([
       { hasCopy: false, error: { code: 'SOURCE_UNAVAILABLE' } },
     ])
-    expect(status.exitCode).toBe(1)
-    expect(status.stdout).toContain('is not downloaded yet')
+    expect(status.exitCode).toBe(0)
+    expect(status.stdout).toContain('warning: Cannot download source')
+    expect(list.stdout).toContain('Its skills are not on this computer.')
+    expect(update.exitCode).toBe(1)
+  },
+  GIT_TEST_TIMEOUT,
+)
+
+it(
+  'marks the skill of a repository that is gone, and keeps it working',
+  async () => {
+    const repo = join(tempDir(), 'review-repo')
+    await createSkillRepo(repo)
+    await commitSkills(repo, { review: '# review' })
+    await run('add', repo)
+    renameSync(repo, `${repo}-gone`)
+    const mark = '⚠ source unavailable, the downloaded version is used'
+
+    const before = await run('skills', 'list')
+    const update = await run('update')
+    const list = await run('skills', 'list')
+    const sync = await run('sync')
+    const status = await run('status')
+
+    expect(before.stdout).not.toContain(mark)
+    expect(update.exitCode).toBe(1)
+    expect(list).toMatchObject({ exitCode: 0, stdout: expect.stringContaining(mark) })
+    expect(sync).toMatchObject({ exitCode: 0, stdout: expect.stringContaining('stays in use') })
+    expect(status).toMatchObject({ exitCode: 0, stdout: expect.stringContaining('stays in use') })
+
+    renameSync(`${repo}-gone`, repo)
+    expect((await run('update')).exitCode).toBe(0)
+    expect((await run('skills', 'list')).stdout).not.toContain(mark)
   },
   GIT_TEST_TIMEOUT,
 )

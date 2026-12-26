@@ -40,6 +40,7 @@ from remote sources and are kept up to date by the CLI.
 - Find skills: `agents-hub search <topic>`
 - Add skills from GitHub: `agents-hub add owner/repo [--skills name...] [--path dir]`
 - Update remote sources: `agents-hub update --dry-run`, then `agents-hub update`
+  - A source marked as unavailable keeps working from its downloaded version: do not remove it unless the user asks
 - Turn skills off or on: `agents-hub skills disable <name...>`, `agents-hub skills enable <name...>`
 - Choose the content of a skill that differs (`different-content`): `agents-hub skills keep <name> --from <hub|agent>`. Ask the user whose to keep; the rest goes to backups
 - Remove a skill: `agents-hub skills remove <name>` (`--yes` for a skill the user wrote, or when an agent has its own folder with this name). The folders go to backups; tell the user about the ones in `left`, which stay with the agent

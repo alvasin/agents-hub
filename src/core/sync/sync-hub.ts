@@ -9,6 +9,7 @@ import { restoreBuiltinSkills } from '../skills/builtin-skills'
 import { findHubSkills } from '../skills/hub-skills'
 import type { Skill } from '../skills/skill'
 import {
+  addKnownFailures,
   type RestoredSource,
   type RestoredSources,
   restoreSources,
@@ -79,20 +80,16 @@ async function previewSync(context: HubContext, options: SyncOptions): Promise<S
   }
 
   const targets = selectTargets(config.targets, options.targetIds)
-  const { restored, unavailable } = await restoreSources(context, config.sources.remote, {
-    canDownload: false,
-  })
+  const sources = await restoreSources(context, config.sources.remote, { canDownload: false })
+  const { restored, unavailable } = sources
   const hubSkills = await findAllSkills(config, restored, context)
   const manifest = await readManifest(context.hubDir)
-  const found = await findNewSkills(
-    { config, targets, hubSkills, unavailableSources: unavailable, manifest },
-    context,
-  )
+  const found = await findNewSkills({ config, targets, hubSkills, manifest }, context)
   const prepared = await prepareTargets(config, hubSkills, unavailable, found, targets, context)
 
   return {
     targets: await planTargets(prepared, manifest, context),
-    unavailableSources: unavailable,
+    unavailableSources: await addKnownFailures(context, sources),
   }
 }
 
@@ -113,20 +110,14 @@ async function syncLocked(context: HubContext, options: SyncOptions): Promise<Sy
   }
 
   const targets = selectTargets(config.targets, options.targetIds)
-  const { restored, unavailable } = await restoreForRun(config, options, context)
+  const sources = await restoreForRun(config, options, context)
+  const { restored, unavailable } = sources
   await restoreBuiltinSkills(config.sources.builtin, context)
   const hubSkills = await findAllSkills(config, restored, context)
   const manifest = await readManifest(context.hubDir)
   const settledBefore = getSettledBefore(options)
   const found = await findNewSkills(
-    {
-      config,
-      targets,
-      hubSkills,
-      unavailableSources: unavailable,
-      manifest,
-      settledBefore,
-    },
+    { config, targets, hubSkills, manifest, settledBefore },
     context,
   )
   const collected = await takeSkills(found.collected, context)
@@ -135,7 +126,7 @@ async function syncLocked(context: HubContext, options: SyncOptions): Promise<Sy
 
   return {
     targets: await applyTargets(prepared, manifest, context, options),
-    unavailableSources: unavailable.filter((source) => !isWaitingForDownload(source, options)),
+    unavailableSources: await listUnavailable(sources, options, context),
   }
 }
 
@@ -176,15 +167,23 @@ async function restoreForRun(
 
   const log = context.logger.child('sync')
   for (const { error } of sources.unavailable) {
-    log.warn(error.message)
+    log.info(error.message)
   }
 
   return sources
 }
 
-// Hooks never go online, so a source to download later is not a failure of theirs.
-function isWaitingForDownload({ error }: UnavailableSource, options: SyncOptions): boolean {
-  return options.isAutomatic === true && error.code === SOURCE_NOT_RESTORED
+// Hooks never go online, so a source to download later is not worth a warning of theirs.
+async function listUnavailable(
+  sources: RestoredSources,
+  options: SyncOptions,
+  context: HubContext,
+): Promise<UnavailableSource[]> {
+  if (options.isAutomatic === true) {
+    return sources.unavailable.filter(({ error }) => error.code !== SOURCE_NOT_RESTORED)
+  }
+
+  return addKnownFailures(context, sources)
 }
 
 export function selectTargets(targets: Target[], targetIds: string[]): Target[] {

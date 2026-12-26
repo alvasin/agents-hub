@@ -211,13 +211,13 @@ export function collectCopyWarnings(outcomes: TargetOutcome[]): CopyWarning[] {
   })
 }
 
-function renderUnavailableSources(sources: UnavailableSource[], theme: Theme): string[] {
+export function renderUnavailableSources(sources: UnavailableSource[], theme: Theme): string[] {
   return sources.flatMap(({ error, hasCopy }) => {
     const consequence = hasCopy
       ? 'The version downloaded earlier stays in use.'
-      : 'Links to its skills are left as they are.'
+      : 'Its skills are not on this computer. Links to them are left as they are.'
 
-    return [`${theme.error('error:')} ${error.message}`, theme.muted(`  ${consequence}`)]
+    return [`${theme.warning('warning:')} ${error.message}`, theme.muted(`  ${consequence}`)]
   })
 }
 
