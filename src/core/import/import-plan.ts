@@ -1,4 +1,5 @@
 import type { KeptOutReason } from '../skills/kept-out'
+import type { UnavailableSource } from '../sources/restore-sources'
 import type { SectionConflict } from './instruction-sections'
 
 export interface ItemBase {
@@ -61,4 +62,9 @@ export interface ImportPlan {
   skipped: ImportSkip[]
   // Skills with different content under one name and no version chosen yet.
   conflicts: VersionConflict[]
+}
+
+export interface ImportResult extends ImportPlan {
+  // Their skills are unknown, so an agent's copy of one passes for a new skill, as in a sync.
+  unavailableSources: UnavailableSource[]
 }

@@ -1,10 +1,11 @@
 import type {
   ImportItem,
-  ImportPlan,
+  ImportResult,
   ImportSkip,
   ImportSkipReason,
 } from '../../core/import/import-plan'
 import { countSkills } from './count-skills'
+import { renderUnavailableSources } from './sync-output'
 import type { Theme } from './theme'
 
 const IMPORT_SKIP_TEXT = {
@@ -17,15 +18,17 @@ const IMPORT_SKIP_TEXT = {
   secrets: 'has a .env file, not imported to keep secrets out of the hub',
 } satisfies Record<ImportSkipReason, string>
 
-export function renderImport(plan: ImportPlan, theme: Theme): string[] {
+export function renderImport(plan: ImportResult, theme: Theme): string[] {
+  const sourceWarnings = renderUnavailableSources(plan.unavailableSources, theme)
   if (plan.items.length === 0 && plan.skipped.length === 0) {
-    return [theme.muted('nothing to import')]
+    return [theme.muted('nothing to import'), ...sourceWarnings]
   }
 
   const lines = [
     ...renderImportItems(plan.items, theme),
     ...renderImportWarnings(plan.skipped, theme),
     ...renderSectionConflicts(plan.items, theme),
+    ...sourceWarnings,
   ]
 
   if (plan.items.length > 0) {

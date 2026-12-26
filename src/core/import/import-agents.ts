@@ -8,12 +8,12 @@ import { restoreBuiltinSkills } from '../skills/builtin-skills'
 import { copyFolder } from '../skills/copy-folder'
 import { findHubSkills } from '../skills/hub-skills'
 import type { Skill } from '../skills/skill'
-import { restoreSources } from '../sources/restore-sources'
+import { addKnownFailures, type RestoredSource, restoreSources } from '../sources/restore-sources'
 import { BACKUPS_DIR, backupEntry, getBackupRunName } from '../state/backup'
 import { type Manifest, readManifest, writeManifest } from '../state/manifest'
 import { withSyncLock } from '../state/sync-lock'
 import { selectTargets } from '../sync/sync-hub'
-import type { ImportItem, ImportPlan, KeptVersion, SkillItem } from './import-plan'
+import type { ImportItem, ImportResult, KeptVersion, SkillItem } from './import-plan'
 import { pickInstructions, planImport } from './plan-import'
 
 export interface ImportOptions {
@@ -32,22 +32,21 @@ export interface ImportOptions {
 export async function importAgents(
   context: HubContext,
   options: ImportOptions,
-): Promise<ImportPlan> {
+): Promise<ImportResult> {
   const keptVersions = options.keptVersions ?? new Map()
 
   return withSyncLock(context, async () => {
     const config = await loadHubConfig(context)
     const targets = selectTargets(config.targets, options.targetIds)
     const manifest = await readManifest(context.hubDir)
-    const hubSkills = await loadHubSkills(config, context, {
-      canDownload: !options.dryRun,
-      // Without the skills of a source, the agent's copies of them would pass for new ones.
-      needsEverySource: options.isInstructionsOnly !== true,
-    })
+    const canDownload = !options.dryRun
+    const sources = await restoreSources(context, config.sources.remote, { canDownload })
+    const hubSkills = await loadHubSkills(config, sources.restored, canDownload, context)
     const fullPlan = await planImport(context, config, hubSkills, targets, manifest, keptVersions)
     const plan = options.isInstructionsOnly === true ? pickInstructions(fullPlan) : fullPlan
+    const result = { ...plan, unavailableSources: await addKnownFailures(context, sources) }
     if (options.dryRun) {
-      return plan
+      return result
     }
 
     for (const item of plan.items) {
@@ -56,7 +55,7 @@ export async function importAgents(
     await addItemsToConfig(plan.items, context)
     await writeManifest(context.hubDir, adoptOriginals(manifest, plan.items, context))
 
-    return plan
+    return result
   })
 }
 
@@ -65,24 +64,20 @@ export async function importAgents(
 export async function downloadHubSkills(context: HubContext): Promise<void> {
   const config = await loadHubConfig(context)
 
-  await withSyncLock(context, () =>
-    loadHubSkills(config, context, { canDownload: true, needsEverySource: true }),
-  )
+  await withSyncLock(context, async () => {
+    await restoreSources(context, config.sources.remote, { canDownload: true })
+    await restoreBuiltinSkills(config.sources.builtin, context)
+  })
 }
 
 async function loadHubSkills(
   config: HubConfig,
+  restored: RestoredSource[],
+  canDownload: boolean,
   context: HubContext,
-  options: { canDownload: boolean; needsEverySource: boolean },
 ): Promise<Skill[]> {
-  const { local, builtin, remote } = config.sources
-  const { restored, unavailable } = await restoreSources(context, remote, options)
-  const [firstUnavailable] = unavailable
-  if (options.needsEverySource && firstUnavailable !== undefined) {
-    throw firstUnavailable.error
-  }
-
-  if (options.canDownload) {
+  const { local, builtin } = config.sources
+  if (canDownload) {
     await restoreBuiltinSkills(builtin, context)
   }
 

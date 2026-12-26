@@ -74,7 +74,10 @@ it(
     const status = await run('status')
     const list = await run('skills', 'list')
     const update = await run('update')
+    const imported = await run('import')
 
+    expect(imported.exitCode).toBe(0)
+    expect(imported.stdout).toContain('warning: Cannot download source')
     expect(sync.exitCode).toBe(0)
     expect(sync.stdout).toContain('warning: Cannot download source')
     expect(sync.stdout).toContain('Its skills are not on this computer.')
