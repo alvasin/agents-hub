@@ -166,6 +166,8 @@ agents-hub add addyosmani/web-quality-skills --skills seo
 
 `add` downloads the repository into `.hub/sources`, pins the commit in `agents-hub.lock`, and links the chosen skills into your agents. `update` shows which skills were added, changed or removed before you commit to a new version.
 
+If a repository cannot be reached, everything else is still synced. The version downloaded earlier stays in use, or, if there is none, the links to its skills are left as they are. `sync` names the repository and exits with code 1, and the next `sync` tries again.
+
 ### Skills that come with an agent
 
 Agents ship skills of their own: Codex keeps them in `~/.codex/skills/.system`, and the Claude desktop app syncs claude.ai skills into `~/.claude/skills/synced`. They belong to the agent, which rewrites them on its own (Codex does it on every start), so the hub leaves them alone: `import` skips them, the skills library and `skills list` do not show them, and nothing can share or disable them. If the hub has a skill with the same name, sync leaves that agent its own copy and `status` says so.

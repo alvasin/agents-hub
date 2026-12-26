@@ -373,7 +373,11 @@ describe.each([
     expect(readFileSync(join(hubDir, 'instructions', `${agent}.md`), 'utf8')).toBe('# new rules\n')
     expect(readFileSync(join(hubDir, 'skills', 'review', 'SKILL.md'), 'utf8')).toBe('# review')
 
-    const outcomes = await syncHub(context, { dryRun: false, targetIds: [], now: new Date() })
+    const { targets: outcomes } = await syncHub(context, {
+      dryRun: false,
+      targetIds: [],
+      now: new Date(),
+    })
     expect(outcomes.map((outcome) => outcome.kind)).toEqual(['applied'])
     expect(readFileSync(join(home, instructionsFile), 'utf8')).toContain('# new rules')
     expect((await inspectPath(join(home, 'skills', 'review'))).kind).toBe('link')

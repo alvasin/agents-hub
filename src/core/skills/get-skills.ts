@@ -26,8 +26,13 @@ export async function getSkills(context: HubContext, workspaceName?: string): Pr
     throw workspaceRequired(names, workspaceName)
   }
 
-  const sources = await restoreSources(context, config.sources.remote, { canDownload: false })
-  const skills = await findHubSkills(config.sources.local, config.sources.builtin, sources, context)
+  const { local, builtin, remote } = config.sources
+  const { restored, unavailable } = await restoreSources(context, remote, { canDownload: false })
+  const log = context.logger.child('sources')
+  for (const { error } of unavailable) {
+    log.warn(error.message)
+  }
+  const skills = await findHubSkills(local, builtin, restored, context)
 
-  return { config, workspace, sources, skills, selector: selected.skills }
+  return { config, workspace, sources: restored, skills, selector: selected.skills }
 }

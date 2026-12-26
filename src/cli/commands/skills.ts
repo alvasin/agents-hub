@@ -97,8 +97,8 @@ export function registerSkillsCommand(
             io.now(),
           )
           if (options.json) {
-            const { targets: outcomes, error } = toSyncJson(sync)
-            io.stdout(JSON.stringify({ changed, outcomes, error }, null, 2))
+            const { targets: outcomes, unavailableSources, error } = toSyncJson(sync)
+            io.stdout(JSON.stringify({ changed, outcomes, unavailableSources, error }, null, 2))
             return hasFailedSync(sync) ? EXIT_ERROR : EXIT_OK
           }
 

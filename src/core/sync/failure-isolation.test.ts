@@ -33,7 +33,7 @@ describe('one agent that cannot be synced', () => {
   it('does not stop an agent of another workspace', async () => {
     breakClaudeWorkspace()
 
-    const outcomes = await syncHub(context, options)
+    const { targets: outcomes } = await syncHub(context, options)
 
     expect(outcomes).toMatchObject([
       {
@@ -61,7 +61,7 @@ describe('one agent that cannot be synced', () => {
   it('is reported when only its plan fails', async () => {
     await pointManifestOutsideClaudeHome()
 
-    const outcomes = await syncHub(context, options)
+    const { targets: outcomes } = await syncHub(context, options)
 
     expect(outcomes).toMatchObject([
       { kind: 'failed', targetId: 'claude-code', error: { code: 'SYNC_PATH_OUTSIDE_HOME' } },

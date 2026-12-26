@@ -1,7 +1,7 @@
 import type { Command } from 'commander'
 import { addSource, toRemoteSource } from '../../core/changes/manage-sources'
 import { describeSource } from '../../core/sources/restore-sources'
-import { hasFailedTargets } from '../../core/sync/sync-after-change'
+import { hasFailures } from '../../core/sync/sync-after-change'
 import { renderSync } from '../output/sync-output'
 import type { CliIo } from '../runtime/cli-io'
 import { createCliContext } from '../runtime/create-context'
@@ -64,24 +64,24 @@ export async function addSkillSource(
   const context = await createCliContext(options, io)
   const source = toRemoteSource(input, { ...options, skills: skills ?? options.skills })
   const { id } = describeSource(source)
-  const outcomes = await withSpinner(
+  const result = await withSpinner(
     io,
     options,
     { start: `Cloning ${id}`, success: `Added ${id}`, failure: `Failed to add ${id}` },
     () => addSource(context, source, io.now()),
-    hasFailedTargets,
+    hasFailures,
   )
 
   if (options.json === true) {
-    io.stdout(JSON.stringify({ added: id, targets: outcomes }, null, 2))
+    io.stdout(JSON.stringify({ added: id, ...result }, null, 2))
   } else {
     if (!isInteractive(io, options)) {
       io.stdout(io.theme.success(`added ${id}`))
     }
-    showSummary(io, options, renderSync(outcomes, io.theme), 'Agents')
+    showSummary(io, options, renderSync(result, io.theme), 'Agents')
   }
 
-  if (hasFailedTargets(outcomes)) {
+  if (hasFailures(result)) {
     return EXIT_ERROR
   }
 

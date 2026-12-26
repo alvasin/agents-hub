@@ -59,7 +59,7 @@ targets:
 
 describe('syncHub', () => {
   it('connects every target to the hub and records it in the manifest', async () => {
-    const outcomes = await syncHub(context, options)
+    const { targets: outcomes } = await syncHub(context, options)
 
     expect(outcomes.map((outcome) => outcome.kind)).toEqual(['applied', 'applied'])
     expect(readFileSync(join(claudeHome, 'CLAUDE.md'), 'utf8')).toContain('instructions/AGENTS.md')
@@ -71,7 +71,7 @@ describe('syncHub', () => {
   })
 
   it('only plans on a dry run', async () => {
-    const outcomes = await syncHub(context, { ...options, dryRun: true })
+    const { targets: outcomes } = await syncHub(context, { ...options, dryRun: true })
 
     expect(outcomes.map((outcome) => outcome.kind)).toEqual(['planned', 'planned'])
     expect(existsSync(join(claudeHome, 'CLAUDE.md'))).toBe(false)
@@ -79,7 +79,7 @@ describe('syncHub', () => {
   })
 
   it('syncs only the requested targets', async () => {
-    const outcomes = await syncHub(context, { ...options, targetIds: ['codex'] })
+    const { targets: outcomes } = await syncHub(context, { ...options, targetIds: ['codex'] })
 
     expect(outcomes).toHaveLength(1)
     expect(existsSync(join(claudeHome, 'CLAUDE.md'))).toBe(false)
@@ -89,8 +89,8 @@ describe('syncHub', () => {
     const sharedPath = join(hubDir, SHARED_CONFIG_FILE)
     writeFileSync(sharedPath, `${readFileSync(sharedPath, 'utf8')}sync: { auto: false }\n`)
 
-    const automatic = await syncHub(context, { ...options, isAutomatic: true })
-    const manual = await syncHub(context, options)
+    const { targets: automatic } = await syncHub(context, { ...options, isAutomatic: true })
+    const { targets: manual } = await syncHub(context, options)
 
     expect(automatic).toEqual([])
     expect(manual).toHaveLength(2)
@@ -102,7 +102,7 @@ describe('syncHub', () => {
     expect(readFileSync(settingsPath, 'utf8')).toContain('sync --auto')
 
     await saveMachineSettings({ isDebug: false, isAutosyncOn: false }, context)
-    expect(await syncHub(context, { ...options, isAutomatic: true })).toEqual([])
+    expect((await syncHub(context, { ...options, isAutomatic: true })).targets).toEqual([])
     await syncHub(context, options)
     const hasHook =
       existsSync(settingsPath) && readFileSync(settingsPath, 'utf8').includes('--auto')
@@ -111,7 +111,7 @@ describe('syncHub', () => {
     const sharedPath = join(hubDir, SHARED_CONFIG_FILE)
     writeFileSync(sharedPath, `${readFileSync(sharedPath, 'utf8')}sync: { auto: false }\n`)
     await saveMachineSettings({ isDebug: false, isAutosyncOn: true }, context)
-    expect(await syncHub(context, { ...options, isAutomatic: true })).toHaveLength(2)
+    expect((await syncHub(context, { ...options, isAutomatic: true })).targets).toHaveLength(2)
     expect(readFileSync(settingsPath, 'utf8')).toContain('sync --auto')
   })
 
@@ -147,7 +147,7 @@ describe('syncHub', () => {
       `targets:\n  - { agent: codex, workspace: personal, home: ${JSON.stringify(missingHome)} }\n`,
     )
 
-    const outcomes = await syncHub(context, { ...options, targetIds: ['codex'] })
+    const { targets: outcomes } = await syncHub(context, { ...options, targetIds: ['codex'] })
 
     expect(outcomes).toEqual([{ kind: 'home-missing', targetId: 'codex', home: missingHome }])
     expect(existsSync(missingHome)).toBe(false)
@@ -224,12 +224,12 @@ workspaces:
     expect(readFileSync(join(skillsDir, 'review', 'SKILL.md'), 'utf8')).toBe('# review')
   })
 
-  it('skips an automatic run while a source is not downloaded, without touching agents', async () => {
+  it('does not download a source in an automatic run, and connects the rest', async () => {
     await addRemoteSource({ review: '# review' })
 
-    const outcomes = await syncHub(context, { ...options, isAutomatic: true })
+    await syncHub(context, { ...options, isAutomatic: true })
 
-    expect(outcomes).toEqual([])
-    expect(existsSync(join(codexHome, 'AGENTS.md'))).toBe(false)
+    expect(existsSync(join(hubDir, '.hub', 'sources'))).toBe(false)
+    expect(readdirSync(join(codexHome, 'skills'))).toEqual(['seo'])
   })
 })

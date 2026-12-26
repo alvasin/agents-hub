@@ -1,5 +1,5 @@
 import type { Command } from 'commander'
-import { hasFailedTargets } from '../../core/sync/sync-after-change'
+import { hasFailures } from '../../core/sync/sync-after-change'
 import { syncHub } from '../../core/sync/sync-hub'
 import { collectCopyWarnings, renderSync } from '../output/sync-output'
 import type { CliIo } from '../runtime/cli-io'
@@ -51,7 +51,7 @@ export function registerSyncCommand(
       runCommand<SyncCommandOptions>(io, setExitCode, async (options) => {
         const context = await createCliContext(options, io)
         const isDryRun = options.dryRun === true
-        const outcomes = await withSpinner(
+        const result = await withSpinner(
           io,
           options,
           isDryRun ? PLAN_PROGRESS : SYNC_PROGRESS,
@@ -62,14 +62,14 @@ export function registerSyncCommand(
               isAutomatic: options.auto === true,
               now: io.now(),
             }),
-          hasFailedTargets,
+          hasFailures,
         )
 
         if (options.json === true) {
-          const warnings = collectCopyWarnings(outcomes)
-          io.stdout(JSON.stringify({ targets: outcomes, warnings }, null, 2))
+          const warnings = collectCopyWarnings(result.targets)
+          io.stdout(JSON.stringify({ ...result, warnings }, null, 2))
         } else if (options.quiet !== true) {
-          showSummary(io, options, renderSync(outcomes, io.theme), isDryRun ? 'Plan' : 'Sync')
+          showSummary(io, options, renderSync(result, io.theme), isDryRun ? 'Plan' : 'Sync')
         }
 
         const shouldReloadSkills = options.reloadSkills === true && options.json !== true
@@ -77,7 +77,7 @@ export function registerSyncCommand(
           io.stdout(RELOAD_SKILLS_OUTPUT)
         }
 
-        if (hasFailedTargets(outcomes)) {
+        if (hasFailures(result)) {
           return EXIT_ERROR
         }
 

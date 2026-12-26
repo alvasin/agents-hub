@@ -64,7 +64,11 @@ it('leaves agent skills out of import', async () => {
 it('leaves a hub skill out of the agent that ships one with the same name', async () => {
   writeSkill(join(hubDir, 'skills', 'imagegen'), '# my imagegen')
 
-  const outcomes = await syncHub(context, { dryRun: false, targetIds: [], now: new Date() })
+  const { targets: outcomes } = await syncHub(context, {
+    dryRun: false,
+    targetIds: [],
+    now: new Date(),
+  })
 
   expect(existsSync(join(claudeHome, 'skills', 'imagegen', 'SKILL.md'))).toBe(true)
   expect(existsSync(join(codexHome, 'skills', 'imagegen'))).toBe(false)

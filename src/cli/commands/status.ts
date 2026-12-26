@@ -5,7 +5,7 @@ import type { HubContext } from '../../core/context'
 import { getSkills } from '../../core/skills/get-skills'
 import { findSkillLibrary, type LibrarySkill } from '../../core/skills/skill-library'
 import { readManifest } from '../../core/state/manifest'
-import { hasFailedTargets } from '../../core/sync/sync-after-change'
+import { hasFailures } from '../../core/sync/sync-after-change'
 import { syncHub } from '../../core/sync/sync-hub'
 import { renderAutosyncStatus } from '../output/autosync-output'
 import { renderLibrarySummary, toLibraryJson } from '../output/skill-library-output'
@@ -30,7 +30,7 @@ export function registerStatusCommand(
     .action(
       runCommand(io, setExitCode, async (options) => {
         const context = await createCliContext(options, io)
-        const outcomes = await syncHub(context, { dryRun: true, targetIds: [], now: io.now() })
+        const result = await syncHub(context, { dryRun: true, targetIds: [], now: io.now() })
         const manifest = await readManifest(context.hubDir)
         const libraries = await findConnectedLibraries(context)
         const autosync = await readAutosyncStatus(context, await loadHubConfig(context))
@@ -40,10 +40,10 @@ export function registerStatusCommand(
             workspace,
             skills: toLibraryJson(library),
           }))
-          const report = { targets: outcomes, manifest, workspaces: skills, autosync }
+          const report = { ...result, manifest, workspaces: skills, autosync }
           io.stdout(JSON.stringify(report, null, 2))
         } else {
-          for (const line of renderStatus(outcomes, manifest, io.theme)) {
+          for (const line of renderStatus(result, manifest, io.theme)) {
             io.stdout(line)
           }
           for (const line of renderLibrarySummaries(libraries)) {
@@ -52,7 +52,7 @@ export function registerStatusCommand(
           io.stdout(renderAutosyncStatus(autosync))
         }
 
-        return hasFailedTargets(outcomes) ? EXIT_ERROR : EXIT_OK
+        return hasFailures(result) ? EXIT_ERROR : EXIT_OK
       }),
     )
 }

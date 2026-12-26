@@ -15,6 +15,7 @@ import {
 } from '../skills/agent-folders'
 import { copyFolder } from '../skills/copy-folder'
 import type { Skill } from '../skills/skill'
+import type { UnavailableSource } from '../sources/restore-sources'
 import type { Manifest } from '../state/manifest'
 
 // A skill the user installed into one agent, on its way to the hub.
@@ -43,6 +44,7 @@ export interface CollectInput {
   config: HubConfig
   targets: Target[]
   hubSkills: Skill[]
+  unavailableSources: UnavailableSource[]
   manifest: Manifest
   // Set for automatic runs: folders changed after this moment may still be copied by an installer.
   settledBefore?: Date
@@ -52,13 +54,20 @@ export interface CollectInput {
 // planning reports the agent's folder when the two differ. All agents are compared, also those
 // outside this run: when their folders differ, the user chooses and nothing is collected.
 export async function findNewSkills(input: CollectInput, context: HubContext): Promise<NewSkills> {
-  const { config, targets, hubSkills, manifest, settledBefore } = input
+  const { config, targets, hubSkills, unavailableSources, manifest, settledBefore } = input
   const [localDir] = config.sources.local
   if (!config.sync.collect || localDir === undefined) {
     return { collected: [], waiting: [] }
   }
 
   const log = context.logger.child('collect')
+  // A folder with the name of a skill from that source would pass for a new skill, and the
+  // hub's copy of it would replace the skill of the source for good.
+  if (unavailableSources.length > 0) {
+    log.info('new skills are not collected while a source is unavailable')
+    return { collected: [], waiting: [] }
+  }
+
   const hubSkillsDir = resolvePath(localDir, context.hubDir, context.environment)
   const hubNames = new Set(hubSkills.map((skill) => skill.name))
   const targetIds = new Set(targets.map((target) => target.id))
