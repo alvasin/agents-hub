@@ -3,6 +3,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
@@ -16,7 +17,7 @@ import { LOCAL_CONFIG_FILE, SHARED_CONFIG_FILE } from '../config/load-config'
 import type { HubContext } from '../context'
 import { readManifest } from '../state/manifest'
 import { syncHub } from '../sync/sync-hub'
-import { importAgents } from './import-agents'
+import { downloadHubSkills, importAgents } from './import-agents'
 
 const tempDir = useTempDir('import')
 let hubDir: string
@@ -327,6 +328,20 @@ workspaces:
       path: join(codexHome, 'skills', 'notes'),
       reason: 'name-conflict',
     })
+  })
+
+  it('goes on without a repository that cannot be reached', async () => {
+    await connectRepository('# remote notes')
+    renameSync(join(tempDir(), 'repo'), join(tempDir(), 'repo-gone'))
+    writeSkill(join(codexHome, 'skills', 'draft'), '# draft')
+
+    await downloadHubSkills(context)
+    const result = await importAgents(context, { ...options, dryRun: false })
+
+    expect(result.unavailableSources).toMatchObject([
+      { hasCopy: false, error: { code: 'SOURCE_UNAVAILABLE' } },
+    ])
+    expect(readFileSync(join(hubDir, 'skills', 'draft', 'SKILL.md'), 'utf8')).toBe('# draft')
   })
 
   it('puts the chosen agent version next to the repository, which stays as it is', async () => {

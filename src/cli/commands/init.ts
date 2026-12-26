@@ -1,6 +1,6 @@
 import type { Command } from 'commander'
 import { importAgents } from '../../core/import/import-agents'
-import type { ImportPlan } from '../../core/import/import-plan'
+import type { ImportResult } from '../../core/import/import-plan'
 import type { HookResult } from '../../core/init/git-hooks'
 import { initHub } from '../../core/init/init-hub'
 import { cloneHub } from '../../core/remote/clone/clone-hub'
@@ -57,7 +57,7 @@ export function registerInitCommand(
         }
 
         const result = await initHub(context)
-        let imported: ImportPlan | undefined
+        let imported: ImportResult | undefined
         if (options.import !== false) {
           imported = await importAgents(context, { dryRun: false, targetIds: [], now: io.now() })
         }
